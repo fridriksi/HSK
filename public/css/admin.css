@@ -32,7 +32,7 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 .side-user { margin-top: auto; padding: 16px 18px; border-top: 1px solid var(--line); font-size: .9rem; display: grid; gap: 2px; }
 .side-user span { font-weight: 700; word-break: break-all; }
 .side-user small { color: var(--muted); }
-.main { padding: 28px 36px 64px; max-width: 1200px; min-width: 0; }
+.main { padding: 28px 36px 64px; min-width: 0; }
 
 .title-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
 .title-row h1 { margin-right: auto; }
