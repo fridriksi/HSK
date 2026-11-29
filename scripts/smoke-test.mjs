@@ -388,6 +388,15 @@ try {
   await admin.goto(`${BASE}/stjorn/nefndir/nytt`);
   ok(nowFirst === secondName && firstName !== secondName && await admin.locator('#f_sort').count() === 0, 'Röð stjórna og nefnda breytist í listanum og Röð-reitur er farinn úr forminu');
 
+  // 3r. Velja mynd úr myndasafni í myndareit
+  await admin.goto(`${BASE}/stjorn/frettir/nytt`);
+  await admin.click('.upload-field [data-pick]');
+  await admin.waitForSelector('.media-picker .mp-item');
+  const pickedUrl = await admin.locator('.media-picker .mp-item').first().evaluate((b) => b.querySelector('img')?.getAttribute('src'));
+  await admin.locator('.media-picker .mp-item').first().click();
+  ok(!!pickedUrl && await admin.inputValue('.upload-field input[type=text]') === pickedUrl && !(await admin.locator('.media-picker').evaluate((d) => d.open)),
+    'Hægt er að velja mynd úr myndasafninu í myndareit');
+
   // 4. Viðburður (mót)
   await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);
   await admin.fill('#f_title', `Héraðsmót ${stamp}`);

@@ -384,6 +384,24 @@ app.post('/skrar/eyda', async (c) => {
   return c.redirect('/stjorn/skrar?' + back);
 });
 
+// Myndaval: JSON-listi úr myndasafninu fyrir „Velja úr safni“ í mynda- og skjalareitum
+app.get('/skrar/json', async (c) => {
+  const user = c.get('user')!;
+  const q = (c.req.query('q') || '').trim();
+  const pageNo = Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1);
+  const PER = 48;
+  const where = ['filename LIKE ?'];
+  const params: unknown[] = [`%${q}%`];
+  if (!isStaff(user)) { where.push('uploaded_by = ?'); params.push(user.id); }
+  if (c.req.query('tegund') === 'myndir') where.push("content_type LIKE 'image/%'");
+  const rows = await all<{ key: string; filename: string; content_type: string }>(c.env.DB,
+    `SELECT key, filename, content_type FROM media WHERE ${where.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, ...params, PER + 1, (pageNo - 1) * PER);
+  return c.json({
+    items: rows.slice(0, PER).map((r) => ({ url: '/media/' + r.key, name: r.filename, image: r.content_type.startsWith('image/') })),
+    more: rows.length > PER,
+  });
+});
+
 app.get('/skrar', async (c) => {
   const user = c.get('user')!;
   const q = (c.req.query('q') || '').trim();

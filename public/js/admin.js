@@ -50,15 +50,7 @@
       images_upload_handler: (blobInfo) => upload(new File([blobInfo.blob()], blobInfo.filename(), { type: blobInfo.blob().type })),
       file_picker_types: 'file image',
       file_picker_callback: (cb, _value, meta) => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        if (meta.filetype === 'image') input.accept = 'image/*';
-        input.onchange = async () => {
-          const f = input.files[0];
-          if (!f) return;
-          try { cb(await upload(f), { text: f.name, alt: '' }); } catch (e) { alert(e.message); }
-        };
-        input.click();
+        pickMedia(meta.filetype === 'image' ? 'image' : 'file', (url, name) => cb(url, { text: name, alt: '' }));
       },
       link_default_target: '',
       table_default_attributes: {},
@@ -78,8 +70,75 @@
     tinymce.init({ ...base, selector: 'textarea.rte-small', height: 160, plugins: 'link autolink', toolbar: 'bold italic link | removeformat' });
   }
 
+  // Velja úr myndasafni: einn gluggi sem allir mynda- og skjalareitir (og ritillinn) nota
+  let picker = null;
+  function pickMedia(kind, done) {
+    if (!picker) {
+      picker = document.createElement('dialog');
+      picker.className = 'media-picker';
+      picker.innerHTML = '<div class="mp-head"><h2>Velja úr myndasafni</h2><button type="button" class="btn small ghost" data-mp-close>Loka</button></div>'
+        + '<div class="mp-tools"><input type="search" placeholder="Leita eftir skráarheiti…" aria-label="Leita í myndasafni" />'
+        + '<label class="btn small">Hlaða upp nýrri<input type="file" hidden /></label></div>'
+        + '<div class="mp-grid" aria-live="polite"></div><p class="mp-status muted small"></p>'
+        + '<div class="mp-foot"><button type="button" class="btn small ghost" data-mp-more hidden>Sýna fleiri</button></div>';
+      document.body.appendChild(picker);
+      picker.querySelector('[data-mp-close]').addEventListener('click', () => picker.close());
+      picker.addEventListener('click', (e) => { if (e.target === picker) picker.close(); });
+    }
+    const grid = picker.querySelector('.mp-grid');
+    const status = picker.querySelector('.mp-status');
+    const more = picker.querySelector('[data-mp-more]');
+    const search = picker.querySelector('input[type=search]');
+    const file = picker.querySelector('input[type=file]');
+    file.accept = kind === 'image' ? 'image/*' : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*';
+    let pageNo = 1; let timer = 0; let seq = 0;
+    const choose = (url, name) => { picker.close(); done(url, name); };
+    async function load(reset) {
+      if (reset) { pageNo = 1; grid.innerHTML = ''; }
+      const my = ++seq;
+      status.textContent = 'Sæki…';
+      const qs = new URLSearchParams({ q: search.value.trim(), s: String(pageNo) });
+      if (kind === 'image') qs.set('tegund', 'myndir');
+      try {
+        const res = await fetch('/stjorn/skrar/json?' + qs, { credentials: 'same-origin' });
+        const data = await res.json();
+        if (my !== seq) return;
+        for (const it of data.items) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'mp-item'; b.title = it.name;
+          if (it.image) { const img = document.createElement('img'); img.src = it.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img); }
+          else { const ext = document.createElement('span'); ext.className = 'mp-ext'; ext.textContent = (it.name.split('.').pop() || '').toUpperCase(); b.appendChild(ext); }
+          const cap = document.createElement('span'); cap.className = 'mp-name'; cap.textContent = it.name; b.appendChild(cap);
+          b.addEventListener('click', () => choose(it.url, it.name));
+          grid.appendChild(b);
+        }
+        more.hidden = !data.more;
+        status.textContent = grid.children.length ? '' : 'Ekkert fannst.';
+      } catch { status.textContent = 'Ekki tókst að sækja myndasafnið.'; }
+    }
+    search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => load(true), 250); };
+    search.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+    more.onclick = () => { pageNo++; load(false); };
+    file.onchange = async () => {
+      const f = file.files[0]; if (!f) return;
+      status.textContent = 'Hleð upp…';
+      try { const url = await upload(f); file.value = ''; choose(url, f.name); } catch (e) { status.textContent = e.message; file.value = ''; }
+    };
+    search.value = '';
+    picker.showModal();
+    search.focus();
+    load(true);
+  }
+
   // Mynda- og skjalareitir
   document.querySelectorAll('.upload-field').forEach((box) => {
+    const pick = document.createElement('button');
+    pick.type = 'button'; pick.className = 'btn small ghost'; pick.dataset.pick = '';
+    pick.textContent = box.dataset.kind === 'file' ? 'Velja úr safni' : 'Velja úr myndasafni';
+    box.querySelector('.upload-row label.btn')?.before(pick);
+    pick.addEventListener('click', () => pickMedia(box.dataset.kind === 'file' ? 'file' : 'image', (url) => {
+      const t = box.querySelector('input[type=text]'); t.value = url; t.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
     const text = box.querySelector('input[type=text]');
     const file = box.querySelector('input[type=file]');
     const preview = box.querySelector('img.preview');
