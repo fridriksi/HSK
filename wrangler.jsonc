@@ -13,8 +13,8 @@
     "SITE_URL": "https://hsk-vefur.fridriksi.workers.dev",
     // Lén sem fá ritstjóraaðgang sjálfkrafa
     "STAFF_DOMAIN": "hsk.is",
-    // Sendandi kerfispósts. Til bráðabirgða frá hostly.is (Resend) þar til hsk.is er komið á Cloudflare
-    "EMAIL_FROM": "vefur-hsk@hostly.is",
+    // Sendandi kerfispósts. Til bráðabirgða frá midasala.com (staðfest í Resend) þar til hsk.is er tengt
+    "EMAIL_FROM": "midi@midasala.com",
     // Postmark: heiti strauma fyrir kerfispóst og fjöldapóst
     "POSTMARK_STREAM": "outbound",
     "POSTMARK_BROADCAST_STREAM": "broadcast",
