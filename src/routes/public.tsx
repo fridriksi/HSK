@@ -1023,6 +1023,28 @@ app.get('/*', async (c) => {
       );
       break;
     }
+    case 'office': {
+      // Skrifstofa HSK: tengiliðaspjöld og starfsfólk úr Forsíða og stillingar
+      const db = c.env.DB;
+      const [address, phone, email, hours, staffJson] = await Promise.all([
+        getSetting(db, 'contact_address', 'Selinu, Engjavegi 48, 800 Selfossi'), getSetting(db, 'contact_phone', '482 1189'),
+        getSetting(db, 'contact_email', 'hsk@hsk.is'), getSetting(db, 'office_hours', ''), getSetting(db, 'office_staff', '[]'),
+      ]);
+      const staff = parseBoard(staffJson);
+      moduleView = (
+        <div class="office">
+          <ul class="office-cards">
+            <li><Icon name="pin" /><span class="oc-lbl">Heimilisfang</span><strong>{address}</strong>
+              <a href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address)} rel="noopener">Sjá á korti</a></li>
+            <li><Icon name="phone" /><span class="oc-lbl">Sími</span><a class="oc-big" href={'tel:' + phone.replace(/[^\d+]/g, '')}>{phone}</a></li>
+            <li><Icon name="mail" /><span class="oc-lbl">Netfang</span><a class="oc-big" href={'mailto:' + email}>{email}</a></li>
+            {hours && <li><Icon name="clock" /><span class="oc-lbl">Opnunartími</span>{hours.split('\n').map((l) => <span>{l}</span>)}</li>}
+          </ul>
+          {staff.length > 0 && <section class="club-board" aria-labelledby="starfsfolk-h"><h2 id="starfsfolk-h">Starfsfólk</h2><BoardList members={staff} /></section>}
+        </div>
+      );
+      break;
+    }
     case 'committees': {
       const rows = await all<{ name: string; body: string; board: string }>(c.env.DB, 'SELECT name, body, board FROM committees ORDER BY sort, name');
       moduleView = (

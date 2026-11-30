@@ -15,7 +15,7 @@ import { archivedRecords } from '../record-catalogue-data';
 import { catalogueRows } from '../record-rows';
 import { currentRecords } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
-import { BOARD_ROLES } from '../content-types';
+import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
 import { DEFAULT_TILES } from '../lib';
 import { contentTypes, getType, STATUS_LABELS, type ContentType, type Field } from '../content-types';
@@ -505,7 +505,7 @@ const MODULES: Record<string, string> = {
   '': 'Engin (venjuleg síða)', news: 'Fréttalisti', articles: 'Greinar (ásamt aðsendum greinum)', submitted: 'Aðsendar greinar (eingöngu)', events: 'Mót og viðburðir', competitions: 'Mótaskrá (eingöngu mót)',
   results: 'Úrslit', records: 'HSK met', clubs: 'Aðildarfélög', committees: 'Stjórn og nefndir', documents: 'Fundargerðir og skjöl', albums: 'Myndasöfn', sponsors: 'Styrktaraðilar',
   subpages: 'Listi yfir undirsíður', laws: 'Lög og reglugerðir (undirsíður í felligluggum, flokkaðar)',
-  sections: 'Undirsíður á einni síðu, hver í felliglugga', grant: 'Umsóknarform Verkefnasjóðs', assemblies: 'Héraðsþing (úr liðnum Héraðsþing í vefumsjón)', archive: 'Undirsíður á einni síðu, nýjasta opin og eldri í felligluggum', first: 'Vísa beint á fyrstu undirsíðu',
+  sections: 'Undirsíður á einni síðu, hver í felliglugga', grant: 'Umsóknarform Verkefnasjóðs', assemblies: 'Héraðsþing (úr liðnum Héraðsþing í vefumsjón)', archive: 'Undirsíður á einni síðu, nýjasta opin og eldri í felligluggum', first: 'Vísa beint á fyrstu undirsíðu', office: 'Skrifstofa (tengiliðir, opnunartími og starfsfólk úr stillingum)',
 };
 
 function staffOnly(c: Context<AppEnv>) {
@@ -727,6 +727,9 @@ app.get('/stillingar', async (c) => {
           <div class="field"><label for="contact_address">Heimilisfang</label><input id="contact_address" name="contact_address" value={await s('contact_address', 'Selinu, Engjavegi 48, 800 Selfossi')} /></div>
           <div class="field"><label for="contact_phone">Sími</label><input id="contact_phone" name="contact_phone" value={await s('contact_phone', '482 1189')} /></div>
           <div class="field"><label for="contact_email">Netfang</label><input id="contact_email" name="contact_email" type="email" value={await s('contact_email', 'hsk@hsk.is')} /></div>
+          <div class="field"><label for="office_hours">Opnunartími skrifstofu</label><textarea id="office_hours" name="office_hours" rows={3}>{await s('office_hours')}</textarea><small class="help">Ein lína fyrir hvern tíma, t.d. „Virka daga 10–12 og 13–15“.</small></div>
+          <div class="field wide"><h3 style="margin: 12px 0 0">Starfsfólk skrifstofu</h3><small class="help">Birtist á síðunni Skrifstofa HSK.</small></div>
+          <FieldInput f={{ name: 'office_staff', label: 'Starfsfólk', type: 'board', roles: OFFICE_ROLES, wide: true }} value={await s('office_staff', '[]')} />
           <div class="field wide"><h3 style="margin: 12px 0 0">Samfélagsmiðlar</h3><small class="help">Slóðir á miðla HSK. Röð með tenglum birtist neðst á öllum síðum, fyrir ofan fótinn, um leið og a.m.k. ein slóð er skráð.</small></div>
           <div class="field"><label for="social_facebook">Facebook</label><input id="social_facebook" name="social_facebook" type="url" placeholder="https://www.facebook.com/…" value={await s('social_facebook')} /></div>
           <div class="field"><label for="social_instagram">Instagram</label><input id="social_instagram" name="social_instagram" type="url" placeholder="https://www.instagram.com/…" value={await s('social_instagram')} /></div>
@@ -749,6 +752,8 @@ app.post('/stillingar', async (c) => {
     await setSetting(c.env.DB, 'home_tiles', tt.map((t, i) => [clean(t), clean(tx[i] ?? ''), clean(tu[i] ?? '')]).filter(([t, , u]) => t && u).map((r) => r.join(' | ')).join('\n'));
   }
   for (const k of ['hero_title', 'hero_text', 'hero_image', 'hero_link', 'hero_button', 'contact_address', 'contact_phone', 'contact_email', 'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube']) await setSetting(c.env.DB, k, String(f.get(k) ?? '').trim());
+  await setSetting(c.env.DB, 'office_hours', String(f.get('office_hours') ?? '').trim());
+  if (f.has('board_name')) await setSetting(c.env.DB, 'office_staff', boardFromForm(f, OFFICE_ROLES));
   const notice = sanitizeHtml(String(f.get('notice') ?? '')).trim();
   await setSetting(c.env.DB, 'notice', plainText(notice) ? notice : '');
   await logRevision(c.env.DB, 'settings', 0, c.get('user')!.id, 'update', Object.fromEntries(f));
@@ -1708,6 +1713,16 @@ async function editFormReadOnly(c: Context<AppEnv>, t: ContentType, row: Row) {
   ));
 }
 
+// Línur stjórnar/starfsfólks úr formi: tómar línur hverfa, raðað eftir stöðu (Formaður fyrst o.s.frv.)
+function boardFromForm(f: FormData, roleList: string[]): string {
+  const col = (n: string) => f.getAll(n).map((x) => String(x).trim().slice(0, 200));
+  const roles = col('board_role'), others = col('board_role_other'), names = col('board_name'), addr = col('board_address'), phones = col('board_phone'), emails = col('board_email');
+  const rank = (r: string) => { const i = roleList.indexOf(r); return i < 0 ? roleList.length : i; };
+  const members = names.map((name, i) => ({ role: roles[i] === '__annad' ? (others[i] || 'Annað') : (roles[i] || roleList[0]), name, address: addr[i] ?? '', phone: phones[i] ?? '', email: emails[i] ?? '' }))
+    .filter((m) => m.name).map((m, i) => ({ m, i })).sort((a, b) => rank(a.m.role) - rank(b.m.role) || a.i - b.i).map(({ m }) => m);
+  return JSON.stringify(members);
+}
+
 function readFields(t: ContentType, user: User, f: FormData): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const field of visibleFields(t, user)) {
@@ -1722,17 +1737,7 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
       case 'select': data[field.name] = field.options && v in field.options ? v : Object.keys(field.options ?? { '': '' })[0]; break;
       case 'multiselect': data[field.name] = f.getAll(field.name).map((x) => String(x).trim()).filter(Boolean).join(', '); break;
       case 'url': data[field.name] = v && !/^(https?:|mailto:|\/)/.test(v) ? 'https://' + v : v; break;
-      case 'board': {
-        // Línur stjórnar: tómar línur hverfa, raðað eftir stöðu (Formaður fyrst o.s.frv.)
-        const col = (n: string) => f.getAll(n).map((x) => String(x).trim().slice(0, 200));
-        const roles = col('board_role'), others = col('board_role_other'), names = col('board_name'), addr = col('board_address'), phones = col('board_phone'), emails = col('board_email');
-        const roleList = field.roles ?? BOARD_ROLES;
-        const rank = (r: string) => { const i = roleList.indexOf(r); return i < 0 ? roleList.length : i; };
-        const members = names.map((name, i) => ({ role: roles[i] === '__annad' ? (others[i] || 'Annað') : (roles[i] || roleList[0]), name, address: addr[i] ?? '', phone: phones[i] ?? '', email: emails[i] ?? '' }))
-          .filter((m) => m.name).map((m, i) => ({ m, i })).sort((a, b) => rank(a.m.role) - rank(b.m.role) || a.i - b.i).map(({ m }) => m);
-        data[field.name] = JSON.stringify(members);
-        break;
-      }
+      case 'board': data[field.name] = boardFromForm(f, field.roles ?? BOARD_ROLES); break;
       default: data[field.name] = v;
     }
   }

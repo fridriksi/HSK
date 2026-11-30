@@ -59,6 +59,8 @@ const sportOptions = Object.fromEntries(SPORTS.map((s) => [s, s]));
 export const BOARD_ROLES = ['Framkvæmdastjóri', 'Formaður', 'Varaformaður', 'Ritari', 'Gjaldkeri', 'Meðstjórnandi', 'Varastjórn'];
 // Staða í stjórn, nefndum og ráðum HSK
 export const COMMITTEE_ROLES = ['Formaður', 'Varaformaður', 'Ritari', 'Gjaldkeri', 'Meðstjórnandi', 'Nefndarmaður', 'Varastjórn', 'Varamaður', 'Skoðunarmaður'];
+// Starfsfólk skrifstofu HSK
+export const OFFICE_ROLES = ['Framkvæmdastjóri', 'Starfsmaður', 'Verkefnastjóri', 'Bókari'];
 export type BoardMember = { role: string; name: string; address: string; phone: string; email: string };
 export function parseBoard(v: unknown): BoardMember[] {
   try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((m) => m && m.name) : []; } catch { return []; }

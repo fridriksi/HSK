@@ -601,3 +601,12 @@ details.record[open] { padding-bottom: 12px; }
 .board-alt { margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--line); }
 .board-alt h3 { margin: 0 0 4px; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .board-alt .board-list li { background: var(--tint, #f2f5fb); }
+
+/* Skrifstofa HSK */
+.office-cards { list-style: none; padding: 0; margin: 8px 0 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.office-cards li { display: grid; gap: 4px; align-content: start; padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+.office-cards li > svg { width: 26px; height: 26px; color: var(--blue); margin-bottom: 6px; }
+.office-cards .oc-lbl { font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.office-cards strong { font-size: 1.05rem; }
+.office-cards .oc-big { font-size: 1.3rem; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.office-cards .oc-big:hover { text-decoration: underline; }
