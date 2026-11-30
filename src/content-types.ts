@@ -48,6 +48,8 @@ export type ContentType = {
   filters?: { field: string; label: string }[];
   /** Röð stillt með því að draga línur í listanum (dálkurinn sort); reiturinn „Röð“ er ekki í forminu */
   dragSort?: boolean;
+  /** Fjöldi á hverri síðu í lista vefumsjónar (sjálfgefið 50) */
+  perPage?: number;
 };
 
 export const SPORTS = ['Almenningsíþróttir', 'Blak', 'Borðtennis', 'Bogfimi', 'Fimleikar', 'Frjálsíþróttir', 'Glíma', 'Golf', 'Handknattleikur', 'Hestaíþróttir', 'Júdó', 'Knattspyrna', 'Körfuknattleikur', 'Motocross', 'Pílukast', 'Skák', 'Skotíþróttir', 'Starfsíþróttir', 'Sund', 'Taekwondo', 'Annað'];
@@ -175,7 +177,7 @@ export const contentTypes: ContentType[] = [
     filters: [{ field: 'category', label: 'Flokkur' }, { field: 'event', label: 'Grein' }],
   },
   {
-    key: 'felog', table: 'clubs', label: 'Aðildarfélög', singular: 'félag', titleField: 'name', order: 'name', slug: true, clubOwnRecord: true,
+    key: 'felog', table: 'clubs', label: 'Aðildarfélög', singular: 'félag', titleField: 'name', order: 'name', slug: true, clubOwnRecord: true, perPage: 1000,
     publicUrl: (r) => `/felag/${r.slug}`,
     fields: [
       { name: 'name', label: 'Nafn félags', type: 'text', required: true, wide: true, staffOnly: true, section: 'Upplýsingar um félagið', sectionHelp: 'Birtast í dálkinum til hliðar á síðu félagsins.' },

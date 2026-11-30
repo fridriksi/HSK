@@ -1480,7 +1480,7 @@ app.get('/:type', async (c) => {
   }
   // Dráttarröðun: aðeins þegar allur listinn sést (engin leit eða sía)
   const dragging = !!t.dragSort && !q && !Object.keys(filterVals).length && pageNo === 1;
-  const per = dragging ? 1000 : 50;
+  const per = dragging ? 1000 : t.perPage ?? 50;
   const rows = await all<Row>(c.env.DB, `SELECT * FROM ${t.table} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${t.order} LIMIT ? OFFSET ?`, ...params, per + 1, (pageNo - 1) * per);
   const fmt = (col: ContentType['listColumns'][number], r: Row): Child => {
     const v = r[col.field];
