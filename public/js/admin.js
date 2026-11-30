@@ -526,16 +526,22 @@
   function parseEvent(text, clubs) {
     const today = new Date();
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    // Setningar: punktur, spurningar- eða upphrópunarmerki og síðan hástafur (ekki „16. janúar“)
+    const sentences = (l) => l.split(/(?<=[.!?])\s+(?=[A-ZÁÐÉÍÓÚÝÞÆÖ])/).map((x) => x.trim()).filter(Boolean);
+    const parts = lines.flatMap(sentences);
     const f = {};
     const label = (re) => { for (const l of lines) { const m = l.match(new RegExp('^(?:' + re + ')\\s*[:–-]\\s*(.+)$', 'i')); if (m) return m[1].trim(); } return ''; };
 
     // Heiti: fyrsta lína ef hún er stutt, annars fyrsta setning
     const first = lines[0] || '';
-    f.title = (first.length <= 90 ? first : first.split(/[.!?](\s|$)/)[0]).replace(/[.:]$/, '').slice(0, 120);
+    let title = first.length <= 90 ? first : sentences(first)[0];
+    // Löng setning: heitið er það sem kemur á undan „verður haldið“, „fer fram“ o.þ.h.
+    if (title.length > 60) { const cut = title.split(/\s(?:verður|verða|fer fram|fara fram|er haldið|er haldin|hefst|var haldið)\s/i)[0]; if (cut.length >= 8) title = cut; }
+    f.title = title.replace(/[.:]$/, '').slice(0, 120);
 
     // Dagsetningar: skráningarfrestur úr línu sem nefnir skráningu/frest, annars fyrsta dagsetning er upphaf
     let start = null; let deadline = null; let startLine = '';
-    for (const l of lines) {
+    for (const l of parts) {
       const ds = datesIn(l);
       if (!ds.length) continue;
       if (/skráning\w*\s*(lýkur|frest)|frest\w*|skrá\w* (fyrir|í síðasta lagi|eigi síðar)|síðasti skráningardagur/i.test(l)) { if (!deadline) deadline = ds[ds.length - 1]; continue; }
