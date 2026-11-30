@@ -517,7 +517,7 @@ async function resultList(c: Context<AppEnv>) {
 // ---------- Félög, myndir ----------
 
 // Fólk í stjórn eða nefnd: spjald á mann með stöðu, nafni og tengiupplýsingum
-const BoardList = ({ members }: { members: BoardMember[] }) => (
+const BoardCards = ({ members }: { members: BoardMember[] }) => (
   <ul class="board-list">
     {members.map((m) => (
       <li>
@@ -530,6 +530,23 @@ const BoardList = ({ members }: { members: BoardMember[] }) => (
     ))}
   </ul>
 );
+// Varastjórn og varamenn alltaf aðskilin frá aðalstjórn, undir eigin fyrirsögn
+const ALT_ROLES = ['Varastjórn', 'Varamaður'];
+const BoardList = ({ members }: { members: BoardMember[] }) => {
+  const main = members.filter((m) => !ALT_ROLES.includes(m.role));
+  const alt = members.filter((m) => ALT_ROLES.includes(m.role));
+  return (
+    <>
+      {main.length > 0 && <BoardCards members={main} />}
+      {alt.length > 0 && (
+        <div class="board-alt">
+          <h3>{alt.every((m) => m.role === 'Varastjórn') ? 'Varastjórn' : 'Varamenn'}</h3>
+          <BoardCards members={alt} />
+        </div>
+      )}
+    </>
+  );
+};
 
 app.get('/felag/:slug', async (c) => {
   const f = await one<{ id: number; name: string; logo: string; sports: string; area: string; email: string; phone: string; website: string; facebook: string; instagram: string; tiktok: string; youtube: string; kennitala: string; description: string; board: string }>(c.env.DB,

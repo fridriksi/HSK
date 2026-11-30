@@ -598,3 +598,6 @@ details.record[open] { padding-bottom: 12px; }
 .board-list strong { font-size: 1.05rem; margin-bottom: 2px; }
 .board-list a { overflow-wrap: anywhere; }
 .board-role-tag { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue); }
+.board-alt { margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--line); }
+.board-alt h3 { margin: 0 0 4px; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.board-alt .board-list li { background: var(--tint, #f2f5fb); }
