@@ -188,13 +188,14 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
     case 'board': {
       // Stjórn félags: ein lína á mann. Staða úr lista, eða „Annað“ og eigið stöðuheiti
       const members = parseBoard(value);
+      const roles = f.roles ?? BOARD_ROLES;
       const row = (m?: BoardMember) => {
-        const other = !!m?.role && !BOARD_ROLES.includes(m.role);
+        const other = !!m?.role && !roles.includes(m.role);
         return (
           <div class="board-row" data-board-row>
             <label class="board-role"><span>Staða</span>
               <select name="board_role" data-board-role>
-                {BOARD_ROLES.map((r) => <option value={r} selected={m?.role === r}>{r}</option>)}
+                {roles.map((r) => <option value={r} selected={m?.role === r}>{r}</option>)}
                 <option value="__annad" selected={other}>Annað…</option>
               </select>
               <input name="board_role_other" value={other ? m!.role : ''} placeholder="Stöðuheiti" aria-label="Annað stöðuheiti" hidden={!other} data-board-other />

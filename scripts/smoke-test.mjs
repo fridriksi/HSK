@@ -411,6 +411,20 @@ try {
   ok(clubHtml.includes('club-board') && clubHtml.indexOf(`Formaður ${stamp}`) > -1 && clubHtml.indexOf(`Formaður ${stamp}`) < clubHtml.indexOf(`Gjaldkeri ${stamp}`),
     'Stjórn félags vistast, raðast eftir stöðu og birtist á síðu félagsins');
 
+  // 3t. Nefndir: fólk skráð í sérreiti og birtist á síðunni Stjórn, nefndir og ráð
+  await admin.goto(`${BASE}/stjorn/nefndir/nytt`);
+  await admin.fill('#f_name', `Prufunefnd ${stamp}`);
+  const nr = admin.locator('[data-board-row]');
+  await nr.last().locator('[data-board-role]').selectOption('Nefndarmaður');
+  await nr.last().locator('[name=board_name]').fill(`Nefndarmaður ${stamp}`);
+  await admin.click('[data-board-add]');
+  await nr.last().locator('[data-board-role]').selectOption('Formaður');
+  await nr.last().locator('[name=board_name]').fill(`Nefndarformaður ${stamp}`);
+  await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
+  ok(await admin.locator('[data-board-role] option[value="Nefndarmaður"]').count() > 0 && await admin.locator(`[name=board_name][value="Nefndarformaður ${stamp}"]`).count() > 0
+    && await admin.locator('[data-board-row]').first().locator('[name=board_name]').inputValue() === `Nefndarformaður ${stamp}`,
+    'Nefnd: fólk vistast í sérreitum og raðast eftir stöðu');
+
   // 4. Viðburður (mót)
   await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);
   await admin.fill('#f_title', `Héraðsmót ${stamp}`);

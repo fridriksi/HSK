@@ -1726,8 +1726,9 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
         // Línur stjórnar: tómar línur hverfa, raðað eftir stöðu (Formaður fyrst o.s.frv.)
         const col = (n: string) => f.getAll(n).map((x) => String(x).trim().slice(0, 200));
         const roles = col('board_role'), others = col('board_role_other'), names = col('board_name'), addr = col('board_address'), phones = col('board_phone'), emails = col('board_email');
-        const rank = (r: string) => { const i = BOARD_ROLES.indexOf(r); return i < 0 ? BOARD_ROLES.length : i; };
-        const members = names.map((name, i) => ({ role: roles[i] === '__annad' ? (others[i] || 'Annað') : (roles[i] || BOARD_ROLES[1]), name, address: addr[i] ?? '', phone: phones[i] ?? '', email: emails[i] ?? '' }))
+        const roleList = field.roles ?? BOARD_ROLES;
+        const rank = (r: string) => { const i = roleList.indexOf(r); return i < 0 ? roleList.length : i; };
+        const members = names.map((name, i) => ({ role: roles[i] === '__annad' ? (others[i] || 'Annað') : (roles[i] || roleList[0]), name, address: addr[i] ?? '', phone: phones[i] ?? '', email: emails[i] ?? '' }))
           .filter((m) => m.name).map((m, i) => ({ m, i })).sort((a, b) => rank(a.m.role) - rank(b.m.role) || a.i - b.i).map(({ m }) => m);
         data[field.name] = JSON.stringify(members);
         break;

@@ -17,6 +17,8 @@ export type Field = {
   wide?: boolean;
   /** Millifyrirsögn í forminu á undan þessum reit (og stutt skýring) */
   section?: string;
+  /** Fyrir 'board': stöðuheiti í fellilista (sjálfgefið stjórn félags) */
+  roles?: string[];
   sectionHelp?: string;
   /** Fyrir 'suggest': hvaðan tillögur koma (t.d. greinar úr HSK met) */
   suggest?: 'record_events' | 'record_groups' | 'record_places';
@@ -55,6 +57,8 @@ const sportOptions = Object.fromEntries(SPORTS.map((s) => [s, s]));
 /** Auglýsingapláss á forsíðu og stærð myndar sem passar í hvert */
 // Staða í stjórn félags (röðin ræður röð á síðu félagsins)
 export const BOARD_ROLES = ['Framkvæmdastjóri', 'Formaður', 'Varaformaður', 'Ritari', 'Gjaldkeri', 'Meðstjórnandi', 'Varastjórn'];
+// Staða í stjórn, nefndum og ráðum HSK
+export const COMMITTEE_ROLES = ['Formaður', 'Varaformaður', 'Ritari', 'Gjaldkeri', 'Meðstjórnandi', 'Nefndarmaður', 'Varastjórn', 'Varamaður', 'Skoðunarmaður'];
 export type BoardMember = { role: string; name: string; address: string; phone: string; email: string };
 export function parseBoard(v: unknown): BoardMember[] {
   try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((m) => m && m.name) : []; } catch { return []; }
@@ -194,7 +198,8 @@ export const contentTypes: ContentType[] = [
     key: 'nefndir', table: 'committees', label: 'Stjórn, nefndir og ráð', singular: 'nefnd', titleField: 'name', order: 'sort, name', dragSort: true,
     fields: [
       { name: 'name', label: 'Heiti', type: 'text', required: true, wide: true },
-      { name: 'body', label: 'Fólk og hlutverk', type: 'richtext', wide: true },
+      { name: 'board', label: 'Fólk og hlutverk', type: 'board', roles: COMMITTEE_ROLES, wide: true, section: 'Fólk og hlutverk', sectionHelp: 'Einn í hverri línu. Birtist á vefnum, raðað eftir stöðu.' },
+      { name: 'body', label: 'Annað', type: 'richtext', wide: true, section: 'Annað', sectionHelp: 'Frjáls texti sem birtist fyrir neðan, t.d. tengill á fundargerðir.' },
     ],
     listColumns: [{ field: 'name', label: 'Heiti' }, { field: 'updated_at', label: 'Uppfært', format: 'datetime' }],
     searchFields: ['name', 'body'],

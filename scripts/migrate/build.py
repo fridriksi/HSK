@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, unquote, urlparse, parse_qs
 
 import classify
-from club_board import extract_board
+from club_board import extract_board, COMMITTEE_ROLES
 
 CACHE = '.migration/cache'
 OUT = '.migration'
@@ -456,7 +456,9 @@ def main():
         if not name:
             continue
         sort = (order.index(nid) + 1) * 10 if nid in order else 999
-        sql.append(f"INSERT INTO committees (name,body,sort,legacy_id) VALUES ({q(name)},{q(clean(it['section'] or it['h3_html']))},{sort},{int(nid)});")
+        # Fólk í nefndinni fer í sérreiti (committees.board); textinn heldur aðeins öðru efni
+        cboard, cbody = extract_board(clean(it['section'] or it['h3_html']), COMMITTEE_ROLES, 'Nefndarmaður')
+        sql.append(f"INSERT INTO committees (name,body,board,sort,legacy_id) VALUES ({q(name)},{q(cbody)},{q(cboard)},{sort},{int(nid)});")
         redirects[f'nefndirnar:{nid}'] = '/um-hsk/stjorn-nefndir-og-rad'
         n_ne += 1
     report.append(f'Stjórn, nefndir og ráð: {n_ne}')

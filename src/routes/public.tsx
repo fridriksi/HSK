@@ -18,7 +18,7 @@ import { catalogueRows } from '../record-rows';
 import { type GrantField, grantForm, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
-import { parseBoard, RECORD_CATEGORIES, AREAS } from '../content-types';
+import { parseBoard, RECORD_CATEGORIES, AREAS, type BoardMember } from '../content-types';
 
 const app = new Hono<AppEnv>();
 const PER_PAGE = 12;
@@ -516,6 +516,21 @@ async function resultList(c: Context<AppEnv>) {
 
 // ---------- Félög, myndir ----------
 
+// Fólk í stjórn eða nefnd: spjald á mann með stöðu, nafni og tengiupplýsingum
+const BoardList = ({ members }: { members: BoardMember[] }) => (
+  <ul class="board-list">
+    {members.map((m) => (
+      <li>
+        <span class="board-role-tag">{m.role}</span>
+        <strong>{m.name}</strong>
+        {m.address && <span>{m.address}</span>}
+        {m.phone && <a href={'tel:' + m.phone.split('/')[0].replace(/[^\d+]/g, '')}>s. {m.phone}</a>}
+        {m.email && <a href={'mailto:' + m.email}>{m.email}</a>}
+      </li>
+    ))}
+  </ul>
+);
+
 app.get('/felag/:slug', async (c) => {
   const f = await one<{ id: number; name: string; logo: string; sports: string; area: string; email: string; phone: string; website: string; facebook: string; instagram: string; tiktok: string; youtube: string; kennitala: string; description: string; board: string }>(c.env.DB,
     'SELECT * FROM clubs WHERE slug = ?', c.req.param('slug'));
@@ -544,25 +559,12 @@ app.get('/felag/:slug', async (c) => {
         </aside>
         <div class="article-body">
           <Prose html={f.description} />
-          {(() => {
-            const board = parseBoard(f.board);
-            return board.length > 0 && (
-              <section class="club-board" aria-labelledby="stjorn-h">
-                <h2 id="stjorn-h">Stjórn</h2>
-                <ul class="board-list">
-                  {board.map((m) => (
-                    <li>
-                      <span class="board-role-tag">{m.role}</span>
-                      <strong>{m.name}</strong>
-                      {m.address && <span>{m.address}</span>}
-                      {m.phone && <a href={'tel:' + m.phone.replace(/[^\d+]/g, '')}>s. {m.phone}</a>}
-                      {m.email && <a href={'mailto:' + m.email}>{m.email}</a>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })()}
+          {parseBoard(f.board).length > 0 && (
+            <section class="club-board" aria-labelledby="stjorn-h">
+              <h2 id="stjorn-h">Stjórn</h2>
+              <BoardList members={parseBoard(f.board)} />
+            </section>
+          )}
           {events.length > 0 && <><h2>Á döfinni</h2><ul class="event-list">{events.map((e) => <EventItem e={e} />)}</ul></>}
           {news.length > 0 && <><h2>Fréttir frá félaginu</h2><div class="news-grid">{news.map((n) => <NewsCard n={n} />)}</div></>}
         </div>
@@ -1005,7 +1007,7 @@ app.get('/*', async (c) => {
       break;
     }
     case 'committees': {
-      const rows = await all<{ name: string; body: string }>(c.env.DB, 'SELECT name, body FROM committees ORDER BY sort, name');
+      const rows = await all<{ name: string; body: string; board: string }>(c.env.DB, 'SELECT name, body, board FROM committees ORDER BY sort, name');
       moduleView = (
         <>
           <div class="filter-row" role="search" aria-label="Leita í stjórn, nefndum og ráðum">
@@ -1016,9 +1018,12 @@ app.get('/*', async (c) => {
           <p id="nefnd-tomt" class="filter-empty" hidden>Engin nefnd eða manneskja fannst.</p>
           {/* Hver nefnd opnast í felliglugga; leit opnar þær sem passa */}
           <div class="accordion committee-list">{rows.map((r) => (
-            <details class="acc" id={slugify(r.name)} data-text={`${r.name} ${plainText(r.body)}`.toLowerCase()}>
+            <details class="acc" id={slugify(r.name)} data-text={`${r.name} ${parseBoard(r.board).map((m) => `${m.role} ${m.name}`).join(' ')} ${plainText(r.body)}`.toLowerCase()}>
               <summary>{r.name}<Icon name="chevronDown" /></summary>
-              <div class="acc-body"><Prose html={r.body} /></div>
+              <div class="acc-body">
+                {parseBoard(r.board).length > 0 && <BoardList members={parseBoard(r.board)} />}
+                <Prose html={r.body} />
+              </div>
             </details>
           ))}</div>
         </>
