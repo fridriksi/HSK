@@ -1,4 +1,5 @@
 // Samskipti: fjöldapóstur til tengiliða HSK og aðildarfélaga (útsendingar, tengiliðir, niðurstöður)
+import { parseBoard } from '../content-types';
 import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { type AppEnv, type User, all, one, run, sanitizeHtml, dateTime, dateLong, fmtNum, nowIso } from '../lib';
@@ -262,12 +263,22 @@ export function samskiptiRoutes(page: PageFn) {
     const user = c.get('user')!;
     if (!isStaff(user)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
     const db = c.env.DB;
-    const clubs = await all<{ id: number; name: string; contact_name: string; email: string; phone: string }>(db, "SELECT id, name, contact_name, email, phone FROM clubs WHERE email <> ''");
+    // Netfang félags og stjórnarmenn (formaður, gjaldkeri o.fl.) úr stjórn félagsins
+    const clubs = await all<{ id: number; name: string; email: string; phone: string; board: string }>(db, 'SELECT id, name, email, phone, board FROM clubs');
     let n = 0;
+    const emails = (v: string) => v.split(/[\s,;]+/).filter((e) => /@/.test(e));
     for (const cl of clubs) {
-      for (const email of cl.email.split(/[\s,;]+/).filter((e) => /@/.test(e))) {
-        await upsertContact(db, { name: cl.contact_name || cl.name, email, phone: cl.phone, club_id: cl.id, kind: 'formadur', source: 'felag' });
+      const board = parseBoard(cl.board);
+      const chair = board.find((m) => m.role === 'Formaður');
+      for (const email of emails(cl.email)) {
+        await upsertContact(db, { name: chair?.name || cl.name, email, phone: cl.phone, club_id: cl.id, kind: 'formadur', source: 'felag' });
         n++;
+      }
+      for (const m of board) {
+        for (const email of emails(m.email)) {
+          await upsertContact(db, { name: m.name, email, phone: m.phone, club_id: cl.id, kind: m.role === 'Formaður' ? 'formadur' : 'stjorn', source: 'felag' });
+          n++;
+        }
       }
     }
     return c.redirect('/stjorn/samskipti/tengilidir?m=' + encodeURIComponent(`${n} tengiliðir sóttir úr upplýsingum ${clubs.length} félaga.`));

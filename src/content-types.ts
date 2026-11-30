@@ -176,7 +176,6 @@ export const contentTypes: ContentType[] = [
       { name: 'logo', label: 'Merki', type: 'image', wide: true },
       { name: 'sports', label: 'Íþróttagreinar', type: 'multiselect', options: sportOptions, help: 'Hakaðu við allar greinar sem félagið býður upp á.' },
       { name: 'area', label: 'Svæði / sveitarfélag', type: 'multiselect', options: areaOptions, help: 'Hakaðu við öll sveitarfélög sem félagið starfar í.' },
-      { name: 'contact_name', label: 'Formaður / tengiliður', type: 'text' },
       { name: 'kennitala', label: 'Kennitala félags', type: 'text', help: 'T.d. 650981-0499' },
       { name: 'email', label: 'Netfang félags', type: 'email' },
       { name: 'phone', label: 'Sími', type: 'text' },

@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, unquote, urlparse, parse_qs
 
 import classify
+from club_board import extract_board
 
 CACHE = '.migration/cache'
 OUT = '.migration'
@@ -434,9 +435,12 @@ def main():
         t = text(body)
         web = re.search(r'Vefsíða:\s*(\S+)', t)
         mail = re.search(r'Netfang félags:\s*(\S+@\S+)', t)
+        # Stjórnin fer í sérreiti (clubs.board); lýsingin heldur aðeins öðrum texta
+        board, body = extract_board(body)
+        sql.append(f"UPDATE clubs SET board={q(board)} WHERE legacy_id={int(cid)} AND board='[]';")
         sql.append(f"UPDATE clubs SET description={q(body)}, website=CASE WHEN website='' THEN {q(('https://' + web.group(1).removeprefix('http://').removeprefix('https://')) if web else '')} ELSE website END, email=CASE WHEN email='' THEN {q(mail.group(1).rstrip('.') if mail else '')} ELSE email END WHERE legacy_id={int(cid)};")
         redirects[f'felogin:{cid}'] = f'SQL:\'/felag/\' || (SELECT slug FROM clubs WHERE legacy_id={int(cid)})'
-        sql.append(f"INSERT INTO clubs (slug,name,description,legacy_id) SELECT {q(slugify(name))},{q(name)},{q(body)},{int(cid)} WHERE NOT EXISTS (SELECT 1 FROM clubs WHERE legacy_id={int(cid)}) AND NOT EXISTS (SELECT 1 FROM clubs WHERE slug={q(slugify(name))});")
+        sql.append(f"INSERT INTO clubs (slug,name,description,board,legacy_id) SELECT {q(slugify(name))},{q(name)},{q(body)},{q(board)},{int(cid)} WHERE NOT EXISTS (SELECT 1 FROM clubs WHERE legacy_id={int(cid)}) AND NOT EXISTS (SELECT 1 FROM clubs WHERE slug={q(slugify(name))});")
         n_cl += 1
     report.append(f'Aðildarfélög með upplýsingasíðu: {n_cl}')
 

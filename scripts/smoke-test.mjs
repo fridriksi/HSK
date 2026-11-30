@@ -494,7 +494,8 @@ try {
 
   // 8. Formaður uppfærir sitt félag
   await club.click('a:has-text("Mitt félag")');
-  await club.fill('#f_contact_name', 'Prófunar Formaður');
+  await club.locator('[data-board-row]').first().locator('[data-board-role]').selectOption('Formaður');
+  await club.locator('[data-board-row]').first().locator('[name=board_name]').fill('Prófunar Formaður');
   await club.click('button:has-text("Vista")');
   await club.waitForURL(/m=vistad/);
   ok((await (await fetch(`${BASE}/felag/ungmennafelag-selfoss`)).text()).includes('Prófunar Formaður'), 'Formaður uppfærði upplýsingar um félagið');
