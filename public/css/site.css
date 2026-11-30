@@ -590,3 +590,11 @@ details.record[open] { padding-bottom: 12px; }
 @media (max-width: 420px) {
   .club-card .facts-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Stjórn á síðu félags */
+.club-board { margin: 32px 0; }
+.board-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.board-list li { display: grid; gap: 2px; align-content: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); font-size: .95rem; }
+.board-list strong { font-size: 1.05rem; margin-bottom: 2px; }
+.board-list a { overflow-wrap: anywhere; }
+.board-role-tag { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue); }

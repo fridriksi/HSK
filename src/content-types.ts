@@ -3,7 +3,7 @@
  * Nýrri efnistegund er bætt við með því að bæta við færslu hér (og töflu í migrations/).
  */
 
-export type FieldType = 'text' | 'textarea' | 'richtext' | 'date' | 'datetime' | 'select' | 'multiselect' | 'suggest' | 'image' | 'file' | 'number' | 'url' | 'email' | 'club' | 'event' | 'album';
+export type FieldType = 'text' | 'textarea' | 'richtext' | 'date' | 'datetime' | 'select' | 'multiselect' | 'suggest' | 'image' | 'file' | 'number' | 'url' | 'email' | 'club' | 'event' | 'album' | 'board';
 
 export type Field = {
   name: string;
@@ -15,6 +15,9 @@ export type Field = {
   /** Reitir sem aðeins starfsfólk HSK sér (ekki félagsaðgangur) */
   staffOnly?: boolean;
   wide?: boolean;
+  /** Millifyrirsögn í forminu á undan þessum reit (og stutt skýring) */
+  section?: string;
+  sectionHelp?: string;
   /** Fyrir 'suggest': hvaðan tillögur koma (t.d. greinar úr HSK met) */
   suggest?: 'record_events' | 'record_groups' | 'record_places';
 };
@@ -50,6 +53,13 @@ const sportOptions = Object.fromEntries(SPORTS.map((s) => [s, s]));
 
 /** Sveitarfélög á sambandssvæði HSK (Árnessýsla og Rangárvallasýsla) */
 /** Auglýsingapláss á forsíðu og stærð myndar sem passar í hvert */
+// Staða í stjórn félags (röðin ræður röð á síðu félagsins)
+export const BOARD_ROLES = ['Framkvæmdastjóri', 'Formaður', 'Varaformaður', 'Ritari', 'Gjaldkeri', 'Meðstjórnandi', 'Varastjórn'];
+export type BoardMember = { role: string; name: string; address: string; phone: string; email: string };
+export function parseBoard(v: unknown): BoardMember[] {
+  try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((m) => m && m.name) : []; } catch { return []; }
+}
+
 export const AD_SLOTS: Record<string, string> = {
   'forsida-midja': 'Forsíða 1: borði milli frétta og Framundan (1200 × 200 px)',
   'forsida-hlid': 'Forsíða 2: hliðarborði meðfram síðunni, breiðir skjáir (160 × 600 px)',
@@ -162,8 +172,8 @@ export const contentTypes: ContentType[] = [
     key: 'felog', table: 'clubs', label: 'Aðildarfélög', singular: 'félag', titleField: 'name', order: 'name', slug: true, clubOwnRecord: true,
     publicUrl: (r) => `/felag/${r.slug}`,
     fields: [
-      { name: 'name', label: 'Nafn félags', type: 'text', required: true, wide: true, staffOnly: true },
-      { name: 'logo', label: 'Merki', type: 'image' },
+      { name: 'name', label: 'Nafn félags', type: 'text', required: true, wide: true, staffOnly: true, section: 'Upplýsingar um félagið', sectionHelp: 'Birtast í dálkinum til hliðar á síðu félagsins.' },
+      { name: 'logo', label: 'Merki', type: 'image', wide: true },
       { name: 'sports', label: 'Íþróttagreinar', type: 'multiselect', options: sportOptions, help: 'Hakaðu við allar greinar sem félagið býður upp á.' },
       { name: 'area', label: 'Svæði / sveitarfélag', type: 'multiselect', options: areaOptions, help: 'Hakaðu við öll sveitarfélög sem félagið starfar í.' },
       { name: 'contact_name', label: 'Formaður / tengiliður', type: 'text' },
@@ -175,7 +185,8 @@ export const contentTypes: ContentType[] = [
       { name: 'instagram', label: 'Instagram', type: 'url', help: 'T.d. https://www.instagram.com/felagid' },
       { name: 'tiktok', label: 'TikTok', type: 'url' },
       { name: 'youtube', label: 'YouTube', type: 'url' },
-      { name: 'description', label: 'Um félagið', type: 'richtext', wide: true },
+      { name: 'board', label: 'Stjórnarmenn', type: 'board', wide: true, section: 'Stjórn félagsins', sectionHelp: 'Einn í hverri línu. Birtist á síðu félagsins, raðað eftir stöðu.' },
+      { name: 'description', label: 'Um félagið', type: 'richtext', wide: true, section: 'Um félagið', sectionHelp: 'Frjáls texti um félagið, t.d. saga, starfsemi og æfingar.' },
     ],
     listColumns: [{ field: 'name', label: 'Félag' }, { field: 'sports', label: 'Greinar' }, { field: 'updated_at', label: 'Uppfært', format: 'datetime' }],
     searchFields: ['name', 'sports', 'area'],

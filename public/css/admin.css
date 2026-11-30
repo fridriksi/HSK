@@ -355,3 +355,18 @@ tr.dragging { opacity: .5; background: var(--tint); }
 .mp-name { font-size: .75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-foot { display: flex; justify-content: center; }
 .upload-row { flex-wrap: wrap; }
+
+/* Millifyrirsagnir í formum */
+.form-section { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 8px; }
+.form-section:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.form-section h2 { margin: 0; font-size: 1.15rem; }
+.form-section .help { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
+
+/* Stjórn félags */
+.board-edit { display: grid; gap: 10px; justify-items: start; }
+.board-edit [data-board-list] { display: grid; gap: 10px; width: 100%; }
+.board-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.3fr) minmax(160px, 1.3fr) minmax(110px, .8fr) minmax(170px, 1.3fr) auto; gap: 8px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; width: 100%; box-sizing: border-box; }
+.board-row label { display: grid; gap: 4px; font-size: .8rem; font-weight: 600; color: var(--muted); }
+.board-row input, .board-row select { width: 100%; padding: 8px 10px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; font-size: .95rem; color: var(--ink, #16203f); background: #fff; box-sizing: border-box; }
+.board-role { align-content: start; }
+@media (max-width: 1100px) { .board-row { grid-template-columns: 1fr 1fr; } .board-row [data-board-remove] { justify-self: start; } }

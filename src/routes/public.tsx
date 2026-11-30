@@ -18,7 +18,7 @@ import { catalogueRows } from '../record-rows';
 import { type GrantField, grantForm, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
-import { RECORD_CATEGORIES, AREAS } from '../content-types';
+import { parseBoard, RECORD_CATEGORIES, AREAS } from '../content-types';
 
 const app = new Hono<AppEnv>();
 const PER_PAGE = 12;
@@ -517,7 +517,7 @@ async function resultList(c: Context<AppEnv>) {
 // ---------- Félög, myndir ----------
 
 app.get('/felag/:slug', async (c) => {
-  const f = await one<{ id: number; name: string; logo: string; sports: string; area: string; contact_name: string; email: string; phone: string; website: string; facebook: string; instagram: string; tiktok: string; youtube: string; kennitala: string; description: string }>(c.env.DB,
+  const f = await one<{ id: number; name: string; logo: string; sports: string; area: string; contact_name: string; email: string; phone: string; website: string; facebook: string; instagram: string; tiktok: string; youtube: string; kennitala: string; description: string; board: string }>(c.env.DB,
     'SELECT * FROM clubs WHERE slug = ?', c.req.param('slug'));
   if (!f) return notFound(c);
   const news = await all<NewsRow>(c.env.DB, "SELECT slug, title, excerpt, body, image, published_at, kind, author FROM news WHERE club_id = ? AND status = 'published' ORDER BY published_at DESC LIMIT 6", f.id);
@@ -545,6 +545,25 @@ app.get('/felag/:slug', async (c) => {
         </aside>
         <div class="article-body">
           <Prose html={f.description} />
+          {(() => {
+            const board = parseBoard(f.board);
+            return board.length > 0 && (
+              <section class="club-board" aria-labelledby="stjorn-h">
+                <h2 id="stjorn-h">Stjórn</h2>
+                <ul class="board-list">
+                  {board.map((m) => (
+                    <li>
+                      <span class="board-role-tag">{m.role}</span>
+                      <strong>{m.name}</strong>
+                      {m.address && <span>{m.address}</span>}
+                      {m.phone && <a href={'tel:' + m.phone.replace(/[^\d+]/g, '')}>s. {m.phone}</a>}
+                      {m.email && <a href={'mailto:' + m.email}>{m.email}</a>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })()}
           {events.length > 0 && <><h2>Á döfinni</h2><ul class="event-list">{events.map((e) => <EventItem e={e} />)}</ul></>}
           {news.length > 0 && <><h2>Fréttir frá félaginu</h2><div class="news-grid">{news.map((n) => <NewsCard n={n} />)}</div></>}
         </div>

@@ -1,7 +1,8 @@
 import { asset } from '../static';
 import type { Child, FC } from 'hono/jsx';
 import type { User } from '../lib';
-import type { Field } from '../content-types';
+import type { Field, BoardMember } from '../content-types';
+import { BOARD_ROLES, parseBoard } from '../content-types';
 import { contentTypes } from '../content-types';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
@@ -184,6 +185,37 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
         </select>
       );
       break;
+    case 'board': {
+      // Stjórn félags: ein lína á mann. Staða úr lista, eða „Annað“ og eigið stöðuheiti
+      const members = parseBoard(value);
+      const row = (m?: BoardMember) => {
+        const other = !!m?.role && !BOARD_ROLES.includes(m.role);
+        return (
+          <div class="board-row" data-board-row>
+            <label class="board-role"><span>Staða</span>
+              <select name="board_role" data-board-role>
+                {BOARD_ROLES.map((r) => <option value={r} selected={m?.role === r}>{r}</option>)}
+                <option value="__annad" selected={other}>Annað…</option>
+              </select>
+              <input name="board_role_other" value={other ? m!.role : ''} placeholder="Stöðuheiti" aria-label="Annað stöðuheiti" hidden={!other} data-board-other />
+            </label>
+            <label><span>Nafn</span><input name="board_name" value={m?.name ?? ''} autocomplete="off" /></label>
+            <label><span>Heimilisfang</span><input name="board_address" value={m?.address ?? ''} autocomplete="off" /></label>
+            <label><span>Sími</span><input name="board_phone" value={m?.phone ?? ''} inputmode="tel" autocomplete="off" /></label>
+            <label><span>Netfang</span><input name="board_email" type="email" value={m?.email ?? ''} autocomplete="off" /></label>
+            <button type="button" class="btn small ghost danger" data-board-remove aria-label="Fjarlægja línu">Fjarlægja</button>
+          </div>
+        );
+      };
+      input = (
+        <div class="board-edit" id={id} data-board>
+          <div data-board-list>{(members.length ? members : [undefined]).map((m) => row(m))}</div>
+          <template data-board-template>{row()}</template>
+          <button type="button" class="btn small ghost" data-board-add>+ Bæta við í stjórn</button>
+        </div>
+      );
+      break;
+    }
     case 'image':
     case 'file':
       input = (

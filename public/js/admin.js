@@ -130,6 +130,30 @@
     load(true);
   }
 
+  // Stjórn félags: bæta við / fjarlægja línur, „Annað…“ sýnir reit fyrir eigið stöðuheiti
+  document.querySelectorAll('[data-board]').forEach((box) => {
+    const list = box.querySelector('[data-board-list]');
+    const tpl = box.querySelector('[data-board-template]');
+    const wire = (row) => {
+      const sel = row.querySelector('[data-board-role]');
+      const other = row.querySelector('[data-board-other]');
+      const sync = () => { other.hidden = sel.value !== '__annad'; if (!other.hidden && document.activeElement === sel) other.focus(); };
+      sel.addEventListener('change', sync);
+      row.querySelector('[data-board-remove]').addEventListener('click', () => {
+        if (list.children.length > 1) row.remove();
+        else row.querySelectorAll('input').forEach((i) => { i.value = ''; });
+      });
+    };
+    list.querySelectorAll('[data-board-row]').forEach(wire);
+    box.querySelector('[data-board-add]').addEventListener('click', () => {
+      const row = tpl.content.firstElementChild.cloneNode(true);
+      const prev = list.lastElementChild?.querySelector('[data-board-role]');
+      // Ný lína fær næstu stöðu á eftir þeirri síðustu (t.d. Formaður → Varaformaður)
+      if (prev && prev.selectedIndex < prev.options.length - 2) row.querySelector('[data-board-role]').selectedIndex = prev.selectedIndex + 1;
+      list.appendChild(row); wire(row); row.querySelector('input[name=board_name]').focus();
+    });
+  });
+
   // Mynda- og skjalareitir
   document.querySelectorAll('.upload-field').forEach((box) => {
     const pick = document.createElement('button');

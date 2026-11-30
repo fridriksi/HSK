@@ -15,6 +15,7 @@ import { archivedRecords } from '../record-catalogue-data';
 import { catalogueRows } from '../record-rows';
 import { currentRecords } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
+import { BOARD_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
 import { DEFAULT_TILES } from '../lib';
 import { contentTypes, getType, STATUS_LABELS, type ContentType, type Field } from '../content-types';
@@ -1601,7 +1602,20 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
           {t.slug && isStaff(user) && !isNew && (
             <div class="field"><label for="f_slug">Slóð</label><input id="f_slug" name="slug" value={String(row?.slug ?? '')} /></div>
           )}
-          {visibleFields(t, user).map((f) => <FieldInput f={f} value={row?.[f.name]} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'event' | 'album']} />)}
+          {(() => {
+            // Millifyrirsagnir: fyrirsögn falins reits (t.d. nafn félags hjá félagsaðgangi) færist á næsta sýnilega reit
+            const shown = new Set(visibleFields(t, user));
+            let pending: { title: string; help?: string } | null = null;
+            return t.fields.map((f) => {
+              if (f.section) pending = { title: f.section, help: f.sectionHelp };
+              if (!shown.has(f)) return null;
+              const head = pending; pending = null;
+              return <>
+                {head && <div class="form-section"><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
+                <FieldInput f={f} value={row?.[f.name]} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'event' | 'album']} />
+              </>;
+            });
+          })()}
         </div>
         {t.table === 'records' && <><input type="hidden" name="record_sheets" /><p role="status" data-record-status hidden></p></>}
         <div class="form-actions">
@@ -1708,6 +1722,16 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
       case 'select': data[field.name] = field.options && v in field.options ? v : Object.keys(field.options ?? { '': '' })[0]; break;
       case 'multiselect': data[field.name] = f.getAll(field.name).map((x) => String(x).trim()).filter(Boolean).join(', '); break;
       case 'url': data[field.name] = v && !/^(https?:|mailto:|\/)/.test(v) ? 'https://' + v : v; break;
+      case 'board': {
+        // Línur stjórnar: tómar línur hverfa, raðað eftir stöðu (Formaður fyrst o.s.frv.)
+        const col = (n: string) => f.getAll(n).map((x) => String(x).trim().slice(0, 200));
+        const roles = col('board_role'), others = col('board_role_other'), names = col('board_name'), addr = col('board_address'), phones = col('board_phone'), emails = col('board_email');
+        const rank = (r: string) => { const i = BOARD_ROLES.indexOf(r); return i < 0 ? BOARD_ROLES.length : i; };
+        const members = names.map((name, i) => ({ role: roles[i] === '__annad' ? (others[i] || 'Annað') : (roles[i] || BOARD_ROLES[1]), name, address: addr[i] ?? '', phone: phones[i] ?? '', email: emails[i] ?? '' }))
+          .filter((m) => m.name).map((m, i) => ({ m, i })).sort((a, b) => rank(a.m.role) - rank(b.m.role) || a.i - b.i).map(({ m }) => m);
+        data[field.name] = JSON.stringify(members);
+        break;
+      }
       default: data[field.name] = v;
     }
   }

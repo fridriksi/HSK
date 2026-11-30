@@ -397,6 +397,20 @@ try {
   ok(!!pickedUrl && await admin.inputValue('.upload-field input[type=text]') === pickedUrl && !(await admin.locator('.media-picker').evaluate((d) => d.open)),
     'Hægt er að velja mynd úr myndasafninu í myndareit');
 
+  // 3s. Stjórn félags: línur vistaðar, raðað eftir stöðu og birtar á síðu félagsins
+  await admin.goto(`${BASE}/stjorn/felog/1`);
+  const br = admin.locator('[data-board-row]');
+  await br.last().locator('[data-board-role]').selectOption('Gjaldkeri');
+  await br.last().locator('[name=board_name]').fill(`Gjaldkeri ${stamp}`);
+  await admin.click('[data-board-add]');
+  await br.last().locator('[data-board-role]').selectOption('Formaður');
+  await br.last().locator('[name=board_name]').fill(`Formaður ${stamp}`);
+  await Promise.all([admin.waitForURL(/m=/), admin.click('.form-actions button:has-text("Vista")')]);
+  const clubHref = await admin.locator('a:has-text("Skoða á vef")').first().getAttribute('href');
+  const clubHtml = await (await fetch(`${BASE}${clubHref}`)).text();
+  ok(clubHtml.includes('club-board') && clubHtml.indexOf(`Formaður ${stamp}`) > -1 && clubHtml.indexOf(`Formaður ${stamp}`) < clubHtml.indexOf(`Gjaldkeri ${stamp}`),
+    'Stjórn félags vistast, raðast eftir stöðu og birtist á síðu félagsins');
+
   // 4. Viðburður (mót)
   await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);
   await admin.fill('#f_title', `Héraðsmót ${stamp}`);
