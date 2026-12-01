@@ -516,6 +516,25 @@ try {
   const other = await club.goto(`${BASE}/stjorn/felog/1`);
   ok(other.status() === 403, 'Formaður getur ekki breytt öðru félagi');
 
+  // 8b. Skil félags: formaður skráir skil, fulltrúar og skattur reiknast, skrifstofa sér í yfirliti; annað félag lokað
+  await club.goto(`${BASE}/stjorn/felog`);
+  await club.click('a:has-text("Mitt félag")');
+  await club.click('.subtabs a:has-text("Skil")');
+  await club.fill('#agm_date', '2026-03-10');
+  await club.check('input[name=report_done]');
+  await club.fill('#members_total', '1082');
+  await club.fill('#members_18', '600');
+  const liveDel = await club.textContent('[data-skil-delegates]');
+  await Promise.all([club.waitForURL(/skil.*m=vistad/), club.click('button:has-text("Vista skil")')]);
+  const clubId = club.url().match(/felog\/(\d+)\/skil/)[1];
+  ok(liveDel.trim() === '5' && (await club.textContent('[data-skil-delegates]')).trim() === '5' && await club.locator('.skil-steps li.done').count() === 3,
+    'Skil félags vistast og fulltrúar reiknast (1082 félagsmenn = 5 fulltrúar)');
+  const otherSkil = await club.goto(`${BASE}/stjorn/felog/${clubId === '1' ? 2 : 1}/skil`);
+  ok(otherSkil.status() === 403 && (await club.goto(`${BASE}/stjorn/skil`)) && club.url().includes(`/felog/${clubId}/skil`), 'Formaður sér aðeins skil síns félags');
+  await admin.goto(`${BASE}/stjorn/skil`);
+  const skilRow = admin.locator(`.skil-table tr:has(a[href^="/stjorn/felog/${clubId}/skil"])`);
+  ok((await skilRow.textContent()).includes('1.082') && (await skilRow.textContent()).includes('105.000'), 'Skrifstofa sér skil félagsins í yfirliti með skatti (600 × 175 kr.)');
+
   // 9. Stjórnandi samþykkir
   await admin.goto(`${BASE}/stjorn`);
   ok(await admin.locator(`text=Frétt frá félagi ${stamp}`).count() > 0, 'Innsend frétt birtist í biðröð stjórnanda');

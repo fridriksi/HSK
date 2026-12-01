@@ -49,6 +49,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <h3 class="side-h">Aðildarfélög</h3>
                     <ul>
                       {link('/stjorn/felog', 'Aðildarfélög', 'felog')}
+                      {link('/stjorn/skil', 'Skil félaga', 'skil')}
                       {link('/stjorn/samskipti', 'Samskipti', 'samskipti')}
                     </ul>
                     <h3 class="side-h">Um HSK</h3>

@@ -370,3 +370,24 @@ tr.dragging { opacity: .5; background: var(--tint); }
 .board-row input, .board-row select { width: 100%; padding: 8px 10px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; font-size: .95rem; color: var(--ink, #16203f); background: #fff; box-sizing: border-box; }
 .board-role { align-content: start; }
 @media (max-width: 1250px) { .board-row { grid-template-columns: 1fr 1fr; } .board-row [data-board-remove] { justify-self: start; } }
+
+/* Skil félaga */
+.skil-ok { color: #11743b; font-weight: 700; text-decoration: none; }
+.skil-no { color: #b42318; font-weight: 700; }
+.skil-txt { font-weight: 400; color: var(--ink); }
+.skil-table td, .skil-table th { white-space: nowrap; }
+.skil-table td:first-child { white-space: normal; }
+.list .num, .skil-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.skil-steps { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.skil-steps li { font-weight: 600; }
+.skil-calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 18px 0; }
+.skil-calc > div { background: var(--tint, #f2f5fb); border-radius: 8px; padding: 12px 14px; display: grid; gap: 2px; }
+.skil-calc span { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.skil-calc strong { font-size: 1.3rem; }
+.skil-calc small { color: var(--muted); }
+.staff-only { margin-top: 10px; }
+.plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.inline-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.inline-form .field { margin: 0; }
+.list tr.current td { background: var(--tint, #f2f5fb); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

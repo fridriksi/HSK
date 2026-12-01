@@ -154,6 +154,23 @@
     });
   });
 
+  // Skil félags: fulltrúar og skattur reiknast um leið og fjöldi er sleginn inn
+  const skilTotal = document.getElementById('members_total');
+  const skilAdult = document.getElementById('members_18');
+  if (skilTotal && skilAdult && document.querySelector('[data-skil-delegates]')) {
+    const num = (el) => { const v = el.value.replace(/[^\d]/g, ''); return v === '' ? null : parseInt(v, 10); };
+    const fmt = (n) => n.toLocaleString('is-IS');
+    const delegates = (n) => n <= 0 ? 0 : n <= 200 ? 1 : n <= 400 ? 2 : n <= 700 ? 3 : n <= 1000 ? 4 : 4 + Math.ceil((n - 1000) / 300);
+    const del = document.querySelector('[data-skil-delegates]');
+    const tax = document.querySelector('[data-skil-tax]');
+    const sync = () => {
+      const t = num(skilTotal), a = num(skilAdult);
+      del.textContent = t == null ? '–' : String(delegates(t));
+      tax.textContent = a == null ? '–' : fmt(a * Number(tax.dataset.rate || 0));
+    };
+    skilTotal.addEventListener('input', sync); skilAdult.addEventListener('input', sync);
+  }
+
   // Mynda- og skjalareitir
   document.querySelectorAll('.upload-field').forEach((box) => {
     const pick = document.createElement('button');

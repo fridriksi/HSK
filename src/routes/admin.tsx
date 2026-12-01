@@ -24,6 +24,7 @@ import { Icon } from '../views/icons';
 import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../record-books';
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
+import { skilRoutes, registerClubSkil } from './skil';
 
 const app = new Hono<AppEnv>();
 type Row = Record<string, unknown> & { id: number };
@@ -203,6 +204,8 @@ app.use('*', requireUser);
 
 // Samskipti: fjöldapóstur (útsendingar, tengiliðir, niðurstöður)
 app.route('/samskipti', samskiptiRoutes(page));
+app.route('/skil', skilRoutes(page));
+registerClubSkil(app, page);
 
 // „Sýn“: stjórnandi skoðar vefumsjónina sem ritstjóri eða félagsaðgangur tiltekins félags
 app.post('/syn', async (c) => {
@@ -1586,6 +1589,9 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
         {t.status && !isNew && <StatusPill status={status} />}
         {!isNew && t.publicUrl && (!t.status || status === 'published') && <a class="btn ghost" href={t.publicUrl(row as Row)} target="_blank">Skoða á vef</a>}
       </div>
+      {t.key === 'felog' && !isNew && (
+        <nav class="subtabs"><a href={`/stjorn/felog/${row!.id}`} class="on" aria-current="page">Upplýsingar og stjórn</a><a href={`/stjorn/felog/${row!.id}/skil`}>Skil</a></nav>
+      )}
       {row?.review_note && status === 'rejected' && <div class="flash err">Athugasemd frá HSK: {String(row.review_note)}</div>}
       {isPending && user.role === 'admin' && (
         <section class="panel attention">
