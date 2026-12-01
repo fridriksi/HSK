@@ -29,7 +29,16 @@ export function delegates(members: number | null | undefined): number {
   return 4 + Math.ceil((n - 1000) / 300);
 }
 
-/** Skattur á félaga 18 ára og eldri fyrir árið, samkvæmt samþykkt héraðsþings (fyrra ár gildir ef ekkert er skráð) */
+/** Aldursmark skattskyldra félaga fyrir árið, samkvæmt samþykkt héraðsþings (fyrra ár gildir ef ekkert er skráð; sjálfgefið 18) */
+export async function taxAge(db: D1Database, year: number): Promise<number> {
+  for (let y = year; y >= year - 5; y--) {
+    const v = await getSetting(db, `skattur_aldur_${y}`, '');
+    if (v !== '') return Number(v) || 0;
+  }
+  return 18;
+}
+
+/** Skattur á skattskyldan félaga fyrir árið, samkvæmt samþykkt héraðsþings (fyrra ár gildir ef ekkert er skráð) */
 export async function taxRate(db: D1Database, year: number): Promise<number> {
   for (let y = year; y >= year - 5; y--) {
     const v = await getSetting(db, `skattur_${y}`, '');
@@ -71,6 +80,7 @@ export function skilRoutes(page: PageFn) {
     if (!years.includes(currentYear())) years.unshift(currentYear());
     years.sort((a, b) => b - a);
     const rate = await taxRate(db, year);
+    const age = await taxAge(db, year);
     const rep = (r: (typeof rows)[number]) => (r.id ? (r as ClubReport) : null);
     const complete = (r: (typeof rows)[number]) => items(rep(r)).every((i) => i.done);
     const shown = rows.filter((r) => filter === 'vantar' ? !complete(r) : filter === 'lokid' ? complete(r) : filter === 'oskattad' ? !r.tax_paid_at : true);
@@ -97,7 +107,7 @@ export function skilRoutes(page: PageFn) {
         </form>
         <div class="table-wrap">
           <table class="tbl skil-table">
-            <thead><tr><th>Félag</th><th>Aðalfundur</th><th>Ársreikn.</th><th>Starfsskýrsla</th><th class="num">Félagsm.</th><th class="num">18+</th><th class="num">Fulltrúar</th><th class="num">Skattur</th><th>Greitt</th><th>Staðfest</th></tr></thead>
+            <thead><tr><th>Félag</th><th>Aðalfundur</th><th>Ársreikn.</th><th>Starfsskýrsla</th><th class="num">Félagsm.</th><th class="num">{age}+</th><th class="num">Fulltrúar</th><th class="num">Skattur</th><th>Greitt</th><th>Staðfest</th></tr></thead>
             <tbody>{shown.map((r) => (
               <tr>
                 <td><a href={`/stjorn/felog/${r.cid}/skil?ar=${year}`}>{r.name}</a></td>
@@ -119,10 +129,11 @@ export function skilRoutes(page: PageFn) {
           <h2>Skattur {year}</h2>
           <form method="post" action="/stjorn/skil/skattur" class="inline-form">
             <input type="hidden" name="ar" value={String(year)} />
-            <div class="field"><label for="skattur">Kr. á félaga 18 ára og eldri</label><input id="skattur" name="skattur" inputmode="numeric" value={String(rate)} /></div>
+            <div class="field"><label for="skattur">Kr. á skattskyldan félaga</label><input id="skattur" name="skattur" inputmode="numeric" value={String(rate)} /></div>
+            <div class="field"><label for="aldur">Skattskyldir frá aldri</label><input id="aldur" name="aldur" inputmode="numeric" value={String(age)} /></div>
             <button class="btn">Vista</button>
           </form>
-          <p class="help">Samkvæmt samþykkt héraðsþings. Árið 2026: 175 kr. (tillaga nr. 12 á 104. héraðsþingi).</p>
+          <p class="help">Samkvæmt samþykkt héraðsþings: {rate} kr. á félaga {age} ára og eldri. Árið 2026: 175 kr. á félaga 18 ára og eldri (tillaga nr. 12 á 104. héraðsþingi). Gildin halda sér næstu ár þar til þeim er breytt.</p>
         </section>
       </>
     ));
@@ -134,6 +145,8 @@ export function skilRoutes(page: PageFn) {
     const f = await c.req.formData();
     const year = Number(f.get('ar')) || currentYear();
     await setSetting(c.env.DB, `skattur_${year}`, String(int(f.get('skattur')) ?? 0));
+    const age = int(f.get('aldur'));
+    if (age != null) await setSetting(c.env.DB, `skattur_aldur_${year}`, String(Math.min(99, age)));
     return c.redirect(`/stjorn/skil?ar=${year}&m=vistad`);
   });
 
@@ -158,6 +171,7 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     const r = await one<ClubReport>(db, 'SELECT * FROM club_reports WHERE club_id = ? AND year = ?', id, year);
     const history = await all<ClubReport>(db, 'SELECT * FROM club_reports WHERE club_id = ? ORDER BY year DESC', id);
     const rate = await taxRate(db, year);
+    const age = await taxAge(db, year);
     const staff = isStaff(user);
     const readOnly = !!r?.locked && !staff;
     const list = items(r);
@@ -165,7 +179,7 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     return page(c, `${club.name} – skil ${year}`, 'felog', (
       <>
         <div class="title-row"><h1>{club.name}</h1></div>
-        <nav class="subtabs"><a href={`/stjorn/felog/${id}`}>Upplýsingar og stjórn</a><a href={`/stjorn/felog/${id}/skil`} class="on" aria-current="page">Skil</a></nav>
+        <nav class="subtabs"><a href={`/stjorn/felog/${id}`}>Upplýsingar og stjórn</a><a href={`/stjorn/felog/${id}/skil`} class="on" aria-current="page">Skil</a><a href={`/stjorn/felog/${id}/thing`}>Héraðsþing</a></nav>
         <section class={left.length ? 'panel attention' : 'panel'}>
           <h2>Skil {year}</h2>
           <p>{left.length ? `Eftir að skila: ${left.map((i) => i.label.toLowerCase()).join(', ')}.` : 'Öllu hefur verið skilað fyrir árið. Takk!'}</p>
@@ -180,11 +194,11 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
               <div class="field"><label class="check"><input type="checkbox" name="report_done" value="1" checked={!!r?.report_done_at} /> Starfsskýrslu hefur verið skilað til ÍSÍ og UMFÍ</label>{r?.report_done_at && <small class="help">Merkt {dateLong(r.report_done_at)}.</small>}</div>
               <FieldInput f={{ name: 'accounts_file', label: 'Ársreikningur', type: 'file', wide: true, help: 'Hladdu upp ársreikningi félagsins eftir aðalfund (PDF eða Excel).' }} value={r?.accounts_file ?? ''} />
               <div class="field"><label for="members_total">Félagsmenn alls</label><input id="members_total" name="members_total" inputmode="numeric" value={r?.members_total ?? ''} /><small class="help">Sama tala og í starfsskýrslu til ÍSÍ og UMFÍ. Ræður fjölda fulltrúa á héraðsþingi.</small></div>
-              <div class="field"><label for="members_18">Félagsmenn 18 ára og eldri</label><input id="members_18" name="members_18" inputmode="numeric" value={r?.members_18 ?? ''} /><small class="help">Skattur til HSK reiknast af þessari tölu.</small></div>
+              <div class="field"><label for="members_18">Félagsmenn {age} ára og eldri</label><input id="members_18" name="members_18" inputmode="numeric" value={r?.members_18 ?? ''} /><small class="help">Skattur til HSK reiknast af þessari tölu.</small></div>
             </div>
             <div class="skil-calc">
               <div><span>Fulltrúar á héraðsþingi {year + 1}</span><strong data-skil-delegates>{r?.members_total != null ? delegates(r.members_total) : '–'}</strong></div>
-              <div><span>Skattur til HSK {year}</span><strong><span data-skil-tax data-rate={String(rate)}>{r?.members_18 != null ? fmtNum(r.members_18 * rate) : '–'}</span> kr.</strong><small>{rate} kr. á félaga 18 ára og eldri</small></div>
+              <div><span>Skattur til HSK {year}</span><strong><span data-skil-tax data-rate={String(rate)}>{r?.members_18 != null ? fmtNum(r.members_18 * rate) : '–'}</span> kr.</strong><small>{rate} kr. á félaga {age} ára og eldri</small></div>
               <div><span>Skattur greiddur</span><strong>{r?.tax_paid_at ? `Já, ${dateLong(r.tax_paid_at)}` : 'Nei'}</strong></div>
             </div>
             {staff && (
@@ -205,7 +219,7 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
           <section class="panel">
             <h2>Fyrri ár</h2>
             <table class="tbl">
-              <thead><tr><th>Ár</th><th>Aðalfundur</th><th>Ársreikn.</th><th>Starfsskýrsla</th><th class="num">Félagsm.</th><th class="num">18+</th><th class="num">Fulltrúar</th></tr></thead>
+              <thead><tr><th>Ár</th><th>Aðalfundur</th><th>Ársreikn.</th><th>Starfsskýrsla</th><th class="num">Félagsm.</th><th class="num">Skattskyldir</th><th class="num">Fulltrúar</th></tr></thead>
               <tbody>{history.map((h) => (
                 <tr class={h.year === year ? 'current' : ''}>
                   <td><a href={`/stjorn/felog/${id}/skil?ar=${h.year}`}>{h.year}</a></td>

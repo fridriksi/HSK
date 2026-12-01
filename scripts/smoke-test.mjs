@@ -535,6 +535,29 @@ try {
   const skilRow = admin.locator(`.skil-table tr:has(a[href^="/stjorn/felog/${clubId}/skil"])`);
   ok((await skilRow.textContent()).includes('1.082') && (await skilRow.textContent()).includes('105.000'), 'Skrifstofa sér skil félagsins í yfirliti með skatti (600 × 175 kr.)');
 
+  // 8c. Héraðsþing: kvóti úr skilum fyrra árs, formaður skráir kjörbréf, skrifstofa sér fulltrúa og merkir mætingu
+  await admin.goto(`${BASE}/stjorn/heradsthing/nytt`);
+  await admin.fill('#title', `Héraðsþing prufa ${stamp}`);
+  await admin.fill('#date', '2027-03-18');
+  await Promise.all([admin.waitForURL(/heradsthing\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
+  const thingId = admin.url().match(/heradsthing\/(\d+)/)[1];
+  await club.goto(`${BASE}/stjorn/felog/${clubId}/thing`);
+  const delRows = await club.locator('input[name=main_name]').count();
+  await club.locator('input[name=main_name]').nth(0).fill(`Fulltrúi Eitt ${stamp}`);
+  await club.locator('input[name=main_name]').nth(1).fill(`Fulltrúi Tvö ${stamp}`);
+  await club.locator('input[name=alt_name]').nth(0).fill(`Varamaður ${stamp}`);
+  await Promise.all([club.waitForURL(/thing\?m=vistad/), club.click('button:has-text("Vista kjörbréf")')]);
+  ok(delRows === 5 && await club.locator(`input[name=main_name][value="Fulltrúi Tvö ${stamp}"]`).count() === 1, 'Formaður skráir kjörbréf: kvóti 5 fulltrúar úr skilum ársins á undan');
+  await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar`);
+  const thingRow = admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"])`);
+  await thingRow.locator('label:has-text("Fulltrúi Eitt") input').check();
+  await Promise.all([admin.waitForURL(/fulltruar\?m=vistad/), admin.click('button:has-text("Vista mætingu")')]);
+  const listi = await (await admin.request.get(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar/listi`)).text();
+  ok(await admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"]) label:has-text("Fulltrúi Eitt") input`).isChecked()
+    && listi.includes(`Fulltrúi Tvö ${stamp}`) && !listi.includes(`Varamaður ${stamp}`), 'Skrifstofa sér fulltrúa á þinginu, merkir mætingu og prentar mætingarlista');
+  await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}`);
+  await admin.click('form.danger-zone button');
+
   // 9. Stjórnandi samþykkir
   await admin.goto(`${BASE}/stjorn`);
   ok(await admin.locator(`text=Frétt frá félagi ${stamp}`).count() > 0, 'Innsend frétt birtist í biðröð stjórnanda');

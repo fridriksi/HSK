@@ -25,6 +25,7 @@ import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../rec
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
 import { skilRoutes, registerClubSkil } from './skil';
+import { registerThing } from './thing';
 
 const app = new Hono<AppEnv>();
 type Row = Record<string, unknown> & { id: number };
@@ -206,6 +207,7 @@ app.use('*', requireUser);
 app.route('/samskipti', samskiptiRoutes(page));
 app.route('/skil', skilRoutes(page));
 registerClubSkil(app, page);
+registerThing(app, page);
 
 // „Sýn“: stjórnandi skoðar vefumsjónina sem ritstjóri eða félagsaðgangur tiltekins félags
 app.post('/syn', async (c) => {
@@ -808,19 +810,20 @@ type Assembly = { id: number; slug: string; title: string; date: string | null; 
 
 app.get('/heradsthing', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
-  const rows = await all<Assembly & { docs: number }>(c.env.DB,
-    'SELECT a.*, (SELECT count(*) FROM assembly_docs d WHERE d.assembly_id = a.id) AS docs FROM assemblies a ORDER BY a.date IS NOT NULL, a.date DESC, a.id DESC');
+  const rows = await all<Assembly & { docs: number; delegates: number }>(c.env.DB,
+    'SELECT a.*, (SELECT count(*) FROM assembly_docs d WHERE d.assembly_id = a.id) AS docs, (SELECT count(*) FROM assembly_delegates g WHERE g.assembly_id = a.id AND g.alternate = 0) AS delegates FROM assemblies a ORDER BY a.date IS NOT NULL, a.date DESC, a.id DESC');
   return page(c, 'Héraðsþing', 'heradsthing', (
     <>
       <div class="title-row"><h1>Héraðsþing</h1><a class="btn" href="/stjorn/heradsthing/nytt">Skrá nýtt þing</a></div>
       <p class="lead">Þingin birtast á síðunni <a href="/um-hsk/heradsthing" target="_blank">Héraðsþing</a>, nýjasta þingið efst eftir dagsetningu og eldri þing í felligluggum.</p>
       <table class="tbl">
-        <thead><tr><th>Þing</th><th>Dagsetning</th><th>Þinggögn</th><th>Staða</th></tr></thead>
+        <thead><tr><th>Þing</th><th>Dagsetning</th><th>Þinggögn</th><th>Fulltrúar</th><th>Staða</th></tr></thead>
         <tbody>{rows.map((a) => (
           <tr>
             <td><a href={`/stjorn/heradsthing/${a.id}`}><strong>{a.title}</strong></a>{a.location && <div class="muted small">{a.location}</div>}</td>
             <td>{a.date ? dateLong(a.date) : <span class="muted">Vantar</span>}</td>
             <td>{a.docs}</td>
+            <td><a href={`/stjorn/heradsthing/${a.id}/fulltruar`}>{a.delegates} skráðir</a></td>
             <td><StatusPill status={a.status} /></td>
           </tr>
         ))}</tbody>
@@ -845,6 +848,7 @@ async function assemblyForm(c: Context<AppEnv>, a: Partial<Assembly>, docs: { ti
     <>
       <p><a href="/stjorn/heradsthing">← Öll þing</a></p>
       <h1>{isNew ? 'Nýtt héraðsþing' : a.title}</h1>
+      {!isNew && <nav class="subtabs"><a href={`/stjorn/heradsthing/${a.id}`} class="on" aria-current="page">Upplýsingar og þinggögn</a><a href={`/stjorn/heradsthing/${a.id}/fulltruar`}>Fulltrúar og kjörbréf</a></nav>}
       <form method="post" class="edit-form" action={isNew ? '/stjorn/heradsthing/nytt' : `/stjorn/heradsthing/${a.id}`}>
         <div class="form-grid">
           <div class="field wide"><label for="title">Heiti <span class="req">*</span></label><input id="title" name="title" value={a.title ?? ''} required placeholder="T.d. Héraðsþing á Selfossi 18. mars 2027" /></div>
@@ -1590,7 +1594,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
         {!isNew && t.publicUrl && (!t.status || status === 'published') && <a class="btn ghost" href={t.publicUrl(row as Row)} target="_blank">Skoða á vef</a>}
       </div>
       {t.key === 'felog' && !isNew && (
-        <nav class="subtabs"><a href={`/stjorn/felog/${row!.id}`} class="on" aria-current="page">Upplýsingar og stjórn</a><a href={`/stjorn/felog/${row!.id}/skil`}>Skil</a></nav>
+        <nav class="subtabs"><a href={`/stjorn/felog/${row!.id}`} class="on" aria-current="page">Upplýsingar og stjórn</a><a href={`/stjorn/felog/${row!.id}/skil`}>Skil</a><a href={`/stjorn/felog/${row!.id}/thing`}>Héraðsþing</a></nav>
       )}
       {row?.review_note && status === 'rejected' && <div class="flash err">Athugasemd frá HSK: {String(row.review_note)}</div>}
       {isPending && user.role === 'admin' && (

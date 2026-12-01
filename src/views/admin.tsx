@@ -49,7 +49,6 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <h3 class="side-h">Aðildarfélög</h3>
                     <ul>
                       {link('/stjorn/felog', 'Aðildarfélög', 'felog')}
-                      {link('/stjorn/skil', 'Skil félaga', 'skil')}
                       {link('/stjorn/samskipti', 'Samskipti', 'samskipti')}
                     </ul>
                     <h3 class="side-h">Um HSK</h3>
@@ -57,7 +56,6 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/nefndir', 'Stjórn, nefndir og ráð', 'nefndir')}
                       {link('/stjorn/skjol', 'Fundargerðir og skjöl', 'skjol')}
                       {link('/stjorn/heradsthing', 'Héraðsþing', 'heradsthing')}
-                      {link('/stjorn/umsoknir', 'Umsóknir í Verkefnasjóð', 'umsoknir', applications)}
                     </ul>
                     <h3 class="side-h">Vefurinn</h3>
                     <ul>
@@ -66,6 +64,11 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/styrktaradilar', 'Styrktaraðilar og auglýsingar', ['styrktaradilar', 'auglysingar'])}
                       {link('/stjorn/skrar', 'Myndir og skjöl', 'skrar')}
                       {user.role === 'admin' && link('/stjorn/notendur', 'Notendur', 'notendur')}
+                    </ul>
+                    <h3 class="side-h">Umsóknir og skil</h3>
+                    <ul>
+                      {link('/stjorn/skil', 'Skil félaga', 'skil')}
+                      {link('/stjorn/umsoknir', 'Umsóknir í Verkefnasjóð', 'umsoknir', applications)}
                     </ul>
                   </>
                 ) : (
