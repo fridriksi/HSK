@@ -19,10 +19,13 @@ export const Layout: FC<{
   chrome: SiteChrome;
   path: string;
   description?: string;
+  /** Full slóð myndar fyrir deilingu (og:image); render() setur sjálfgefna mynd ef engin er */
   image?: string;
+  /** Full slóð síðunnar (og:url) */
+  url?: string;
   lang?: string;
   children?: Child;
-}> = ({ title, chrome, path, description, image, lang, children }) => {
+}> = ({ title, chrome, path, description, image, url, lang, children }) => {
   const fullTitle = title === 'Forsíða' ? 'Héraðssambandið Skarphéðinn – HSK' : `${title} – HSK`;
   // Stakar færslur (frétt, viðburður …) merkja sinn hluta í valmyndinni
   const SECTION: Record<string, string> = { frett: 'frettir', album: 'frettir', vidburdur: 'mot', urslit: 'mot', felag: 'adildarfelog' };
@@ -35,9 +38,19 @@ export const Layout: FC<{
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{fullTitle}</title>
         {description && <meta name="description" content={description} />}
-        <meta property="og:title" content={title} />
+        {/* Deiling á Facebook, Messenger o.fl.: alltaf mynd með fullri slóð */}
+        <meta property="og:type" content={path === '/' ? 'website' : 'article'} />
+        <meta property="og:site_name" content="Héraðssambandið Skarphéðinn – HSK" />
+        <meta property="og:locale" content="is_IS" />
+        <meta property="og:title" content={fullTitle} />
         {description && <meta property="og:description" content={description} />}
+        {url && <meta property="og:url" content={url} />}
+        {url && <link rel="canonical" href={url} />}
         {image && <meta property="og:image" content={image} />}
+        {image?.endsWith('/img/deila.jpg') && <><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /></>}
+        <meta property="og:image:alt" content={title === 'Forsíða' ? 'Héraðssambandið Skarphéðinn' : title} />
+        <meta name="twitter:card" content="summary_large_image" />
+        {image && <meta name="twitter:image" content={image} />}
         <link rel="icon" href="/img/hsk-merki.svg" type="image/svg+xml" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" />
