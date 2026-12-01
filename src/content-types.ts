@@ -212,7 +212,7 @@ export const contentTypes: ContentType[] = [
     key: 'skjol', table: 'documents', label: 'Fundargerðir og skjöl', singular: 'skjal', titleField: 'title', dateField: 'date', order: 'date DESC',
     fields: [
       { name: 'title', label: 'Heiti', type: 'text', required: true, wide: true },
-      { name: 'category', label: 'Flokkur', type: 'select', options: { fundargerd: 'Fundargerð', arsskyrsla: 'Ársskýrsla', eydublad: 'Eyðublað', aaetlun: 'Stefna eða áætlun', annad: 'Annað' }, help: 'Lög og reglugerðir eru settar inn sem síður, og metaskrár undir HSK met.' },
+      { name: 'category', label: 'Flokkur', type: 'select', options: { fundargerd: 'Fundargerð', arsskyrsla: 'Ársskýrsla', arsreikningur: 'Ársreikningur', eydublad: 'Eyðublað', aaetlun: 'Stefna eða áætlun', annad: 'Annað' }, help: 'Lög og reglugerðir eru settar inn sem síður, og metaskrár undir HSK met.' },
       { name: 'date', label: 'Dagsetning', type: 'date', required: true },
       { name: 'file', label: 'Skjal', type: 'file' },
       { name: 'body', label: 'Lýsing eða texti', type: 'richtext', help: 'Ef skjal fylgir birtist textinn sem stutt lýsing undir heiti þess.', wide: true },

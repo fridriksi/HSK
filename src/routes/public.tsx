@@ -1081,7 +1081,7 @@ app.get('/*', async (c) => {
       for (const w of term.split(/\s+/).filter(Boolean)) { where.push('(title LIKE ? OR body LIKE ?)'); params.push(`%${w}%`, `%${w}%`); }
       const rows = await all<{ id: number; title: string; category: string; date: string; file: string; body: string }>(c.env.DB,
         `SELECT * FROM documents ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY date DESC LIMIT 500`, ...params);
-      const cats: Record<string, string> = { fundargerd: 'Fundargerðir', arsskyrsla: 'Ársskýrslur', log: 'Lög og reglugerðir', eydublad: 'Eyðublöð', aaetlun: 'Stefnur og áætlanir', met: 'Metaskrár', annad: 'Annað' };
+      const cats: Record<string, string> = { fundargerd: 'Fundargerðir', arsskyrsla: 'Ársskýrslur', arsreikningur: 'Ársreikningar', log: 'Lög og reglugerðir', eydublad: 'Eyðublöð', aaetlun: 'Stefnur og áætlanir', met: 'Metaskrár', annad: 'Annað' };
       // Inngangstexti flokks: undirsíða skjalasafnsins með sama slóðarheiti og flokkurinn
       const intro = cat ? children.find((ch) => ch.slug === cat) : undefined;
       // Aðeins flokkar og ár sem innihalda skjöl eru í boði
