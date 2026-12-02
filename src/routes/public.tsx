@@ -71,6 +71,12 @@ async function render(c: Context<AppEnv>, title: string, body: Child, opts: { de
   return c.html('<!doctype html>' + html.toString(), (opts.status ?? 200) as 200);
 }
 
+/** Síðan sem sýnir tiltekinn efnislista (t.d. fréttir eða myndasöfn): heiti og slóð eins og þau eru í Síður og valmynd */
+async function modulePage(db: D1Database, module: string, fallback: { title: string; path: string }): Promise<{ title: string; path: string }> {
+  const p = await one<{ title: string; path: string }>(db, "SELECT title, path FROM pages WHERE module = ? AND status = 'published' ORDER BY parent_id IS NOT NULL, sort LIMIT 1", module);
+  return p ? { title: p.title, path: '/' + p.path } : fallback;
+}
+
 function pageNum(c: Context<AppEnv>) {
   return Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1);
 }
@@ -83,6 +89,12 @@ app.get('/', async (c) => {
   const db = c.env.DB;
   const s = (k: string) => getSetting(db, k, '');
   const news = await all<NewsRow & { id: number }>(db, "SELECT id, slug, title, excerpt, body, image, published_at, kind, author FROM news WHERE status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC LIMIT 7");
+  // Heiti og slóðir hluta á forsíðu koma úr Síður og valmynd, svo þau breytast ef síða er endurnefnd eða færð
+  const newsPage = await modulePage(db, 'news', { title: 'Fréttir', path: '/frettir' });
+  const albumsPage = await modulePage(db, 'albums', { title: 'Myndir', path: '/frettir/myndir' });
+  const eventsPage = await modulePage(db, 'events', { title: 'Viðburðir', path: '/vidburdir' });
+  const resultsPage = await modulePage(db, 'results', { title: 'Úrslit', path: '/urslit' });
+  const recordsPage = await modulePage(db, 'records', { title: 'HSK met', path: '/mot/hsk-met' });
   // Stóra myndin: stillt í vefumsjón, annars nýjasta fréttin með mynd
   let hero = { title: await s('hero_title'), text: await s('hero_text'), image: await s('hero_image'), link: await s('hero_link'), button: await s('hero_button') };
   if (!hero.title) {
@@ -130,7 +142,7 @@ app.get('/', async (c) => {
       {ad('forsida-hlid') && <aside class="ad-side" aria-label="Auglýsing"><div class="ad-side-in"><AdBanner ad={ad('forsida-hlid')!} /></div></aside>}
       {lead && (
         <section class="wrap h2-block">
-          <div class="h2-head"><h2>Fréttir</h2><a href="/frettir">Allar fréttir</a></div>
+          <div class="h2-head"><h2>{newsPage.title}</h2><a href={newsPage.path}>Allar fréttir</a></div>
           <div class="hn">
             <NewsCard n={lead} big />
             <div class="hn-side">
@@ -156,7 +168,7 @@ app.get('/', async (c) => {
       {ad('forsida-midja') && <div class="wrap ad-row"><AdBanner ad={ad('forsida-midja')!} /></div>}
 
       <section class="wrap h2-block">
-        <div class="h2-head"><h2>Framundan</h2><a href="/mot/dagskra">Viðburðadagatal</a></div>
+        <div class="h2-head"><h2>Framundan</h2><a href={eventsPage.path}>Viðburðadagatal</a></div>
         {events.length ? (
           <ol class="h2-dates">
             {events.map((e) => (
@@ -174,11 +186,11 @@ app.get('/', async (c) => {
       <section class="h2-band">
         <div class="wrap h2-two">
           <div>
-            <div class="h2-head"><h2>Nýjustu úrslit</h2><a href="/mot/urslit">Öll úrslit</a></div>
+            <div class="h2-head"><h2>Nýjustu úrslit</h2><a href={resultsPage.path}>Öll úrslit</a></div>
             <ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul>
           </div>
           <div>
-            <div class="h2-head"><h2>Nýjustu HSK met</h2><a href="/mot/hsk-met">Öll met</a></div>
+            <div class="h2-head"><h2>Nýjustu HSK met</h2><a href={recordsPage.path}>Öll met</a></div>
             <ul class="event-list rec-list">
               {records.map((r) => (
                 <li class="event-item"><a href="/mot/hsk-met">
@@ -222,7 +234,7 @@ app.get('/', async (c) => {
 
       {photos.length > 0 && (
         <section class="wrap h2-block">
-          <div class="h2-head"><h2>Myndir</h2><a href="/frettir/myndir">Öll myndasöfn</a></div>
+          <div class="h2-head"><h2>{albumsPage.title}</h2><a href={albumsPage.path}>Öll myndasöfn</a></div>
           <div class="h2-photos">
             {photos.map((p) => <a href={'/album/' + p.slug} title={p.title}><img src={p.src} alt="" loading="lazy" /></a>)}
           </div>
@@ -281,7 +293,9 @@ app.get('/frett/:slug', async (c) => {
     `SELECT n.*, cl.name AS club_name, a.slug AS album_slug FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN albums a ON a.id = n.album_id
      WHERE n.slug = ? AND n.status = 'published'`, c.req.param('slug'));
   if (!n) return notFound(c);
-  const crumb = n.kind === 'frett' ? { title: 'Fréttir', path: '/frettir' } : { title: 'Greinar', path: '/frettir/greinar' };
+  const crumb = n.kind === 'frett'
+    ? await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })
+    : await modulePage(c.env.DB, 'articles', { title: 'Greinar', path: '/frettir/greinar' });
   return render(c, n.title, (
     <article class="article">
       <PageHead title={n.title} crumbs={[crumb]} />
@@ -294,7 +308,7 @@ app.get('/frett/:slug', async (c) => {
         {n.image && <figure class="lead-img"><img src={n.image} alt="" /></figure>}
         <Prose html={n.body} />
         {n.album_slug && <p><a class="btn" href={'/album/' + n.album_slug}>Skoða myndir<Icon name="chevronRight" /></a></p>}
-        <p><a href="/frettir"><Icon name="chevronLeft" />Allar fréttir</a></p>
+        <p><a href={(await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })).path}><Icon name="chevronLeft" />Allar fréttir</a></p>
       </div>
     </article>
   ), { description: n.excerpt || plainText(n.body, 160), image: n.image || undefined });
@@ -601,7 +615,7 @@ app.get('/album/:slug', async (c) => {
   const photos = await all<{ src: string; caption: string }>(c.env.DB, 'SELECT src, caption FROM photos WHERE album_id = ? ORDER BY sort, id', a.id);
   return render(c, a.title, (
     <>
-      <PageHead title={a.title} crumbs={[{ title: 'Myndir', path: '/frettir/myndir' }]} lead={a.date.slice(0, 4)} />
+      <PageHead title={a.title} crumbs={[await modulePage(c.env.DB, 'albums', { title: 'Myndir', path: '/frettir/myndir' })]} lead={a.date.slice(0, 4)} />
       <div class="wrap block">
         {a.description && <Prose html={a.description} />}
         <div class="gallery" data-gallery>
