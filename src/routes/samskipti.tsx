@@ -6,8 +6,10 @@ import { type AppEnv, type User, all, one, run, sanitizeHtml, dateTime, dateLong
 import { AREAS, SPORTS } from '../content-types';
 import {
   type Audience, type Campaign, KINDS, STATUS, REASONS, APPROVAL_LIMIT, parseAudience, audienceEmpty, audienceCounts, resolveAudience,
-  skipReason, senderName, emailHtml, sendTest, queueCampaign, processQueue, mailReady,
+  skipReason, senderName, emailHtml, sendTest, queueCampaign, processQueue, mailReady, campaignContent,
 } from '../campaigns';
+import { parseContent } from '../email-blocks';
+import { asset } from '../static';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 
@@ -318,13 +320,16 @@ export function samskiptiRoutes(page: PageFn) {
     };
     const sender = isStaff(user) ? (Number(f.get('sender_club_id')) || null) : user.club_id;
     const counts = await audienceCounts(c.env.DB, audience, sender);
+    // Kubbaritill: efni og hönnun sem JSON; forskoðunartextinn kemur úr skrefi 1
+    const content = f.has('content_json') ? parseContent(String(f.get('content_json')), sanitizeHtml) : null;
+    if (content && f.has('preheader')) content.preheader = String(f.get('preheader')).trim().slice(0, 200);
     await run(c.env.DB,
       `UPDATE campaigns SET internal_name = ?, notes = ?, description = ?, sender_club_id = ?, subject = ?, header_image = ?, body_html = ?,
-         reply_to = ?, track_clicks = ?, audience = ?, recipient_count = ?, sendable_count = ?, updated_at = datetime('now') WHERE id = ?`,
+         reply_to = ?, track_clicks = ?, audience = ?, recipient_count = ?, sendable_count = ?, content_json = COALESCE(?, content_json), updated_at = datetime('now') WHERE id = ?`,
       String(f.get('internal_name') ?? camp.internal_name), String(f.get('notes') ?? camp.notes), String(f.get('description') ?? camp.description),
       sender, String(f.get('subject') ?? camp.subject).trim(), String(f.get('header_image') ?? camp.header_image),
       sanitizeHtml(String(f.get('body_html') ?? camp.body_html)), String(f.get('reply_to') ?? '').trim(),
-      f.get('track_clicks') ? 1 : 0, JSON.stringify(audience), counts.total, counts.sendable, camp.id);
+      f.get('track_clicks') ? 1 : 0, JSON.stringify(audience), counts.total, counts.sendable, content ? JSON.stringify(content) : null, camp.id);
     return { audience, counts, sender };
   }
 
@@ -353,8 +358,24 @@ export function samskiptiRoutes(page: PageFn) {
     const err = c.req.query('villa');
     const disabled = !editable(k);
     const check = (on: boolean) => on ? <span class="step-ok">Tilbúið</span> : null;
+    const content = campaignContent(k, unit);
+    const social = Object.fromEntries(await Promise.all(['facebook', 'instagram', 'tiktok', 'youtube'].map(async (s) => [s, await getSetting(db, 'social_' + s, '')])));
+    social.web = c.env.SITE_URL;
+    const footerText = `Þú færð þennan póst því þú ert skráð/ur á póstlista ${unit === 'HSK' ? 'HSK' : unit + ' innan HSK'}.`;
+    const steps: [string, string, boolean][] = [
+      ['upplysingar', 'Upplýsingar', ready.subject],
+      ['vidtakendur', 'Viðtakendur', ready.audience],
+      ['honnun', 'Hönnun', content.blocks.length > 0],
+      ['senda', 'Yfirfara og senda', false],
+    ];
+    const canSend = ready.audience && ready.subject && ready.test;
+    const row = (ok: boolean, title: string, value: Child, step: string) => (
+      <li class={ok ? 'ok' : 'todo'}><span class="dot" aria-hidden="true">{ok ? '✓' : '!'}</span><div><strong>{title}</strong><div class="muted small">{value}</div></div>
+        {!disabled && <a href={`#${step}`} data-goto={step} class="small">Breyta</a>}</li>
+    );
     return page(c, k.internal_name || k.subject || 'Ný útsending', 'samskipti', (
-      <form method="post" action={`/stjorn/samskipti/${k.id}/vista`} class="camp-editor" data-campaign={String(k.id)}>
+      <form method="post" action={`/stjorn/samskipti/${k.id}/vista`} class="camp-editor" data-campaign={String(k.id)}
+        data-start-step={disabled ? 'senda' : !k.subject.trim() ? 'upplysingar' : 'honnun'}>
         <p class="crumbs"><a href="/stjorn/samskipti">Samskipti</a> / {k.internal_name || k.subject || 'Ný útsending'}</p>
         {msg && <div class="flash ok" role="status">{msg}</div>}
         {err && <div class="flash err" role="alert">{err}</div>}
@@ -380,114 +401,137 @@ export function samskiptiRoutes(page: PageFn) {
             </div>
           </details>
         </div>
-        <details class="notes"><summary>Minnispunktar</summary>
-          <textarea name="notes" rows={3} placeholder="Innri athugasemdir, sjást ekki viðtakendum" disabled={disabled}>{k.notes}</textarea>
-          <label class="small">Lýsing á yfirlitssíðu<input name="description" value={k.description} placeholder="T.d. Þeir sem áttu eftir að fá póstinn" disabled={disabled} /></label>
-        </details>
-        <div class="camp-grid">
-          <div class="camp-main">
-            {sources.length > 0 && !disabled && (
-              <div class="camp-start">
-                <label for="source">Byrja á eldri pósti eða sniðmáti</label>
-                <select id="source" name="source"><option value="">— Veldu —</option>{sources.map((s) => <option value={String(s.id)}>{s.label}</option>)}</select>
-                <button class="btn small ghost" formaction={`/stjorn/samskipti/${k.id}/byrja`} data-confirm-click="Skipta út efni og efnislínu fyrir efni úr völdum pósti?">Nota</button>
-              </div>
-            )}
-            <div class="camp-tabs" role="tablist">
-              <button type="button" role="tab" class="on" data-tab="skrifa">Skrifa</button>
-              <button type="button" role="tab" data-tab="forskoda">Forskoða</button>
-            </div>
-            <div data-pane="skrifa">
-              <div class="field">
-                <label for="f_header_image">Hausmynd (1200×600)</label>
-                <div class="upload-field" data-kind="image">
-                  <img class="preview" src={k.header_image || undefined} alt="" hidden={!k.header_image} />
-                  <div class="upload-row">
-                    <input id="f_header_image" name="header_image" type="text" value={k.header_image} placeholder="Slóð á mynd" disabled={disabled} />
-                    <label class="btn small ghost">Hlaða upp<input type="file" accept="image/*" hidden /></label>
-                    <button type="button" class="btn small ghost" data-clear>Fjarlægja</button>
-                  </div>
-                  <small class="help">Mynd í öðru hlutfalli er skorin frá miðju. Án myndar birtist blár haus með nafni sendanda.</small>
-                </div>
-              </div>
-              <div class="field">
-                <label for="f_body_html">Meginmál</label>
-                <textarea id="f_body_html" name="body_html" class="rte" rows={18} disabled={disabled}>{k.body_html}</textarea>
-              </div>
-              <p class="muted small">Fastur fótur bætist neðst: „Þú færð þennan póst því þú ert skráð/ur á póstlista {unit === 'HSK' ? 'HSK' : unit + ' innan HSK'}.“, heimilisfang HSK og tengill til að afskrá sig.</p>
-            </div>
-            <div data-pane="forskoda" hidden>
-              <iframe class="camp-preview" title="Forskoðun" data-src={`/stjorn/samskipti/${k.id}/forskodun`}></iframe>
-            </div>
-          </div>
 
-          <aside class="camp-steps">
-            <details open>
-              <summary>1. Sendandi {check(ready.sender)}</summary>
-              <select name="sender_club_id" disabled={disabled || !isStaff(user)} aria-label="Sendandi">
-                {isStaff(user) && <option value="">HSK</option>}
-                {clubs.map((cl) => <option value={String(cl.id)} selected={k.sender_club_id === cl.id}>{cl.name}</option>)}
-              </select>
-              <p class="muted small">Birtist sem „Fjölpóstur · frá {unit}“.</p>
+        <nav class="camp-stepper" aria-label="Skref útsendingar">
+          {steps.map(([key, label, ok], i) => (
+            <button type="button" data-step-btn={key} data-label={label} class={ok ? 'done' : ''}><span class="n">{ok ? '✓' : i + 1}</span>{label}</button>
+          ))}
+        </nav>
+
+        <section class="camp-pane" data-step="upplysingar">
+          <div class="camp-card">
+            <h2>Upplýsingar</h2>
+            <div class="field"><label for="f_subject">Efnislína</label>
+              <input id="f_subject" name="subject" value={k.subject} placeholder="T.d. Fréttabréf HSK í desember" disabled={disabled} maxlength={150} />
+              <small class="help">Það fyrsta sem viðtakandi sér í pósthólfinu. Stutt og lýsandi virkar best.</small></div>
+            <div class="field"><label for="f_preheader">Forskoðunartexti (valfrjálst)</label>
+              <input id="f_preheader" name="preheader" value={content.preheader} placeholder="Birtist á eftir efnislínunni í mörgum póstforritum" disabled={disabled} maxlength={150} /></div>
+            <div class="form-grid">
+              <div class="field"><label for="f_sender">Sendandi</label>
+                <select id="f_sender" name="sender_club_id" disabled={disabled || !isStaff(user)}>
+                  {isStaff(user) && <option value="">HSK</option>}
+                  {clubs.map((cl) => <option value={String(cl.id)} selected={k.sender_club_id === cl.id}>{cl.name}</option>)}
+                </select>
+                <small class="help">Birtist sem „{unit}“ í pósthólfinu.</small></div>
+              <div class="field"><label for="f_reply">Svarnetfang (valfrjálst)</label>
+                <input id="f_reply" name="reply_to" type="email" value={k.reply_to} placeholder="Sjálfgefið: ekki hægt að svara" disabled={disabled} /></div>
+            </div>
+            <label class="check"><input type="checkbox" name="track_clicks" value="1" checked={!!k.track_clicks} disabled={disabled} /> Mæla smelli á tengla</label>
+            <details class="notes"><summary>Minnispunktar</summary>
+              <textarea name="notes" rows={3} placeholder="Innri athugasemdir, sjást ekki viðtakendum" disabled={disabled}>{k.notes}</textarea>
+              <label class="small">Lýsing á yfirlitssíðu<input name="description" value={k.description} placeholder="T.d. Þeir sem áttu eftir að fá póstinn" disabled={disabled} /></label>
             </details>
-            <details open>
-              <summary>2. Viðtakendur {check(ready.audience)}</summary>
-              <div class="aud">
-                <h4>Félagar í einingum</h4>
-                {isStaff(user) && <label class="check"><input type="checkbox" name="aud_all" value="1" checked={!!a.all} disabled={disabled} /> Allt HSK (allir tengiliðir)</label>}
-                <input type="search" class="aud-search" placeholder="Leita að félagi" aria-label="Leita að félagi" />
-                <div class="aud-tools"><button type="button" class="linklike" data-aud-all>Allir</button> · <button type="button" class="linklike" data-aud-none>Fjarlægja</button></div>
-                <div class="aud-list">
-                  {clubs.map((cl) => <label class="check" data-name={cl.name.toLowerCase()}><input type="checkbox" name="aud_clubs" value={String(cl.id)} checked={a.clubs?.includes(cl.id)} disabled={disabled} /> {cl.name}</label>)}
-                </div>
-                <h4>Stjórnarfólk og hlutverk</h4>
-                <div class="aud-inline">{Object.entries(KINDS).map(([v, l]) => <label class="check"><input type="checkbox" name="aud_kinds" value={v} checked={a.kinds?.includes(v)} disabled={disabled} /> {l}</label>)}</div>
-                <details class="aud-more"><summary>Eftir svæði</summary>
-                  <div class="aud-inline">{AREAS.map((v) => <label class="check"><input type="checkbox" name="aud_areas" value={v} checked={a.areas?.includes(v)} disabled={disabled} /> {v}</label>)}</div>
-                </details>
-                <details class="aud-more"><summary>Opna síu: íþróttagrein, nýir, opnuðu ekki</summary>
-                  <div class="aud-inline">{SPORTS.map((v) => <label class="check"><input type="checkbox" name="aud_sports" value={v} checked={a.sports?.includes(v)} disabled={disabled} /> {v}</label>)}</div>
-                  <label class="small">Nýir tengiliðir
-                    <select name="aud_newdays" disabled={disabled}><option value="">Allir</option>{[7, 30, 90, 365].map((d) => <option value={String(d)} selected={a.newDays === d}>Skráðir síðustu {d} daga</option>)}</select>
-                  </label>
-                  <label class="small">Opnuðu ekki fyrri póst
-                    <select name="aud_notopened" disabled={disabled}><option value="">—</option>{prior.map((p) => <option value={String(p.id)} selected={a.notOpened === p.id}>{p.subject} ({dateLong(p.sent_at)})</option>)}</select>
-                  </label>
-                </details>
-                <p class="aud-count" data-aud-count role="status">{audienceEmpty(a) ? 'Enginn hópur valinn' : `${fmtNum(counts.total)} í hópi · ${fmtNum(counts.sendable)} hægt að senda á`}</p>
-                <p class="small"><a href={`/stjorn/samskipti/${k.id}/vidtakendur.csv`} data-aud-csv>Sækja lista (CSV)</a></p>
-              </div>
+          </div>
+        </section>
+
+        <section class="camp-pane" data-step="vidtakendur" hidden>
+          <div class="camp-card aud">
+            <h2>Viðtakendur</h2>
+            <p class="aud-count big" data-aud-count role="status">{audienceEmpty(a) ? 'Enginn hópur valinn' : `${fmtNum(counts.total)} í hópi · ${fmtNum(counts.sendable)} hægt að senda á`}</p>
+            <h4>Félagar í einingum</h4>
+            {isStaff(user) && <label class="check"><input type="checkbox" name="aud_all" value="1" checked={!!a.all} disabled={disabled} /> Allt HSK (allir tengiliðir)</label>}
+            <input type="search" class="aud-search" placeholder="Leita að félagi" aria-label="Leita að félagi" />
+            <div class="aud-tools"><button type="button" class="linklike" data-aud-all>Allir</button> · <button type="button" class="linklike" data-aud-none>Fjarlægja</button></div>
+            <div class="aud-list">
+              {clubs.map((cl) => <label class="check" data-name={cl.name.toLowerCase()}><input type="checkbox" name="aud_clubs" value={String(cl.id)} checked={a.clubs?.includes(cl.id)} disabled={disabled} /> {cl.name}</label>)}
+            </div>
+            <h4>Stjórnarfólk og hlutverk</h4>
+            <div class="aud-inline">{Object.entries(KINDS).map(([v, l]) => <label class="check"><input type="checkbox" name="aud_kinds" value={v} checked={a.kinds?.includes(v)} disabled={disabled} /> {l}</label>)}</div>
+            <details class="aud-more"><summary>Eftir svæði</summary>
+              <div class="aud-inline">{AREAS.map((v) => <label class="check"><input type="checkbox" name="aud_areas" value={v} checked={a.areas?.includes(v)} disabled={disabled} /> {v}</label>)}</div>
             </details>
-            <details open>
-              <summary>3. Efnislína {check(ready.subject)}</summary>
-              <input name="subject" value={k.subject} placeholder="Efnislína" aria-label="Efnislína" disabled={disabled} />
+            <details class="aud-more"><summary>Opna síu: íþróttagrein, nýir, opnuðu ekki</summary>
+              <div class="aud-inline">{SPORTS.map((v) => <label class="check"><input type="checkbox" name="aud_sports" value={v} checked={a.sports?.includes(v)} disabled={disabled} /> {v}</label>)}</div>
+              <label class="small">Nýir tengiliðir
+                <select name="aud_newdays" disabled={disabled}><option value="">Allir</option>{[7, 30, 90, 365].map((d) => <option value={String(d)} selected={a.newDays === d}>Skráðir síðustu {d} daga</option>)}</select>
+              </label>
+              <label class="small">Opnuðu ekki fyrri póst
+                <select name="aud_notopened" disabled={disabled}><option value="">—</option>{prior.map((p) => <option value={String(p.id)} selected={a.notOpened === p.id}>{p.subject} ({dateLong(p.sent_at)})</option>)}</select>
+              </label>
             </details>
-            <details open>
-              <summary>4. Prufupóstur {check(ready.test)}</summary>
-              <p class="small">Sendu prufupóst, opnaðu hann og smelltu á hlekkina áður en hann fer á alla.</p>
+            <p class="small"><a href={`/stjorn/samskipti/${k.id}/vidtakendur.csv`} data-aud-csv>Sækja lista (CSV)</a></p>
+          </div>
+        </section>
+
+        <section class="camp-pane" data-step="honnun" hidden>
+          <input type="hidden" name="content_json" value={JSON.stringify(content)} data-eb-input />
+          <div class="eb" data-eb data-unit={unit} data-social={JSON.stringify(social)} data-footer={footerText}
+            data-news-url="/stjorn/samskipti/frettir.json" data-disabled={disabled ? '1' : '0'}>
+            <p class="muted">Hleð ritli…</p>
+          </div>
+          {sources.length > 0 && !disabled && (
+            <div class="eb-sources camp-start" hidden>
+              <label for="source">Eða byrja á eldri pósti eða vistuðu sniðmáti</label>
+              <select id="source" name="source"><option value="">— Veldu —</option>{sources.map((s) => <option value={String(s.id)}>{s.label}</option>)}</select>
+              <button class="btn small ghost" formaction={`/stjorn/samskipti/${k.id}/byrja`} data-confirm-click="Skipta út efni og efnislínu fyrir efni úr völdum pósti?">Nota</button>
+            </div>
+          )}
+        </section>
+
+        <section class="camp-pane" data-step="senda" hidden>
+          <div class="camp-review">
+            <div class="camp-card">
+              <h2>Yfirfara og senda</h2>
+              <ul class="checklist">
+                {row(ready.subject, 'Efnislína', k.subject || 'Vantar efnislínu', 'upplysingar')}
+                {row(true, 'Sendandi', unit, 'upplysingar')}
+                {row(ready.audience, 'Viðtakendur', audienceEmpty(a) ? 'Enginn hópur valinn' : `${fmtNum(counts.sendable)} fá póstinn (${fmtNum(counts.total)} í hópi)`, 'vidtakendur')}
+                {row(content.blocks.length > 0, 'Hönnun', content.blocks.length ? `${content.blocks.length} kubbar` : 'Ekkert efni', 'honnun')}
+                {row(ready.test, 'Prufupóstur', k.test_sent_at ? `Sendur ${dateTime(k.test_sent_at)}` : 'Sendu prufu áður en pósturinn fer á alla', 'senda')}
+              </ul>
+              <h3>Prufupóstur</h3>
+              <p class="small">Sendu prufupóst, opnaðu hann og smelltu á tenglana áður en hann fer á alla.</p>
               <textarea name="test_emails" rows={2} placeholder="Allt að 5 netföng" aria-label="Netföng fyrir prufupóst">{user.email}</textarea>
               <button class="btn small ghost" formaction={`/stjorn/samskipti/${k.id}/prufa`} disabled={disabled}>Senda prufupóst</button>
-              {k.test_sent_at && <p class="muted small">Prufa send {dateTime(k.test_sent_at)}.</p>}
-            </details>
-            <details open>
-              <summary>5. Senda</summary>
+              <h3>Senda</h3>
               <label class="check"><input type="radio" name="when" value="now" checked /> Senda núna</label>
               <label class="check"><input type="radio" name="when" value="later" /> Tímasetja</label>
               <input type="datetime-local" name="scheduled_at" aria-label="Sendingartími" />
-              <button class="btn" formaction={`/stjorn/samskipti/${k.id}/senda`} disabled={disabled || !(ready.audience && ready.subject && ready.test)} data-send
-                data-confirm-click={`Senda á ${counts.sendable} viðtakendur?`}>{needsApproval ? 'Senda til samþykktar' : `Senda á ${fmtNum(counts.sendable)} viðtakendur`}</button>
-              {!(ready.audience && ready.subject && ready.test) && <p class="muted small">Ljúktu skrefum 1–4 fyrst.</p>}
+              <div class="form-actions">
+                <button class="btn" formaction={`/stjorn/samskipti/${k.id}/senda`} disabled={disabled || !canSend} data-send
+                  data-confirm-click={`Senda á ${counts.sendable} viðtakendur?`}>{needsApproval ? 'Senda til samþykktar' : `Senda á ${fmtNum(counts.sendable)} viðtakendur`}</button>
+              </div>
+              {!canSend && <p class="muted small">Ljúktu atriðunum hér fyrir ofan fyrst.</p>}
               {needsApproval && <p class="muted small">Útsendingar félaga á fleiri en {APPROVAL_LIMIT} fara í samþykkt hjá HSK.</p>}
-            </details>
-            <details>
-              <summary>Aukastillingar</summary>
-              <label class="small">Svarnetfang<input name="reply_to" type="email" value={k.reply_to} placeholder="Sjálfgefið: ekki hægt að svara" disabled={disabled} /></label>
-              <label class="check"><input type="checkbox" name="track_clicks" value="1" checked={!!k.track_clicks} disabled={disabled} /> Mæla smelli á hlekki</label>
-            </details>
-          </aside>
+            </div>
+            <div class="camp-preview-wrap">
+              <div class="eb-device" role="group" aria-label="Skjástærð">
+                <button type="button" data-preview-device="tolva" class="on">Tölva</button>
+                <button type="button" data-preview-device="simi">Sími</button>
+              </div>
+              <div class="inbox-line"><strong>{unit}</strong> <span>{k.subject || '(engin efnislína)'}</span> <span class="muted">{content.preheader}</span></div>
+              <iframe class="camp-preview" title="Forskoðun" data-src={`/stjorn/samskipti/${k.id}/forskodun`}></iframe>
+            </div>
+          </div>
+        </section>
+
+        <div class="camp-foot-nav">
+          <button type="button" class="btn ghost" data-step-prev hidden></button>
+          <button type="button" class="btn" data-step-next></button>
         </div>
+        <script type="module" src={asset('/js/email-builder.js')}></script>
       </form>
     ));
+  });
+
+  // Fréttir af vefnum fyrir fréttakubbinn
+  app.get('/frettir.json', async (c) => {
+    const site = c.env.SITE_URL.replace(/\/$/, '');
+    const rows = await all<{ slug: string; title: string; excerpt: string; body: string; image: string; published_at: string }>(c.env.DB,
+      "SELECT slug, title, excerpt, body, image, published_at FROM news WHERE status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC LIMIT 40");
+    const plain = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    const cut = (s: string) => s.length > 180 ? s.slice(0, 177).replace(/\s+\S*$/, '') + '…' : s;
+    return c.json(rows.map((r) => ({ title: r.title, excerpt: cut(plain(r.excerpt || r.body)), image: r.image, href: `${site}/frett/${r.slug}`, date: dateLong(r.published_at) })));
   });
 
   // Sjálfvirk vistun úr ritlinum
@@ -513,7 +557,7 @@ export function samskiptiRoutes(page: PageFn) {
     return c.body('﻿' + csv, 200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="vidtakendur-${k.id}.csv"` });
   });
 
-  const back = (c: Context<AppEnv>, id: number, m: string, err = false) => c.redirect(`/stjorn/samskipti/${id}?${err ? 'villa' : 'm'}=${encodeURIComponent(m)}`);
+  const back = (c: Context<AppEnv>, id: number, m: string, err = false, step = '') => c.redirect(`/stjorn/samskipti/${id}?${err ? 'villa' : 'm'}=${encodeURIComponent(m)}${step ? '#' + step : ''}`);
 
   app.post('/:id{[0-9]+}/prufa', async (c) => {
     const k = await load(c);
@@ -521,13 +565,13 @@ export function samskiptiRoutes(page: PageFn) {
     const f = await c.req.formData();
     if (editable(k)) await save(c, k, f);
     const fresh = (await one<Campaign>(c.env.DB, 'SELECT * FROM campaigns WHERE id = ?', k.id))!;
-    if (!fresh.subject) return back(c, k.id, 'Settu inn efnislínu áður en prufupóstur er sendur.', true);
+    if (!fresh.subject) return back(c, k.id, 'Settu inn efnislínu áður en prufupóstur er sendur.', true, 'upplysingar');
     const emails = String(f.get('test_emails') || '').split(/[\s,;]+/).filter(Boolean);
-    if (!emails.length) return back(c, k.id, 'Settu inn netfang fyrir prufupóstinn.', true);
+    if (!emails.length) return back(c, k.id, 'Settu inn netfang fyrir prufupóstinn.', true, 'senda');
     const r = await sendTest(c.env, fresh, emails);
-    if (!r.ok) return back(c, k.id, r.errors.join(' ') || 'Prufupóstur sendist ekki.', true);
+    if (!r.ok) return back(c, k.id, r.errors.join(' ') || 'Prufupóstur sendist ekki.', true, 'senda');
     await run(c.env.DB, "UPDATE campaigns SET test_sent_at = datetime('now') WHERE id = ?", k.id);
-    return back(c, k.id, `Prufupóstur sendur á ${r.ok} netfang${r.ok === 1 ? '' : 'a'}.${r.errors.length ? ' Villur: ' + r.errors.join(', ') : ''}`);
+    return back(c, k.id, `Prufupóstur sendur á ${r.ok} netfang${r.ok === 1 ? '' : 'a'}.${r.errors.length ? ' Villur: ' + r.errors.join(', ') : ''}`, false, 'senda');
   });
 
   app.post('/:id{[0-9]+}/senda', async (c) => {
@@ -537,20 +581,20 @@ export function samskiptiRoutes(page: PageFn) {
     const f = await c.req.formData();
     const { counts } = await save(c, k, f);
     const fresh = (await one<Campaign>(c.env.DB, 'SELECT * FROM campaigns WHERE id = ?', k.id))!;
-    if (!counts.sendable) return back(c, k.id, 'Enginn viðtakandi sem hægt er að senda á.', true);
-    if (!fresh.subject) return back(c, k.id, 'Efnislínu vantar.', true);
-    if (!fresh.test_sent_at) return back(c, k.id, 'Sendu prufupóst fyrst.', true);
-    if (!mailReady(c.env)) return back(c, k.id, 'Póstþjónusta (Postmark) er ekki tengd. Ekki er hægt að senda.', true);
+    if (!counts.sendable) return back(c, k.id, 'Enginn viðtakandi sem hægt er að senda á.', true, 'senda');
+    if (!fresh.subject) return back(c, k.id, 'Efnislínu vantar.', true, 'senda');
+    if (!fresh.test_sent_at) return back(c, k.id, 'Sendu prufupóst fyrst.', true, 'senda');
+    if (!mailReady(c.env)) return back(c, k.id, 'Póstþjónusta (Postmark) er ekki tengd. Ekki er hægt að senda.', true, 'senda');
     if (!isStaff(user) && counts.sendable > APPROVAL_LIMIT) {
       await run(c.env.DB, "UPDATE campaigns SET status = 'bidur_samthykktar', scheduled_at = ?, updated_at = datetime('now') WHERE id = ?",
         f.get('when') === 'later' && f.get('scheduled_at') ? String(f.get('scheduled_at')).replace('T', ' ') + ':00' : null, k.id);
-      return back(c, k.id, 'Útsendingin bíður samþykktar starfsfólks HSK.');
+      return back(c, k.id, 'Útsendingin bíður samþykktar starfsfólks HSK.', false, 'senda');
     }
     if (f.get('when') === 'later') {
       const at = String(f.get('scheduled_at') || '');
-      if (!at) return back(c, k.id, 'Veldu tíma fyrir tímasetta sendingu.', true);
+      if (!at) return back(c, k.id, 'Veldu tíma fyrir tímasetta sendingu.', true, 'senda');
       await run(c.env.DB, "UPDATE campaigns SET status = 'timasett', scheduled_at = ?, approved_by = ?, updated_at = datetime('now') WHERE id = ?", at.replace('T', ' ') + ':00', user.id, k.id);
-      return back(c, k.id, `Útsending tímasett ${dateTime(at.replace('T', ' '))}.`);
+      return back(c, k.id, `Útsending tímasett ${dateTime(at.replace('T', ' '))}.`, false, 'senda');
     }
     await queueCampaign(c.env, k.id);
     c.executionCtx.waitUntil(processQueue(c.env));
@@ -583,10 +627,10 @@ export function samskiptiRoutes(page: PageFn) {
   async function copy(c: Context<AppEnv>, k: Campaign, opts: { template?: boolean; audience?: Audience; parent?: number; description?: string }) {
     const user = c.get('user')!;
     const r = await run(c.env.DB,
-      `INSERT INTO campaigns (is_template, internal_name, sender_club_id, subject, header_image, body_html, reply_to, track_clicks, audience, parent_id, description, created_by, owner_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO campaigns (is_template, internal_name, sender_club_id, subject, header_image, body_html, content_json, reply_to, track_clicks, audience, parent_id, description, created_by, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       opts.template ? 1 : 0, opts.template ? `Sniðmát: ${k.internal_name || k.subject}` : (k.internal_name ? `${k.internal_name} (afrit)` : ''),
-      isStaff(user) ? k.sender_club_id : user.club_id, k.subject, k.header_image, k.body_html, k.reply_to, k.track_clicks,
+      isStaff(user) ? k.sender_club_id : user.club_id, k.subject, k.header_image, k.body_html, k.content_json ?? null, k.reply_to, k.track_clicks,
       JSON.stringify(opts.audience ?? (opts.template ? {} : parseAudience(k.audience))), opts.parent ?? null, opts.description ?? '', user.id, user.id);
     return Number(r.meta.last_row_id);
   }
@@ -615,8 +659,8 @@ export function samskiptiRoutes(page: PageFn) {
     await save(c, k, f);
     const src = await one<Campaign>(c.env.DB, 'SELECT * FROM campaigns WHERE id = ?', Number(f.get('source')));
     if (!src) return back(c, k.id, 'Veldu póst eða sniðmát.', true);
-    await run(c.env.DB, "UPDATE campaigns SET subject = ?, header_image = ?, body_html = ?, updated_at = datetime('now') WHERE id = ?", src.subject, src.header_image, src.body_html, k.id);
-    return back(c, k.id, 'Efni sótt. Fylltu inn í hornklofana, t.d. [Dagsetning].');
+    await run(c.env.DB, "UPDATE campaigns SET subject = ?, header_image = ?, body_html = ?, content_json = ?, updated_at = datetime('now') WHERE id = ?", src.subject, src.header_image, src.body_html, src.content_json ?? null, k.id);
+    return c.redirect(`/stjorn/samskipti/${k.id}?m=${encodeURIComponent('Efni sótt. Fylltu inn í hornklofana, t.d. [Dagsetning].')}#honnun`);
   });
 
   app.post('/:id{[0-9]+}/eyda', async (c) => {

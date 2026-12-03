@@ -399,11 +399,28 @@ try {
   await Promise.all([admin.waitForURL(/samskipti\/\d+$/), admin.click('button:has-text("Senda tölvupóst")')]);
   const campUrl = admin.url();
   await admin.fill('input[name=internal_name]', `Prufuútsending ${stamp}`);
-  await admin.check(`input[name=aud_clubs][value="${campClub.id}"]`);
   await admin.fill('input[name=subject]', `Fréttabréf ${stamp}`);
-  await setRte(admin, '<p>Halló félagar, <a href="https://hsk.is">sjá vefinn</a>.</p>');
+  await admin.click('[data-step-btn=vidtakendur]');
+  await admin.check(`input[name=aud_clubs][value="${campClub.id}"]`);
   await admin.waitForFunction(() => /\d+ í hópi · \d+ hægt að senda á/.test(document.querySelector('[data-aud-count]').textContent), null, { timeout: 15000 });
   const countText = await admin.textContent('[data-aud-count]');
+  // Kubbaritill: sniðmát valið, texti skrifaður beint í póstinn og hnappur bætt við úr hliðarstiku
+  await admin.click('[data-step-btn=honnun]');
+  await admin.click('[data-tpl=tilkynning]');
+  const textBlock = admin.locator('.eb-block', { has: admin.locator('.txt') }).first();
+  await textBlock.click();
+  await admin.waitForSelector('.eb-block.sel [data-edit][contenteditable=true]');
+  await textBlock.locator('[data-edit]').click();
+  await admin.keyboard.press('Control+A');
+  await admin.keyboard.type(`Halló félagar ${stamp}`);
+  await admin.click('[data-back]');
+  await admin.click('.eb-tile[data-new=divider]');
+  ok(await admin.locator('.eb-block').count() === 6, 'Samskipti: sniðmát valið og kubbi bætt við í ritlinum');
+  await admin.click('[data-step-btn=senda]');
+  await admin.waitForSelector('[data-step-btn=senda].on');
+  await admin.waitForFunction(() => document.querySelector('[data-saved]')?.textContent.startsWith('Vistað'));
+  const preview = await (await admin.request.get(`${campUrl}/forskodun`)).text();
+  ok(preview.includes(`Halló félagar ${stamp}`) && preview.includes('Tilkynning') && preview.includes('Afskrá af póstlista'), 'Samskipti: forskoðun sýnir efni úr kubbaritli og fastan fót');
   await Promise.all([admin.waitForURL(/\?m=/), admin.click('button:has-text("Senda prufupóst")')]);
   const [, inGroup, canSend] = countText.replace(/\./g, '').match(/(\d+) í hópi · (\d+) hægt/) || [];
   ok((await admin.textContent('.flash')).includes('Prufupóstur sendur') && Number(inGroup) >= 3 && Number(inGroup) - Number(canSend) >= 1,

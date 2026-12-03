@@ -1,5 +1,6 @@
 // Samskipti: val á viðtakendum, biðröð, sending í gegnum Postmark og vinnsla á stöðutilkynningum (webhooks)
 import { type Env, all, one, run, getSetting } from './lib';
+import { type EmailContent, parseContent, legacyContent, emptyContent, renderEmail, contentText } from './email-blocks';
 
 export type Audience = {
   all?: boolean;           // allir tengiliðir (innan einingar sendanda ef félag sendir)
@@ -13,7 +14,7 @@ export type Audience = {
 
 export type Campaign = {
   id: number; type: string; status: string; is_template: number; internal_name: string; notes: string; description: string;
-  sender_club_id: number | null; subject: string; header_image: string; body_html: string; reply_to: string; track_clicks: number;
+  sender_club_id: number | null; subject: string; header_image: string; body_html: string; content_json?: string | null; reply_to: string; track_clicks: number;
   audience: string; test_sent_at: string | null; scheduled_at: string | null; sent_at: string | null;
   recipient_count: number; sendable_count: number; parent_id: number | null; created_by: number | null; owner_id: number | null;
   approved_by: number | null; created_at: string; updated_at: string; deleted_at: string | null;
@@ -141,28 +142,25 @@ export async function senderName(db: D1Database, clubId: number | null): Promise
 }
 
 /** HTML póstsins: hausmynd, meginmál og fastur fótur með afskráningartengli */
+/** Efni útsendingar sem kubbar (eldri póstar án kubba eru færðir yfir í kubba) */
+export function campaignContent(c: Campaign, unit: string): EmailContent {
+  const parsed = parseContent(c.content_json);
+  if (parsed) return parsed;
+  // Nýr póstur án efnis byrjar á vali sniðmáts
+  if (!c.header_image && !c.body_html.replace(/<[^>]*>|&nbsp;|\s/g, '')) return emptyContent();
+  return legacyContent(c.header_image, c.body_html, unit);
+}
+
+function footerHtml(unit: string, address: string, unsubUrl: string) {
+  const unitText = unit === 'HSK' ? 'HSK' : `${unit} innan HSK`;
+  return `Þú færð þennan póst því þú ert skráð/ur á póstlista ${esc(unitText)}.<br>
+${address ? esc(`Héraðssambandið Skarphéðinn · ${address}`) + '<br>' : ''}<a href="${esc(unsubUrl)}" style="color:#5b6582">Afskrá af póstlista</a>`;
+}
+
 export async function emailHtml(env: Env, c: Campaign, unit: string, unsubUrl: string): Promise<string> {
   const site = env.SITE_URL.replace(/\/$/, '');
-  const abs = (h: string) => h.replace(/(src|href)="\/(?!\/)/g, `$1="${site}/`);
   const address = await getSetting(env.DB, 'contact_address', '');
-  const unitText = unit === 'HSK' ? 'HSK' : `${unit} innan HSK`;
-  const header = c.header_image
-    ? `<tr><td><img src="${esc(c.header_image.startsWith('/') ? site + c.header_image : c.header_image)}" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border-radius:8px 8px 0 0"></td></tr>`
-    : `<tr><td style="background:#01279a;color:#ffffff;padding:18px 28px;font-weight:bold;font-size:17px;border-radius:8px 8px 0 0">${esc(unit === 'HSK' ? 'Héraðssambandið Skarphéðinn' : unit)}</td></tr>`;
-  return `<!doctype html><html lang="is"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(c.subject)}</title>
-<style>.body p{margin:0 0 14px}.body img{max-width:100%;height:auto}.body a{color:#01279a}.body h2,.body h3{margin:18px 0 10px;color:#16203f}</style></head>
-<body style="margin:0;background:#f2f5fb;font-family:Arial,Helvetica,sans-serif;color:#16203f">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 10px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e3e8f2;border-radius:8px">
-${header}
-<tr><td class="body" style="padding:26px 28px;font-size:16px;line-height:1.55">${abs(c.body_html)}</td></tr>
-</table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="padding:16px 28px;font-size:12px;line-height:1.5;color:#5b6582;text-align:center">
-Þú færð þennan póst því þú ert skráð/ur á póstlista ${esc(unitText)}.<br>
-${address ? esc(`Héraðssambandið Skarphéðinn · ${address}`) + '<br>' : ''}
-<a href="${esc(unsubUrl)}" style="color:#5b6582">Afskrá af póstlista</a>
-</td></tr></table>
-</td></tr></table></body></html>`;
+  return renderEmail(campaignContent(c, unit), { site, subject: c.subject, footerHtml: footerHtml(unit, address, unsubUrl) });
 }
 
 export function htmlToText(html: string): string {
@@ -211,7 +209,7 @@ async function buildMessage(env: Env, c: Campaign, unit: string, to: { name: str
     To: to.name ? `"${to.name.replace(/"/g, '')}" <${to.email}>` : to.email,
     Subject: (opts.test ? '[Prufa] ' : '') + c.subject,
     HtmlBody: html,
-    TextBody: htmlToText(c.body_html) + footer,
+    TextBody: contentText(campaignContent(c, unit), env.SITE_URL.replace(/\/$/, '')) + footer,
     ReplyTo: c.reply_to || undefined,
     MessageStream: opts.test ? (env.POSTMARK_STREAM || 'outbound') : (env.POSTMARK_BROADCAST_STREAM || 'broadcast'),
     TrackOpens: !opts.test,

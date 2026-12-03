@@ -72,6 +72,7 @@
 
   // Velja úr myndasafni: einn gluggi sem allir mynda- og skjalareitir (og ritillinn) nota
   let picker = null;
+  window.hskMedia = { upload: (f) => upload(f), pick: (kind, done) => pickMedia(kind, done) };
   function pickMedia(kind, done) {
     if (!picker) {
       picker = document.createElement('dialog');
@@ -398,6 +399,7 @@
         }).catch(() => {});
       return saving;
     };
+    window.hskCampSave = save;
     const schedule = () => { clearTimeout(timer); savedEl.textContent = 'Óvistaðar breytingar…'; timer = setTimeout(save, 1200); };
     camp.addEventListener('input', (e) => { if (!e.target.closest('.aud-search')) schedule(); });
     camp.addEventListener('change', (e) => { if (!e.target.closest('.aud-search') && e.target.name !== 'source') schedule(); });
