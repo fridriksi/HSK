@@ -303,7 +303,7 @@ app.get('/frett/:slug', async (c) => {
   return render(c, n.title, (
     <article class="article">
       <PageHead title={n.title} crumbs={[crumb]} />
-      <div class="wrap article-body">
+      <div class="wrap article-body reading">
         <p class="meta">
           <time datetime={n.published_at}>{dateLong(n.published_at)}</time>
           {n.author && <> · {n.author}</>}

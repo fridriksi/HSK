@@ -137,6 +137,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .narrow { max-width: none; }
 
 .article-body { max-width: none; padding-block: 28px 48px; }
+.article-body.reading { max-width: 760px; }
 .article-body.wide { max-width: var(--wrap); }
 .meta { color: var(--muted); margin: 0 0 18px; }
 .lead-img { margin: 0 0 24px; }
