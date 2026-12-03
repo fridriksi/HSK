@@ -134,9 +134,9 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .crumbs a { color: var(--muted); text-decoration: none; }
 .crumbs a:hover { color: var(--blue); text-decoration: underline; }
 .page-main { min-width: 0; }
-.narrow { max-width: 760px; }
+.narrow { max-width: none; }
 
-.article-body { max-width: 760px; padding-block: 28px 48px; }
+.article-body { max-width: none; padding-block: 28px 48px; }
 .article-body.wide { max-width: var(--wrap); }
 .meta { color: var(--muted); margin: 0 0 18px; }
 .lead-img { margin: 0 0 24px; }
@@ -426,7 +426,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .section-tabs a:hover { color: var(--blue); }
 .section-tabs a.on { color: var(--blue); border-bottom-color: var(--blue); }
 .page-head + .section-tabs { margin-top: 0; }
-.page-main > .prose { max-width: 760px; }
+.page-main > .prose { max-width: none; }
 .page-main > .grant-awards { max-width: none; }
 @media (max-width: 720px) {
   .section-tabs ul { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 32px; }
@@ -474,17 +474,17 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
   .record-book-filters { width: 100%; }
 }
 /* Undirsíður á einni síðu */
-.toc { max-width: 760px; margin-bottom: 28px; }
+.toc { max-width: none; margin-bottom: 28px; }
 .toc h2 { font-size: 1.05rem; color: var(--muted); margin: 0 0 6px; }
-.merged { max-width: 760px; scroll-margin-top: 90px; padding-top: 8px; margin-bottom: 36px; }
+.merged { max-width: none; scroll-margin-top: 90px; padding-top: 8px; margin-bottom: 36px; }
 .merged > h2 { font-size: 1.45rem; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin: 0 0 14px; }
 .older-h { font-size: 1.15rem; margin: 8px 0 12px; }
-details.record { max-width: 760px; scroll-margin-top: 90px; }
+details.record { max-width: none; scroll-margin-top: 90px; }
 details.record[open] { padding-bottom: 12px; }
 
 .section-tabs ul::-webkit-scrollbar { display: none; }
 /* Felligluggar (Saga, eldri þing) */
-.accordion { max-width: 760px; border-top: 1px solid var(--line); margin-top: 8px; }
+.accordion { max-width: none; border-top: 1px solid var(--line); margin-top: 8px; }
 .acc { border-bottom: 1px solid var(--line); scroll-margin-top: 90px; }
 .acc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 2px; cursor: pointer; font-weight: 600; list-style: none; }
 .acc summary::-webkit-details-marker { display: none; }
@@ -494,16 +494,16 @@ details.record[open] { padding-bottom: 12px; }
 .acc[open] summary .icon { transform: rotate(180deg); }
 .acc-body { padding: 0 2px 18px; }
 @media (prefers-reduced-motion: reduce) { .acc summary .icon { transition: none; } }
-.acc-group { max-width: 760px; margin-bottom: 28px; }
+.acc-group { max-width: none; margin-bottom: 28px; }
 .acc-group > h2 { font-size: 1.3rem; margin: 8px 0 10px; }
 .acc-body h3 { font-size: 1.05rem; margin: 18px 0 6px; }
 .doc-main { flex: 1; min-width: 200px; }
 .doc-desc { color: var(--muted); font-size: .95rem; margin-top: 4px; }
 .doc-desc p { margin: 0 0 4px; }
-.cat-intro { max-width: 760px; margin: 8px 0 24px; padding: 18px 20px; background: var(--tint); border-radius: var(--radius); }
+.cat-intro { max-width: none; margin: 8px 0 24px; padding: 18px 20px; background: var(--tint); border-radius: var(--radius); }
 .cat-intro .prose > :last-child { margin-bottom: 0; }
 /* Umsóknarform Verkefnasjóðs */
-.grant { max-width: 760px; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); scroll-margin-top: 90px; }
+.grant { max-width: none; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); scroll-margin-top: 90px; }
 .grant h2 { font-size: 1.45rem; margin: 0 0 6px; }
 .grant-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; margin-top: 18px; align-items: start; }
 .gf { grid-column: 1 / -1; display: grid; gap: 5px; min-width: 0; }
@@ -668,3 +668,4 @@ table.data td:first-child > a { font-weight: 600; }
 .podium-list { list-style: none; padding: 0; margin: 10px 0 14px; }
 .podium-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .podium-list small { grid-column: 2; color: var(--muted); }
+.grant + .grant-awards { margin-top: 40px; }
