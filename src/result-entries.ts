@@ -489,7 +489,7 @@ function tableFromBlock(header: string, data: string[]): string | null {
     // Fyrirsögn yfir dálki sem er tómur í öllum línum (t.d. Bib, React.) fellur niður
     if (best >= 0 && (bestD <= 3 || !HEAD_WORDS.test(w.t))) labels[best].push(w.t);
   }
-  const merged: { s: number; e: number; label: string[] }[] = [];
+  const merged: { s: number; e: number; label: string[]; extra?: string }[] = [];
   cols.forEach(([s, e], i) => {
     if (!labels[i].length && merged.length) { merged[merged.length - 1].e = e; return; }
     merged.push({ s, e, label: labels[i] });
@@ -500,7 +500,14 @@ function tableFromBlock(header: string, data: string[]): string | null {
   // Dálkur með tveimur þekktum fyrirsögnum („Sæti Árangur“) er klofinn ef gögnin klofna eins
   for (let i = merged.length - 1; i >= 0; i--) {
     const known = merged[i].label.filter((w) => HEAD_WORDS.test(w));
-    if (known.length < 2 || known.some((w) => /^nafn$/i.test(w))) continue;
+    if (known.length < 2) continue;
+    // Nafn og félag runnu saman (félag skrifað fast aftan við nafnið): dálkurinn er nafnadálkur, félagið er klofið frá síðar
+    const nameLabel = known.find((w) => /^(nafn|athlete|keppandi|name)$/i.test(w));
+    if (nameLabel) {
+      const other = known.filter((w) => w !== nameLabel && !/^(club\/school|team|félag|lið|bib)$/i.test(w));
+      merged[i] = { ...merged[i], label: [nameLabel], extra: other[other.length - 1] };
+      continue;
+    }
     const cells = body.map((r) => r[i]).filter(Boolean);
     const fits = (c: string) => { const t = c.split(/\s+/); return t.length === known.length && t.slice(0, -1).every((x) => /^\d{1,3}\.?$/.test(x)); };
     if (cells.length && cells.filter(fits).length >= cells.length * 0.8) {
@@ -522,18 +529,38 @@ function tableFromBlock(header: string, data: string[]): string | null {
   const ci = head.findIndex((h) => /^félag$/i.test(h));
   if (ni >= 0) {
     const years: string[] = [];
+    // Félag sem stóð aftan við nafnið en enginn félagsdálkur er til: nýr dálkur.
+    // Tölur aftan við nafnið (t.d. tilraunir sem runnu saman við nafnadálkinn) fara í sérdálk.
+    const clubs: string[] = [], extras: string[] = [];
+    const extraLabel = merged[ni]?.extra;
     body = body.map((r) => {
-      const m = r[ni].match(/^(.*?)\s*\((\d{4})\)…?\s*(?:ISL|ÍSL)?\s*(.*)$/);
-      if (!m) { years.push(''); return r; }
+      const m = r[ni].match(/^(.*?)\s*\((?:(\d{4})\)|\d{0,3}…)\s*(?:ISL|ÍSL|IS…|I…)?\s*(.*)$/);
+      if (!m) { years.push(''); clubs.push(''); extras.push(''); return r; }
       const out = [...r];
       out[ni] = m[1].replace(/…$/, '').trim();
-      years.push(m[2]);
-      if (m[3] && ci >= 0 && !out[ci]) out[ci] = m[3];
+      years.push(m[2] ?? '');
+      let trail = m[3].replace(/^…\s*/, '').trim();
+      let num = '';
+      const dm = trail.match(/^(\D*?)\s*(\d.*)$/);
+      if (extraLabel && trail) { num = trail; trail = ''; }
+      else if (dm) { num = dm[2]; trail = dm[1].trim(); }
+      extras.push(num);
+      if (trail && ci >= 0 && !out[ci]) out[ci] = trail;
+      clubs.push(ci < 0 ? trail : '');
       return out;
     });
+    if (extras.some(Boolean)) {
+      head = [...head.slice(0, ni + 1), LABEL[(extraLabel ?? 'result').toLowerCase()] ?? extraLabel ?? 'Árangur', ...head.slice(ni + 1)];
+      body = body.map((r, i) => [...r.slice(0, ni + 1), extras[i], ...r.slice(ni + 1)]);
+    }
     if (years.some(Boolean) && !head.some((h) => /^f\.?ár$/i.test(h))) {
       head = [...head.slice(0, ni + 1), 'F.ár', ...head.slice(ni + 1)];
       body = body.map((r, i) => [...r.slice(0, ni + 1), years[i], ...r.slice(ni + 1)]);
+    }
+    if (clubs.some(Boolean)) {
+      const at = head.findIndex((h) => /^f\.?ár$/i.test(h)) >= 0 ? head.findIndex((h) => /^f\.?ár$/i.test(h)) + 1 : ni + 1;
+      head = [...head.slice(0, at), 'Félag', ...head.slice(at)];
+      body = body.map((r, i) => [...r.slice(0, at), clubs[i], ...r.slice(at)]);
     }
   }
   // Tómir dálkar hverfa
@@ -553,6 +580,8 @@ function headingLine(l: string): string {
 
 /** Breytir <pre>-blokkum með dálkafyrirsögnum í töflur. Blokkir án fyrirsagna haldast óbreyttar. */
 export function preToTables(html: string): string {
+  // Blaðsíðuskil í skjalinu skiptu stundum einni töflu í tvær <pre>-blokkir
+  html = html.replace(/<\/pre>\s*<pre>/g, '\n');
   return html.replace(/<pre>([\s\S]*?)<\/pre>/g, (whole, inner: string) => {
     const lines = decode(inner.replace(/<[^>]+>/g, '')).replace(/\t/g, '    ').split('\n').map((l) => l.replace(/\s+$/, ''));
     if (!lines.some(isHeaderLine)) return whole;
