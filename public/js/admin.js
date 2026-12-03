@@ -15,7 +15,8 @@
     const set = (open) => {
       side.classList.toggle('open', open);
       toggle.setAttribute('aria-expanded', String(open));
-      toggle.querySelector('.label').textContent = open ? 'Loka' : 'Valmynd';
+      toggle.setAttribute('aria-label', open ? 'Loka valmynd' : 'Opna valmynd');
+      toggle.title = open ? 'Loka valmynd' : 'Opna valmynd';
     };
     toggle.addEventListener('click', () => set(!side.classList.contains('open')));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && side.classList.contains('open')) { set(false); toggle.focus(); } });

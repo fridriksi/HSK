@@ -4,14 +4,25 @@ import type { User } from '../lib';
 import type { Field, BoardMember } from '../content-types';
 import { BOARD_ROLES, parseBoard } from '../content-types';
 import { contentTypes } from '../content-types';
+import { Icon, type IconName } from './icons';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
 export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, viewAs, children }) => {
   const staff = user && (user.role === 'admin' || user.role === 'editor');
-  const link = (href: string, label: string, key: string | string[], badge?: number) => (
-    <li><a href={href} class={([] as string[]).concat(key).includes(active ?? '') ? 'on' : ''}>{label}{badge ? <span class="badge">{badge}</span> : null}</a></li>
-  );
+  const ICON: Record<string, IconName> = {
+    home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', felog: 'users',
+    samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard',
+  };
+  const link = (href: string, label: string, key: string | string[], badge?: number) => {
+    const k = ([] as string[]).concat(key);
+    const on = k.includes(active ?? '');
+    return (
+      <li><a href={href} class={on ? 'on' : ''} title={label} aria-current={on ? 'page' : undefined}>
+        <Icon name={ICON[k[0]] ?? 'file'} /><span class="side-label">{label}</span>{badge ? <span class="badge">{badge}</span> : null}</a></li>
+    );
+  };
   return (
     <html lang="is">
       <head>
@@ -28,9 +39,9 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
           <div class="admin">
             <aside class="side">
               <div class="side-top">
-                <a class="side-brand" href="/stjorn"><img src="/img/hsk-merki.svg" alt="" width="28" />Vefumsjón HSK</a>
-                <button type="button" class="side-toggle" aria-expanded="false" aria-controls="side-menu" data-side-toggle>
-                  <span class="bars" aria-hidden="true"></span><span class="label">Valmynd</span>
+                <a class="side-brand" href="/stjorn" title="Vefumsjón HSK"><img src="/img/hsk-merki.svg" alt="" width="28" /><span class="side-label">Vefumsjón HSK</span></a>
+                <button type="button" class="side-toggle" aria-expanded="false" aria-label="Opna valmynd" title="Opna valmynd" data-side-toggle>
+                  <Icon name="expand" class="i-open" /><Icon name="collapse" class="i-close" />
                 </button>
               </div>
               <div class="side-menu" id="side-menu">
@@ -86,6 +97,10 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                   </ul>
                 )}
               </nav>
+              <div class="side-quick">
+                <a href="/" target="_blank" title="Skoða vef" aria-label="Skoða vef"><Icon name="eye" /></a>
+                <form method="post" action="/stjorn/utskra"><button title="Skrá út" aria-label="Skrá út"><Icon name="logout" /></button></form>
+              </div>
               <div class="side-user">
                 <span>{user.name || user.email}</span>
                 <small>{ROLE_LABEL[user.role]}</small>

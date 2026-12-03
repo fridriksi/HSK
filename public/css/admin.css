@@ -25,20 +25,15 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 .side { background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: auto; }
 .side-brand { display: flex; align-items: center; gap: 10px; padding: 18px; font: 800 1rem var(--display); color: var(--blue); text-decoration: none; border-bottom: 1px solid var(--line); }
 .side nav ul { list-style: none; margin: 0; padding: 10px 0; }
-.side nav a { display: flex; justify-content: space-between; align-items: center; padding: 9px 18px; color: var(--ink); text-decoration: none; font-weight: 600; border-left: 3px solid transparent; }
+.side nav a { display: flex; gap: 12px; align-items: center; padding: 9px 18px; color: var(--ink); text-decoration: none; font-weight: 600; border-left: 3px solid transparent; }
+.side nav a .icon { flex: none; color: var(--muted); }
+.side nav a .side-label { flex: 1; }
 .side nav a:hover { background: var(--tint); }
 .side nav a.on { background: var(--tint); color: var(--blue); border-left-color: var(--blue); }
+.side nav a.on .icon { color: var(--blue); }
 .badge { background: var(--blue); color: #fff; font-size: .75rem; border-radius: 99px; padding: 1px 8px; }
-.side-top { display: block; }
 .side-menu { display: flex; flex-direction: column; flex: 1; }
-.side-toggle { display: none; align-items: center; gap: 8px; margin-right: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--blue); font: 700 .95rem var(--body); cursor: pointer; }
-.side-toggle .bars, .side-toggle .bars::before, .side-toggle .bars::after { display: block; width: 18px; height: 2px; background: currentColor; border-radius: 2px; position: relative; transition: transform .2s, background .2s; }
-.side-toggle .bars::before, .side-toggle .bars::after { content: ""; position: absolute; left: 0; }
-.side-toggle .bars::before { top: -6px; }
-.side-toggle .bars::after { top: 6px; }
-.side.open .side-toggle .bars { background: transparent; }
-.side.open .side-toggle .bars::before { transform: translateY(6px) rotate(45deg); }
-.side.open .side-toggle .bars::after { transform: translateY(-6px) rotate(-45deg); }
+.side-toggle, .side-quick { display: none; }
 .side-user { margin-top: auto; padding: 16px 18px; border-top: 1px solid var(--line); font-size: .9rem; display: grid; gap: 2px; }
 .side-user span { font-weight: 700; word-break: break-all; }
 .side-user small { color: var(--muted); }
@@ -139,17 +134,39 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 
 .tox-tinymce { border-radius: 4px !important; }
 
+/* Sími og spjaldtölva: mjó táknastika vinstra megin sem opnast með heitum */
 @media (max-width: 860px) {
-  .admin { grid-template-columns: 1fr; }
-  .side { position: sticky; top: 0; z-index: 50; height: auto; max-height: 100vh; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); }
-  .side-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .side-brand { border-bottom: 0; padding: 12px 16px; }
-  .side-toggle { display: inline-flex; }
-  .side-menu { display: none; position: absolute; left: 0; right: 0; top: 100%; background: #fff; border-bottom: 1px solid var(--line);
-    box-shadow: 0 12px 24px rgba(1, 39, 154, .12); max-height: calc(100vh - 60px); overflow-y: auto; overscroll-behavior: contain; }
-  .side.open .side-menu { display: flex; flex-direction: column; }
-  .side nav a { padding: 11px 18px; }
-  .side-user { margin-top: 0; }
+  .admin { grid-template-columns: 64px minmax(0, 1fr); }
+  .side { position: fixed; inset: 0 auto 0 0; z-index: 60; width: 64px; height: 100dvh; overflow: hidden; transition: width .2s ease, box-shadow .2s; }
+  .side.open { width: min(290px, 86vw); box-shadow: 8px 0 32px rgba(1, 39, 154, .18); }
+  .side-top { display: grid; gap: 10px; justify-items: center; padding: 14px 10px 10px; border-bottom: 1px solid var(--line); }
+  .side-brand { padding: 0; border: 0; gap: 10px; }
+  .side-brand img { width: 34px; height: auto; }
+  .side-toggle { display: inline-grid; place-items: center; width: 44px; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); cursor: pointer; }
+  .side-toggle .i-close, .side.open .side-toggle .i-open { display: none; }
+  .side.open .side-toggle .i-close { display: block; }
+  .side.open .side-top { grid-template-columns: 1fr auto; justify-items: start; align-items: center; padding: 14px 12px 10px 14px; }
+  .side-menu { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+  .side-menu::-webkit-scrollbar { display: none; }
+  .admin .side nav ul { padding: 3px 10px; display: grid; gap: 4px; }
+  .side nav a { position: relative; justify-content: center; padding: 10px 0; border-left: 0; border-radius: 12px; }
+  .side nav a:hover { background: var(--tint); }
+  .side nav a .icon { width: 22px; height: 22px; color: var(--ink); }
+  .side nav a.on { background: var(--blue); }
+  .side nav a.on .icon { color: #fff; }
+  .side nav a .badge { position: absolute; top: 3px; right: 3px; min-width: 18px; padding: 0 5px; font-size: .68rem; line-height: 18px; text-align: center; }
+  .side:not(.open) .side-label, .side:not(.open) .side-h, .side:not(.open) .side-user { display: none; }
+  .side:not(.open) nav { padding-top: 6px; }
+  .side.open nav a { justify-content: flex-start; padding: 10px 12px; }
+  .side.open nav a.on { color: #fff; }
+  .side.open .side-h { margin: 10px 14px 0; }
+  .side-quick { display: grid; gap: 4px; justify-items: center; margin-top: auto; padding: 10px 8px 14px; border-top: 1px solid var(--line); }
+  .side-quick a, .side-quick button { display: grid; place-items: center; width: 44px; height: 42px; border: 0; background: none; color: var(--ink); border-radius: 12px; cursor: pointer; }
+  .side-quick a:hover, .side-quick button:hover { background: var(--tint); }
+  .side-quick .icon { width: 22px; height: 22px; }
+  .side.open .side-quick { display: none; }
+  .side.open .side-user { margin-top: auto; }
+  .main { grid-column: 2; }
   .main { padding: 20px 16px 48px; }
   .form-grid { grid-template-columns: 1fr; }
   .tbl { display: block; overflow-x: auto; }
