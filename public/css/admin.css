@@ -422,3 +422,9 @@ tr.dragging { opacity: .5; background: var(--tint); }
 .move-targets li span { font-size: .78rem; color: var(--muted); }
 .move-bar.drag-on .move-targets li { border-style: dashed; border-color: var(--blue); }
 .move-targets li.over { background: #e1e9ff; border-color: var(--blue); border-style: solid; }
+
+/* Keppendur lesnir úr úrslitum */
+.entries-panel details { margin: 10px 0; }
+.entries-panel summary { cursor: pointer; font-weight: 600; }
+.entries-table td { font-size: .9rem; }
+.inline-form { margin-top: 12px; }

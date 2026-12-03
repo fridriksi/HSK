@@ -837,3 +837,6 @@
     window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
 })();
+
+// Form sem halda sjálf áfram (t.d. lestur allra úrslita í skömmtum)
+document.querySelectorAll('form[data-autosubmit]').forEach((f) => setTimeout(() => f.requestSubmit(), 300));

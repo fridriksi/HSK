@@ -25,6 +25,7 @@ import { raw } from 'hono/html';
 import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../record-books';
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
+import { refreshEntries, stripKennitolur } from '../result-entries';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
 
@@ -33,7 +34,7 @@ type Row = Record<string, unknown> & { id: number };
 
 const MESSAGES: Record<string, string> = {
   vistad: 'Vistað.', birt: 'Birt á vefnum.', eytt: 'Eytt.', sent: 'Sent til samþykktar. Starfsfólk HSK fær tilkynningu.',
-  samthykkt: 'Samþykkt og birt.', hafnad: 'Hafnað. Sendandi fær athugasemdina.', endurheimt: 'Eldri útgáfa endurheimt.',
+  lesin: 'Öll úrslit hafa verið lesin upp á nýtt.', samthykkt: 'Samþykkt og birt.', hafnad: 'Hafnað. Sendandi fær athugasemdina.', endurheimt: 'Eldri útgáfa endurheimt.',
   bodid: 'Notandi stofnaður og boð sent.', stofnadur: 'Notandi stofnaður. Láttu hann fá netfangið og lykilorðið til að skrá sig inn á /stjorn.', myndir: 'Myndir uppfærðar.',
   'bodid-ekki': 'Notandinn var stofnaður en ekki tókst að senda boðspóst. Hann getur samt skráð sig inn á /stjorn með netfanginu sínu.',
 };
@@ -1682,6 +1683,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
     return [...otherAlbums].filter((a) => a.date).sort((a, b) => Math.abs(Date.parse(a.date!.slice(0, 10)) - t0) - Math.abs(Date.parse(b.date!.slice(0, 10)) - t0)).slice(0, 8);
   })();
   const isPending = status === 'pending';
+  const entries = t.table === 'results' && row?.id ? await all<EntryRow>(c.env.DB, 'SELECT * FROM result_entries WHERE result_id = ? ORDER BY sort', row.id) : [];
   const recordSource = t.table === 'records' ? String(row?.file ?? '') : '';
   const recordKey = uploadedRecordKey(recordSource);
   const readyFile = recordKey && await c.env.MEDIA.head(recordKey) ? recordSource : undefined;
@@ -1750,6 +1752,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
           <a class="btn ghost cancel" href={isStaff(user) || !t.clubOwnRecord ? `/stjorn/${t.key}` : '/stjorn'} data-back>Hætta við</a>
         </div>
       </form>
+      {t.table === 'results' && row?.id && <EntriesPanel entries={entries} admin={user.role === 'admin'} />}
       {t.table === 'albums' && row?.id && (
         <section class="panel">
           <h2>Myndir í albúminu ({photos.length})</h2>
@@ -1835,6 +1838,62 @@ app.get('/:type/:id{[0-9]+}', async (c) => {
     return c.text('Þú hefur ekki aðgang að þessu.', 403);
   }
   return editForm(c, t, row);
+});
+
+type EntryRow = { kind: string; heading: string; place: number | null; name: string; name_key: string; partner: string; club: string; club_id: number | null; perf: string; born: number | null };
+
+// Línur sem lesnar voru úr úrslitunum: starfsfólk sér hvað birtist á keppanda- og félagssíðum
+const EntriesPanel = ({ entries, admin }: { entries: EntryRow[]; admin: boolean }) => {
+  const people = entries.filter((e) => e.kind === 'person');
+  const teams = entries.filter((e) => e.kind !== 'person');
+  return (
+    <section class="panel entries-panel">
+      <h2>Keppendur og lið úr úrslitunum</h2>
+      <p class="help">Þegar úrslitin eru vistuð eru þau lesin í línur: nafn, félag, sæti og árangur. Línurnar birtast á síðu hvers keppanda og félags.
+        Ef eitthvað er rangt lesið er best að laga töfluna í úrslitunum sjálfum og vista aftur.</p>
+      <p><strong>{people.length}</strong> línur keppenda (<strong>{new Set(people.map((e) => e.name_key)).size}</strong> nöfn) · <strong>{teams.length}</strong> línur liða og leikja
+        {entries.length > 0 && <> · {entries.filter((e) => e.club_id).length} tengdar aðildarfélagi</>}</p>
+      {entries.length > 0 && (
+        <details>
+          <summary>Sýna línurnar</summary>
+          <div class="record-table-scroll">
+            <table class="tbl entries-table">
+              <thead><tr><th>Grein / flokkur</th><th>Sæti</th><th>Nafn</th><th>Félag</th><th>Árangur</th></tr></thead>
+              <tbody>{entries.slice(0, 400).map((e) => (
+                <tr><td>{e.heading}</td><td>{e.place ?? ''}</td>
+                  <td>{e.kind === 'person' ? <a href={`/mot/keppendur/${e.name_key}`} target="_blank">{e.name}</a> : e.name}{e.born ? ` (${e.born})` : ''}{e.partner && e.kind === 'person' ? ` · með ${e.partner}` : ''}</td>
+                  <td>{e.club}{e.club && !e.club_id && e.kind === 'person' ? <span class="muted" title="Ekki tengt aðildarfélagi"> ·</span> : ''}</td><td>{e.perf}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          {entries.length > 400 && <p class="help">Sýndar eru fyrstu 400 línurnar af {entries.length}.</p>}
+        </details>
+      )}
+      {admin && <form method="post" action="/stjorn/urslit/lesa-oll" class="inline-form"><button class="btn ghost small" data-confirm-btn="Lesa öll úrslit upp á nýtt? Það tekur smá stund.">Lesa öll úrslit upp á nýtt</button></form>}
+    </section>
+  );
+};
+
+// Les öll úrslit upp á nýtt í skömmtum (t.d. eftir að lesarinn hefur verið bættur)
+app.post('/urslit/lesa-oll', async (c) => {
+  const deny = adminOnly(c); if (deny) return deny;
+  const from = parseInt(c.req.query('fra') ?? '0', 10) || 0;
+  const ids = await all<{ id: number }>(c.env.DB, 'SELECT id FROM results WHERE id > ? ORDER BY id LIMIT 20', from);
+  let n = 0;
+  for (const { id } of ids) n += await refreshEntries(c.env.DB, id);
+  const last = ids.length ? ids[ids.length - 1].id : from;
+  const left = (await one<{ n: number }>(c.env.DB, 'SELECT count(*) AS n FROM results WHERE id > ?', last))?.n ?? 0;
+  if (!left) {
+    const total = (await one<{ n: number }>(c.env.DB, 'SELECT count(*) AS n FROM result_entries'))?.n ?? 0;
+    return c.redirect(`/stjorn/urslit?m=lesin&n=${total}`);
+  }
+  return page(c, 'Les úrslit', 'urslit', (
+    <>
+      <h1>Les úrslit…</h1>
+      <p>{left} úrslit eftir. Síðan heldur sjálfkrafa áfram.</p>
+      <form method="post" action={`/stjorn/urslit/lesa-oll?fra=${last}`} data-autosubmit><button class="btn">Halda áfram</button></form>
+    </>
+  ));
 });
 
 async function editFormReadOnly(c: Context<AppEnv>, t: ContentType, row: Row) {
@@ -1930,6 +1989,7 @@ async function saveItem(c: Context<AppEnv>, t: ContentType, id: number | null) {
   }
   // Ný færsla í lista sem raðað er með því að draga fer aftast
   if (t.dragSort && !id) data.sort = ((await one<{ s: number }>(db, `SELECT coalesce(max(sort), 0) + 1 AS s FROM ${t.table}`))?.s ?? 1);
+  if (t.table === 'results' && typeof data.body === 'string') data.body = stripKennitolur(data.body);
   const cols = Object.keys(data);
   const hasUpdated = ['news', 'events', 'results', 'records', 'clubs', 'committees', 'documents', 'sponsors', 'albums'].includes(t.table);
   if (id) {
@@ -1942,6 +2002,8 @@ async function saveItem(c: Context<AppEnv>, t: ContentType, id: number | null) {
     id = Number(r.meta.last_row_id);
   }
   await logRevision(db, t.table, id, user.id, action, data);
+  // Úrslit lesin í línur (keppendur, félög, sæti) fyrir keppanda- og félagssíður
+  if (t.table === 'results') await refreshEntries(db, id);
   if (action === 'submit') {
     const club = await one<{ name: string }>(db, 'SELECT name FROM clubs WHERE id = ?', user.club_id ?? 0);
     await notifyAdmins(c.env, `Nýtt efni bíður samþykktar: ${data[t.titleField]}`,
@@ -1968,6 +2030,7 @@ app.post('/:type/:id{[0-9]+}/eyda', async (c) => {
   const row = await one<Row>(c.env.DB, `SELECT * FROM ${t.table} WHERE id = ?`, id);
   if (!row) return c.notFound();
   await logRevision(c.env.DB, t.table, id, c.get('user')!.id, 'delete', row);
+  if (t.table === 'results') await run(c.env.DB, 'DELETE FROM result_entries WHERE result_id = ?', id);
   await run(c.env.DB, `DELETE FROM ${t.table} WHERE id = ?`, id);
   return c.redirect(`/stjorn/${t.key}?m=eytt`);
 });

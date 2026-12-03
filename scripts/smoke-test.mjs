@@ -452,6 +452,16 @@ try {
   await admin.selectOption('#f_event_id', evVal);
   ok((await admin.inputValue('#f_title')) === `Héraðsmót ${stamp}` && (await admin.inputValue('#f_date')) === '2027-01-15'
     && (await admin.inputValue('#f_sport')) === 'Frjálsíþróttir', 'Skrá úrslit: val á móti fyllir út heiti, dagsetningu og grein');
+  // Úrslitatafla er lesin í línur: keppandi fær síðu og kennitölur eru fjarlægðar
+  await setRte(admin, '<p><strong>60 m hlaup pilta</strong></p><table><tr><td>Sæti</td><td>Nafn</td><td>Félag</td><td>Tími</td></tr>'
+    + '<tr><td>1</td><td>Sólveig Prufudóttir kt. 010203-2390</td><td>Umf. Selfoss</td><td>8,45</td></tr><tr><td>2</td><td>Gunnar Prufuson</td><td>Dímon</td><td>8,90</td></tr></table>');
+  await Promise.all([admin.waitForURL(/urslit\/\d+\?m=/), admin.click('button[name=status][value=published]')]);
+  const resId = admin.url().match(/urslit\/(\d+)/)[1];
+  ok(await admin.locator('.entries-panel').innerText().then((t) => /2\s*línur keppenda/.test(t)), 'Vistuð úrslit eru lesin í línur keppenda');
+  const resHtml = await (await fetch(`${BASE}/urslit/${resId}`)).text();
+  ok(resHtml.includes('href="/mot/keppendur/solveig-prufudottir"') && !resHtml.includes('010203'), 'Nöfn í úrslitum tengjast keppandasíðu og kennitala er fjarlægð');
+  const athHtml = await (await fetch(`${BASE}/mot/keppendur/solveig-prufudottir`)).text();
+  ok(athHtml.includes(`Héraðsmót ${stamp}`) && athHtml.includes('8,45') && athHtml.includes('/felag/ungmennafelag-selfoss') && athHtml.includes('60 m hlaup pilta'), 'Keppandasíða sýnir mót, grein, árangur og félag');
 
   // 5. Albúm með myndum
   await admin.goto(`${BASE}/stjorn/myndasofn/nytt`);

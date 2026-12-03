@@ -623,3 +623,38 @@ details.record[open] { padding-bottom: 12px; }
 .urslit tr:nth-child(even) td { background: #fafbfe; }
 .urslit tr:first-child:nth-child(even) td { background: var(--tint); }
 .urslit pre { font: .84rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--tint); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; white-space: pre; margin: .6em 0 1.2em; }
+
+/* ---------- Keppendur og úrslit félaga ---------- */
+.urslit a.athlete-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--blue) 45%, transparent); text-underline-offset: 2px; }
+.urslit a.athlete-link:hover { color: var(--blue); text-decoration-color: var(--blue); }
+.help-line { color: var(--muted); font-size: .95rem; margin: .4em 0 1em; }
+.table-scroll { overflow-x: auto; margin: .4em 0 1.4em; }
+table.data { border-collapse: collapse; width: 100%; font-size: .95rem; }
+table.data th, table.data td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.data th { font: 700 .85rem var(--body); color: var(--muted); background: var(--tint); white-space: nowrap; }
+table.data td small { display: block; color: var(--muted); font-size: .85rem; }
+.place { display: inline-block; min-width: 2.1em; padding: 1px 6px; border-radius: 999px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.place.p1 { background: #f6e7a8; color: #5c4700; }
+.place.p2 { background: #e3e7ee; color: #39414f; }
+.place.p3 { background: #f0d6c0; color: #6b3a14; }
+.athlete-facts { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0 0 18px; padding: 16px 20px; background: var(--tint); border-radius: 8px; }
+.athlete-facts div { min-width: 8rem; }
+.athlete-facts dt { font-size: .85rem; color: var(--muted); }
+.athlete-facts dd { margin: 0; font-weight: 600; }
+.athlete-facts .medals { display: flex; flex-wrap: wrap; gap: 6px; }
+.athlete-facts .medals .place { font-size: .85rem; }
+.athlete-year h3 { margin: 1.4em 0 .3em; font-size: 1.2rem; }
+.athlete-results td:nth-child(3), .athlete-results td:nth-child(4) { white-space: nowrap; }
+.athlete-list { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.athlete-list a { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--ink); height: 100%; box-sizing: border-box; }
+.athlete-list a:hover { border-color: var(--blue-2); }
+.athlete-list strong { display: block; color: var(--blue); }
+.athlete-list span, .athlete-list small { display: block; color: var(--muted); font-size: .9rem; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.chip { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: .92rem; }
+.chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.club-result h2 { font-size: 1.15rem; margin: 1.4em 0 .3em; }
+.club-result h2 small { font: 400 .9rem var(--body); color: var(--muted); }
+.podium-list { list-style: none; padding: 0; margin: 10px 0 14px; }
+.podium-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.podium-list small { grid-column: 2; color: var(--muted); }
