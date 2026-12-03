@@ -415,3 +415,10 @@ tr.dragging { opacity: .5; background: var(--tint); }
 .move-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .move-row select { flex: 1 1 320px; min-width: 0; max-width: 560px; padding: 9px 11px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; background: #fff; }
 .moved-note { background: #eaf6ee; border: 1px solid #b7e0c4; border-radius: 6px; padding: 10px 14px; }
+.photo-grid figure[draggable="true"] { cursor: grab; }
+.photo-grid figure.dragging { opacity: .45; outline: 2px dashed var(--blue); }
+.move-targets { list-style: none; padding: 0; margin: 4px 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.move-targets li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #cdd5e4; border-radius: 6px; background: #fff; font-size: .9rem; }
+.move-targets li span { font-size: .78rem; color: var(--muted); }
+.move-bar.drag-on .move-targets li { border-style: dashed; border-color: var(--blue); }
+.move-targets li.over { background: #e1e9ff; border-color: var(--blue); border-style: solid; }

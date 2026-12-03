@@ -468,6 +468,14 @@ try {
   await Promise.all([admin.waitForURL(/m=myndir/), admin.click('button:has-text("Vista myndatexta og röð")')]);
   ok((await admin.getAttribute('.photo-grid figure:nth-child(1) img', 'src')) === secondSrc && (await admin.inputValue('.photo-grid figure:nth-child(2) input[name^=sort_]')) === '2', 'Breytt röð mynda vistast og er númeruð upp á nýtt');
 
+  // 5a0. Draga mynd til innan albúms breytir röðinni
+  const firstBefore = await admin.getAttribute('.photo-grid figure:nth-child(1) img', 'src');
+  await admin.locator('.photo-grid figure:nth-child(2)').dragTo(admin.locator('.photo-grid figure:nth-child(1)'), { targetPosition: { x: 5, y: 40 } });
+  const hintShown = await admin.locator('[data-reorder-hint]').isVisible();
+  await Promise.all([admin.waitForURL(/m=myndir/), admin.click('button:has-text("Vista myndatexta og röð")')]);
+  ok(hintShown && (await admin.getAttribute('.photo-grid figure:nth-child(2) img', 'src')) === firstBefore && await admin.locator('[data-drop-album]').count() > 0,
+    'Draga mynd innan albúms breytir röðinni og albúmsreitir til að draga á birtast');
+
   // 5a. Færa mynd úr einu albúmi í annað
   const srcAlbumUrl = admin.url().split('?')[0];
   await admin.goto(`${BASE}/stjorn/myndasofn/nytt`);

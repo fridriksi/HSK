@@ -1674,6 +1674,13 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
   const photos = t.table === 'albums' && row?.id ? await all<{ id: number; src: string; caption: string; sort: number }>(c.env.DB, 'SELECT * FROM photos WHERE album_id = ? ORDER BY sort, id', row.id) : [];
   // Önnur albúm sem hægt er að færa myndir í, flokkuð eftir ári
   const otherAlbums = t.table === 'albums' && row?.id ? await all<{ id: number; title: string; date: string | null }>(c.env.DB, 'SELECT id, title, date FROM albums WHERE id <> ? ORDER BY date DESC, id DESC', row.id) : [];
+  // Albúm næst í tíma: birtast sem reitir sem hægt er að draga myndir á
+  const nearAlbums = (() => {
+    const d = String(row?.date ?? '');
+    const t0 = d ? Date.parse(d.slice(0, 10)) : NaN;
+    if (!Number.isFinite(t0)) return otherAlbums.slice(0, 8);
+    return [...otherAlbums].filter((a) => a.date).sort((a, b) => Math.abs(Date.parse(a.date!.slice(0, 10)) - t0) - Math.abs(Date.parse(b.date!.slice(0, 10)) - t0)).slice(0, 8);
+  })();
   const isPending = status === 'pending';
   const recordSource = t.table === 'records' ? String(row?.file ?? '') : '';
   const recordKey = uploadedRecordKey(recordSource);
@@ -1757,8 +1764,8 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
             <form method="post" action={`/stjorn/myndasofn/${row.id}/myndir`}>
               <div class="photo-grid">
                 {photos.map((p, i) => (
-                  <figure>
-                    <img src={p.src} alt="" loading="lazy" />
+                  <figure draggable="true" data-pid={String(p.id)}>
+                    <img src={p.src} alt="" loading="lazy" draggable="false" />
                     <input type="hidden" name="id" value={String(p.id)} />
                     <div class="photo-fields">
                       <input class="photo-caption" name={`caption_${p.id}`} value={p.caption} placeholder="Myndatexti" aria-label={`Myndatexti myndar ${i + 1}`} />
@@ -1771,10 +1778,16 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
                   </figure>
                 ))}
               </div>
+              <p class="help" data-reorder-hint hidden>Röðinni hefur verið breytt. Smelltu á „Vista myndatexta og röð“ til að vista hana.</p>
               <div class="form-actions"><button class="btn">Vista myndatexta og röð</button></div>
               <div class="move-bar" data-move-bar>
                 <h3>Færa myndir í annað albúm</h3>
-                <p class="help">Hakaðu við „Færa“ á myndunum, veldu albúm og smelltu á Færa. Myndirnar bætast aftast í hitt albúmið.</p>
+                <p class="help">Dragðu mynd á albúm hér fyrir neðan, eða hakaðu við „Færa“ á myndunum, veldu albúm og smelltu á Færa. Ef dregin mynd er hökuð fara allar hakaðar myndir með. Myndirnar bætast aftast í hitt albúmið.</p>
+                {nearAlbums.length > 0 && (
+                  <ul class="move-targets" aria-label="Albúm næst í tíma">
+                    {nearAlbums.map((a) => <li data-drop-album={String(a.id)}><strong>{a.title}</strong><span>{a.date ? dateLong(a.date) : ''}</span></li>)}
+                  </ul>
+                )}
                 <div class="move-row">
                   <label class="sr-only" for="move_to">Albúm</label>
                   <select id="move_to" name="move_to">

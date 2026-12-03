@@ -193,6 +193,54 @@
     sync();
   }
 
+  // Draga myndir: innan albúmsins breytir röðinni, á albúmsreit færir myndina (og aðrar hakaðar) í það albúm
+  const photoGrid = document.querySelector('.photo-grid');
+  if (photoGrid && moveBar) {
+    const form = photoGrid.closest('form');
+    const sel = form.querySelector('#move_to');
+    const btn = form.querySelector('[data-move-btn]');
+    const hint = form.querySelector('[data-reorder-hint]');
+    let dragged = null;
+    const renumber = () => {
+      photoGrid.querySelectorAll('figure').forEach((fig, i) => { const inp = fig.querySelector('input[name^=sort_]'); if (inp) inp.value = String(i + 1); });
+      if (hint) hint.hidden = false;
+    };
+    photoGrid.querySelectorAll('figure[data-pid]').forEach((fig) => {
+      fig.addEventListener('dragstart', (e) => {
+        if (e.target.closest('input, textarea, label')) { e.preventDefault(); return; }
+        dragged = fig; fig.classList.add('dragging'); moveBar.classList.add('drag-on');
+        e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', fig.dataset.pid);
+      });
+      fig.addEventListener('dragend', () => { fig.classList.remove('dragging'); moveBar.classList.remove('drag-on'); dragged = null; });
+      fig.addEventListener('dragover', (e) => {
+        if (!dragged || dragged === fig) return;
+        e.preventDefault();
+        const r = fig.getBoundingClientRect();
+        const after = (e.clientX - r.left) > r.width / 2;
+        fig.parentNode.insertBefore(dragged, after ? fig.nextSibling : fig);
+      });
+      fig.addEventListener('drop', (e) => { if (dragged) { e.preventDefault(); renumber(); } });
+    });
+    form.querySelectorAll('[data-drop-album]').forEach((li) => {
+      li.addEventListener('dragover', (e) => { if (dragged) { e.preventDefault(); li.classList.add('over'); } });
+      li.addEventListener('dragleave', () => li.classList.remove('over'));
+      li.addEventListener('drop', (e) => {
+        e.preventDefault(); li.classList.remove('over');
+        if (!dragged) return;
+        const box = dragged.querySelector('[data-move-pick]');
+        // Dregin mynd sem er hökuð tekur allar hakaðar með sér; annars fer aðeins hún
+        if (!box.checked) form.querySelectorAll('[data-move-pick]').forEach((b) => { b.checked = false; });
+        box.checked = true;
+        const n = form.querySelectorAll('[data-move-pick]:checked').length;
+        const name = li.querySelector('strong').textContent;
+        if (!confirm(`Færa ${n} ${n === 1 ? 'mynd' : 'myndir'} í „${name}“?`)) return;
+        sel.value = li.dataset.dropAlbum;
+        btn.disabled = false;
+        form.requestSubmit(btn);
+      });
+    });
+  }
+
   // Mynda- og skjalareitir
   document.querySelectorAll('.upload-field').forEach((box) => {
     const pick = document.createElement('button');
