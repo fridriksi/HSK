@@ -542,7 +542,6 @@ app.get('/sidur', async (c) => {
             <button name="att" value="nidur" class="icon-btn" title="Færa niður" aria-label="Færa niður" disabled={i === arr.length - 1}><Icon name="chevronDown" /></button>
           </form>
           {!folded && <a class="btn small ghost" href={`/stjorn/sidur/nytt?foreldri=${p.id}`}>{FOLDED.includes(p.module) ? 'Bæta við kafla' : 'Bæta við undirsíðu'}</a>}
-          <a class="btn small ghost" href={'/' + p.path} target="_blank">Skoða</a>
         </td>
       </tr>,
       ...tree(p.id, depth + 1, folds),
@@ -1631,7 +1630,7 @@ app.get('/:type', async (c) => {
       </form>
       {dragging && <p class="muted small sort-hint">Dragðu línu í handfanginu <span aria-hidden="true">⋮⋮</span> til að breyta röðinni, eða notaðu örvarnar. Röðin vistast strax og birtist eins á vefnum. <span role="status" data-sort-status></span></p>}
       <table class="tbl">
-        <thead><tr>{dragging && <th class="drag-col"><span class="sr">Röð</span></th>}{t.listColumns.map((col) => <th>{col.label}</th>)}<th></th></tr></thead>
+        <thead><tr>{dragging && <th class="drag-col"><span class="sr">Röð</span></th>}{t.listColumns.map((col) => <th>{col.label}</th>)}</tr></thead>
         <tbody data-sortable={dragging ? `/stjorn/${t.key}/rod` : undefined}>
           {rows.slice(0, per).map((r) => (
             <tr data-id={dragging ? String(r.id) : undefined} draggable={dragging ? 'true' : undefined}>
@@ -1639,7 +1638,6 @@ app.get('/:type', async (c) => {
                 <button type="button" class="sort-btn" data-move="-1" aria-label={`Færa ${String(r[t.titleField] ?? '')} upp`}>↑</button>
                 <button type="button" class="sort-btn" data-move="1" aria-label={`Færa ${String(r[t.titleField] ?? '')} niður`}>↓</button></td>}
               {t.listColumns.map((col, i) => <td>{i === 0 ? <a href={`/stjorn/${t.key}/${r.id}`}><strong>{fmt(col, r)}</strong></a> : fmt(col, r)}</td>)}
-              <td class="row-actions">{t.publicUrl && (!t.status || r.status === 'published') && <a class="btn small ghost" href={t.publicUrl(r)} target="_blank">Skoða</a>}</td>
             </tr>
           ))}
         </tbody>
