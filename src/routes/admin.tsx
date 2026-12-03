@@ -10,7 +10,7 @@ import {
   googleEnabled, googleAuthUrl, googleEmailFromCode, randomId, passwordLogin, hashPassword, verifyPassword,
 } from '../auth';
 import { sendMail, notifyAdmins } from '../mail';
-import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap } from '../grant';
+import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap, todayIso } from '../grant';
 import { archivedRecords } from '../record-catalogue-data';
 import { catalogueRows } from '../record-rows';
 import { currentRecords } from '../record-catalogue';
@@ -940,8 +940,6 @@ app.get('/umsoknir', async (c) => {
   const where = tab === 'allar' ? '1 = 1' : 'decision = ?';
   const rows = await all<AppRow>(db, `SELECT * FROM applications WHERE ${where} ORDER BY created_at DESC LIMIT 500`, ...(tab === 'allar' ? [] : [tab]));
   const counts = Object.fromEntries((await all<{ decision: string; n: number }>(db, 'SELECT decision, count(*) AS n FROM applications GROUP BY decision')).map((r) => [r.decision, r.n]));
-  const open = (await getSetting(db, 'grant_open', '1')) === '1';
-  const closedText = await getSetting(db, 'grant_closed_text', '');
   const msg = c.req.query('m');
   const rounds = await all<RoundStats>(db, `${ROUND_STATS_SQL} GROUP BY g.id ORDER BY g.year DESC, COALESCE(g.award_date, g.deadline, g.created_at) DESC`);
   const roundTitle = new Map(rounds.map((r) => [r.id, r.title]));
@@ -950,16 +948,6 @@ app.get('/umsoknir', async (c) => {
       <h1>Umsóknir í Verkefnasjóð</h1>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       <RoundsPanel rounds={rounds} />
-      <section class={open ? 'panel' : 'panel attention'}>
-        <h2>Móttaka umsókna: {open ? 'opin' : 'lokuð'}</h2>
-        <form method="post" action="/stjorn/umsoknir/mottaka" class="grant-open-form">
-          <label class="check"><input type="radio" name="open" value="1" checked={open} /> <strong>Opið fyrir umsóknir.</strong> Umsóknaformið birtist á síðunni Verkefnasjóður{rounds.some((r) => r.kind === 'fyrri' || r.kind === 'seinni') ? ' á meðan einhver úthlutun er opin og umsóknarfrestur ekki liðinn' : ''}.</label>
-          <label class="check"><input type="radio" name="open" value="0" checked={!open} /> <strong>Lokað fyrir umsóknir.</strong> Í stað formsins birtast skilaboðin hér fyrir neðan.</label>
-          <div class="field wide"><label for="closed_text">Skilaboð þegar lokað er</label>
-            <textarea id="closed_text" name="closed_text" rows={2} placeholder="Ekki er tekið við umsóknum í Verkefnasjóð eins og er. Opnað verður fyrir umsóknir fyrir næstu úthlutun og það auglýst hér á vefnum.">{closedText}</textarea></div>
-          <div class="form-actions"><button class="btn">Vista</button><a class="btn ghost" href="/stjorn/umsoknir/form">Breyta umsóknarformi</a><a class="btn ghost" href="/um-hsk/verkefnasjodur#umsokn" target="_blank">Skoða á vef</a></div>
-        </form>
-      </section>
       <nav class="subtabs">{DECISION_TABS.map(([k, l]) => (
         <a href={`/stjorn/umsoknir${k ? '?flipi=' + k : ''}`} class={tab === k ? 'on' : ''}>{l}{k !== 'allar' && ` (${counts[k] ?? 0})`}</a>
       ))}</nav>
@@ -996,12 +984,16 @@ const ROUND_STATS_SQL = `SELECT g.*, count(a.id) AS apps,
 const kr = (n: number) => `${fmtNum(n)} kr.`;
 const isoDate = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null;
 const amountOf = (v: unknown) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
-const RoundStatus = ({ s }: { s: string }) => <span class={`pill ${s === 'opin' ? 'published' : s === 'uthlutad' ? '' : 'pending'}`}>{ROUND_STATUS[s] ?? s}</span>;
+const RoundStatus = ({ s, deadline }: { s: string; deadline?: string | null }) => s === 'opin' && deadline && deadline <= todayIso()
+  ? <span class="pill pending">Umsóknarfrestur liðinn</span>
+  : <span class={`pill ${s === 'opin' ? 'published' : s === 'uthlutad' ? '' : 'pending'}`}>{ROUND_STATUS[s] ?? s}</span>;
 
 /** Yfirlit yfir úthlutanir efst á síðunni Umsóknir */
 const RoundsPanel = ({ rounds }: { rounds: RoundStats[] }) => (
   <section class="panel">
-    <div class="panel-head"><h2>Úthlutanir</h2><a class="btn" href="/stjorn/umsoknir/uthlutun/ny">+ Stofna úthlutun</a></div>
+    <div class="panel-head"><h2>Úthlutanir</h2>
+      <div class="panel-actions"><a class="btn ghost" href="/stjorn/umsoknir/form">Breyta umsóknarformi</a><a class="btn ghost" href="/um-hsk/verkefnasjodur#umsokn" target="_blank">Skoða á vef</a><a class="btn" href="/stjorn/umsoknir/uthlutun/ny">+ Stofna úthlutun</a></div></div>
+    <p class="muted">Umsóknarformið birtist á vefnum á meðan einhver úthlutun er opin fyrir umsóknir og umsóknarfrestur hennar er ekki liðinn. Annars birtast skilaboðin sem stillt eru í umsóknarforminu.</p>
     {rounds.length === 0 ? <p class="muted">Engin úthlutun hefur verið stofnuð. Stofnaðu úthlutun (t.d. fyrri úthlutun, 1. maí) svo félögin geti sótt um í hana og stjórn sjóðsins fái yfirlit yfir umsóknir og upphæðir.</p> : (
       <table class="tbl">
         <thead><tr><th>Úthlutun</th><th>Umsóknir</th><th class="num">Til úthlutunar</th><th class="num">Samþykkt</th><th class="num">Eftir</th><th>Staða</th></tr></thead>
@@ -1015,7 +1007,7 @@ const RoundsPanel = ({ rounds }: { rounds: RoundStats[] }) => (
               <td class="num">{r.budget ? kr(r.budget) : '—'}</td>
               <td class="num">{kr(r.granted)}</td>
               <td class={`num${left < 0 ? ' over' : ''}`}>{r.budget ? kr(left) : '—'}</td>
-              <td><RoundStatus s={r.status} /></td>
+              <td><RoundStatus s={r.status} deadline={r.deadline} /></td>
             </tr>
           );
         })}</tbody>
@@ -1116,7 +1108,7 @@ app.get('/umsoknir/uthlutun/:id{[0-9]+}', async (c) => {
       {msg && <div class="flash ok" role="status">{msg}</div>}
       {err && <div class="flash err" role="alert">{err}</div>}
       <h1>{r.title}</h1>
-      <p class="lead">{k?.label}{r.deadline && ` · umsóknir berist fyrir ${dateLong(r.deadline)}`}{r.award_date && ` · úthlutað ${dateLong(r.award_date)}`} · <RoundStatus s={r.status} /></p>
+      <p class="lead">{k?.label}{r.deadline && ` · umsóknir berist fyrir ${dateLong(r.deadline)}`}{r.award_date && ` · úthlutað ${dateLong(r.award_date)}`} · <RoundStatus s={r.status} deadline={r.deadline} /></p>
       <div class="kpi-row" data-round-kpi>
         <div class="kpi"><span>Til úthlutunar</span><strong>{r.budget ? kr(r.budget) : '—'}</strong>{cap !== null && <small class="muted">Hámark: {kr(cap)}</small>}</div>
         <div class="kpi"><span>Sótt um</span><strong>{kr(r.requested)}</strong><small class="muted">{r.apps - apps.filter((a) => a.source === 'an_umsoknar').length} umsóknir</small></div>
@@ -1276,6 +1268,7 @@ app.get('/umsoknir/form', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const fields = await grantForm(c.env.DB);
   const intro = await getSetting(c.env.DB, 'grant_form_intro', '');
+  const closedText = await getSetting(c.env.DB, 'grant_closed_text', '');
   const msg = c.req.query('m');
   const Row = ({ f }: { f: GrantField }) => {
     const core = f.name in GRANT_CORE;
@@ -1311,6 +1304,9 @@ app.get('/umsoknir/form', async (c) => {
       <form method="post" action="/stjorn/umsoknir/form" class="ff-form">
         <div class="field wide"><label for="intro">Texti fyrir ofan formið</label>
           <input id="intro" name="intro" value={intro} placeholder="Reitir merktir * eru nauðsynlegir. Umsóknin berst skrifstofu HSK." /></div>
+        <div class="field wide"><label for="closed_text">Skilaboð þegar ekki er tekið við umsóknum</label>
+          <textarea id="closed_text" name="closed_text" rows={2} placeholder="Ekki er tekið við umsóknum í Verkefnasjóð eins og er. Opnað verður fyrir umsóknir fyrir næstu úthlutun og það auglýst hér á vefnum.">{closedText}</textarea>
+          <small class="muted">Birtist í stað formsins þegar engin úthlutun er opin fyrir umsóknir.</small></div>
         <div class="ff-list" data-ff-list>{fields.map((f) => <Row f={f} />)}</div>
         <template data-ff-template><Row f={{ name: '', label: '', type: 'text' }} /></template>
         <p><button type="button" class="btn ghost" data-ff-add>+ Bæta við reit</button></p>
@@ -1329,6 +1325,7 @@ app.post('/umsoknir/form', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const f = await c.req.formData();
   await setSetting(c.env.DB, 'grant_form_intro', String(f.get('intro') ?? '').trim().slice(0, 500));
+  await setSetting(c.env.DB, 'grant_closed_text', String(f.get('closed_text') ?? '').trim().slice(0, 1000));
   if (f.get('reset')) {
     await setSetting(c.env.DB, 'grant_form_fields', '');
     return c.redirect('/stjorn/umsoknir/form?m=' + encodeURIComponent('Formið var endurstillt.'));
@@ -1357,14 +1354,6 @@ app.post('/umsoknir/form', async (c) => {
   return c.redirect('/stjorn/umsoknir/form?m=' + encodeURIComponent('Formið var vistað og birtist strax á vefnum.'));
 });
 
-app.post('/umsoknir/mottaka', async (c) => {
-  const deny = staffOnly(c); if (deny) return deny;
-  const f = await c.req.formData();
-  const open = f.get('open') === '0' ? '0' : '1';
-  await setSetting(c.env.DB, 'grant_open', open);
-  await setSetting(c.env.DB, 'grant_closed_text', String(f.get('closed_text') ?? '').trim().slice(0, 1000));
-  return c.redirect('/stjorn/umsoknir?m=' + encodeURIComponent(open === '1' ? 'Opið fyrir umsóknir. Formið birtist á vefnum.' : 'Lokað fyrir umsóknir. Formið er falið á vefnum.'));
-});
 
 app.get('/umsoknir/:id{[0-9]+}', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;

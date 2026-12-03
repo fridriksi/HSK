@@ -981,13 +981,10 @@ async function grantExtras(db: D1Database): Promise<ExtraAward[]> {
      FROM applications WHERE decision = 'samthykkt' AND award_published = 1 AND award_year IS NOT NULL`);
 }
 
-/** Er tekið við umsóknum? Opið í stillingum og, ef úthlutanir hafa verið stofnaðar, einhver úthlutun opin með ólokinn frest */
+/** Er tekið við umsóknum? Já, á meðan einhver úthlutun er opin og umsóknarfrestur hennar er ekki liðinn */
 async function grantAccepting(db: D1Database): Promise<{ open: boolean; rounds: GrantRound[] }> {
-  if ((await getSetting(db, 'grant_open', '1')) !== '1') return { open: false, rounds: [] };
   const rounds = await openRounds(db);
-  if (rounds.length) return { open: true, rounds };
-  const any = await one<{ n: number }>(db, "SELECT count(*) AS n FROM grant_rounds WHERE kind IN ('fyrri', 'seinni')");
-  return { open: !any?.n, rounds };
+  return { open: rounds.length > 0, rounds };
 }
 
 const GrantClosed = ({ text }: { text: string }) => (

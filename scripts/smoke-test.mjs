@@ -108,7 +108,12 @@ try {
   await admin.waitForURL(/m=eytt/);
   ok(!(await (await fetch(`${BASE}/um-hsk/log-og-reglugerdir`)).text()).includes(`prufumót ${stamp}`), 'Eydd reglugerð hverfur af listanum');
 
-  // 3c. Umsókn í Verkefnasjóð: send af opinbera vefnum, berst í vefumsjón, fylgiskjal er ekki opinbert
+  // 3c. Umsókn í Verkefnasjóð: send af opinbera vefnum, berst í vefumsjón, fylgiskjal er ekki opinbert.
+  // Formið birtist aðeins á meðan úthlutun er opin fyrir umsóknir.
+  await admin.goto(`${BASE}/stjorn/umsoknir/uthlutun/ny?tegund=seinni&ar=2099`);
+  await admin.fill('#title', `Grunnúthlutun ${stamp}`);
+  await Promise.all([admin.waitForURL(/uthlutun\/\d+\?m=/), admin.click('button:has-text("Stofna úthlutun")')]);
+  const baseRound = admin.url().split('?')[0];
   const gp = await newPage();
   await gp.goto(`${BASE}/um-hsk/verkefnasjodur`);
   const fill = async (vals) => { for (const [k, v] of Object.entries(vals)) await gp.fill(`#g-${k}`, v); };
@@ -150,17 +155,17 @@ try {
   ok(!(await (await fetch(`${BASE}/um-hsk/verkefnasjodur?q=${encodeURIComponent('Prufa ' + stamp)}`)).text()).includes(`Umf. Prufa ${stamp}`), 'Afturkölluð ákvörðun fjarlægir úthlutun af vefnum');
   await admin.click('button:has-text("Eyða umsókn")');
   await admin.waitForURL(/m=eytt/);
-  // Lokað fyrir umsóknir: formið hverfur og vefurinn tekur ekki við umsóknum
-  await admin.goto(`${BASE}/stjorn/umsoknir`);
-  await admin.check('input[name=open][value="0"]');
+  // Lokuð úthlutun: formið hverfur, skilaboðin birtast og vefurinn tekur ekki við umsóknum
+  await admin.goto(`${BASE}/stjorn/umsoknir/form`);
   await admin.fill('#closed_text', `Lokað til vors ${stamp}`);
-  await Promise.all([admin.waitForURL(/\?m=/), admin.click('.grant-open-form button')]);
+  await Promise.all([admin.waitForURL(/form\?m=/), admin.click('button:has-text("Vista form")')]);
+  const setRound = async (status) => { await admin.goto(baseRound); await admin.selectOption('#status', status); await Promise.all([admin.waitForURL(/\?m=/), admin.click('button:has-text("Vista stillingar")')]); };
+  await setRound('lokud');
   const closedHtml = await (await fetch(`${BASE}/um-hsk/verkefnasjodur`)).text();
   const closedPost = await fetch(`${BASE}/umsokn/verkefnasjodur`, { method: 'POST', body: new URLSearchParams({ felag: 'x' }), redirect: 'manual' });
-  await admin.check('input[name=open][value="1"]');
-  await Promise.all([admin.waitForURL(/\?m=/), admin.click('.grant-open-form button')]);
+  await setRound('opin');
   ok(closedHtml.includes(`Lokað til vors ${stamp}`) && !closedHtml.includes('Senda umsókn') && closedPost.status === 303
-    && (await (await fetch(`${BASE}/um-hsk/verkefnasjodur`)).text()).includes('Senda umsókn'), 'Lokað fyrir umsóknir felur formið og opnað aftur sýnir það');
+    && (await (await fetch(`${BASE}/um-hsk/verkefnasjodur`)).text()).includes('Senda umsókn'), 'Lokuð úthlutun felur formið og opin úthlutun sýnir það');
   const grantPage = await (await fetch(`${BASE}/um-hsk/verkefnasjodur`)).text();
   ok(!grantPage.includes('Reglugerð fyrir Verkefnasjóð') || /inline-acc[\s\S]*?<summary>Reglugerð fyrir Verkefnasjóð[\s\S]*?1\. gr/.test(grantPage), 'Reglugerð birtist í fellilista á síðu Verkefnasjóðs');
   // Umsóknarform stillt í vefumsjón: nýr fellilisti birtist á vefnum og svarið vistast með umsókninni
@@ -198,7 +203,7 @@ try {
   await Promise.all([admin.waitForURL(/uthlutun\/\d+\?m=/), admin.click('button:has-text("Stofna úthlutun")')]);
   const roundUrl = admin.url().split('?')[0];
   await gp.goto(`${BASE}/um-hsk/verkefnasjodur`);
-  await gp.selectOption('#g-uthlutun', { label: (await gp.locator('#g-uthlutun option', { hasText: stamp }).textContent()).trim() });
+  await gp.selectOption('#g-uthlutun', { label: (await gp.locator('#g-uthlutun option', { hasText: `Fyrri úthlutun ${stamp}` }).textContent()).trim() });
   await fill({ ...grant, felag: `Dímon ${stamp}`, verkefni: `Æfingabúðir ${stamp}`, upphaed: '200000', daemi: '5' });
   await gp.check('#g-formadur-stadfest');
   await gp.click('button:has-text("Senda umsókn")');
@@ -231,6 +236,8 @@ try {
   await admin.goto(roundUrl);
   await Promise.all([admin.waitForURL(/umsoknir\?m=/), admin.click('button:has-text("Eyða úthlutun")')]);
   ok(!(await (await fetch(`${BASE}/um-hsk/verkefnasjodur?q=${encodeURIComponent(stamp)}`)).text()).includes(`Afrekslið ${stamp}`), 'Eydd úthlutun fjarlægir styrki án umsóknar af vefnum');
+  await admin.goto(baseRound);
+  await Promise.all([admin.waitForURL(/umsoknir\?m=/), admin.click('button:has-text("Eyða úthlutun")')]);
 
   // 3d. Ný metaskrá fer á rétt spjald á HSK met eftir flokki og ári
   await admin.goto(`${BASE}/stjorn/met/nytt`);

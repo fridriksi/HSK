@@ -450,3 +450,4 @@ html { scrollbar-gutter: stable; }
 .round-move { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; }
 .round-move select { padding: 6px 8px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; }
 .round-table input.amount[readonly] { background: var(--tint); color: var(--muted); }
+.panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
