@@ -1,5 +1,6 @@
 import { RECORDS_PATH } from '../record-books';
 import { CATALOGUE_PAGE_SIZE, catalogueSource, formatRecordCount, type RecordResult, type RecordSort } from '../record-catalogue';
+import { athleteParts } from '../result-entries';
 import { asset } from '../static';
 
 const columns: [RecordSort, string][] = [['event', 'Grein'], ['result', 'Árangur'], ['athlete', 'Nafn'], ['category', 'Flokkur'], ['date', 'Met sett'], ['place', 'Staður']];
@@ -28,7 +29,7 @@ export function RecordCatalogue({ rows, admin = false }: { rows: RecordResult[];
         </th>)}<th scope="col">Heimild</th></tr></thead>
         <tbody>{rows.slice(0, CATALOGUE_PAGE_SIZE).map((row) => <tr>
           <th scope="row">{row.event}</th><td>{row.result}</td>
-          <td>{row.athlete || '—'}{row.teammates && <small>{row.teammates}</small>}</td>
+          <td>{row.athlete ? athleteParts(row.athlete).map((p) => typeof p === 'string' ? p : <a class="athlete-link" href={`/mot/keppendur/${p.key}`}>{p.name}</a>) : '—'}{row.teammates && <small>{row.teammates}</small>}</td>
           <td>{row.categories.join(' · ')}{row.groups.length > 0 && <small>{row.groups.join(' · ')}</small>}</td>
           <td>{row.date || '—'}</td><td>{row.place || '—'}</td>
           <td>{admin && row.entry ? <a href={`/stjorn/ny-met/${row.entry}`}>Breyta</a> : catalogueSource(row) ? <a href={catalogueSource(row)} aria-label={`Heimild fyrir ${row.event}${row.athlete ? `, ${row.athlete}` : ''}`}>Heimild</a> : <span class="muted">Nýtt met</span>}</td>

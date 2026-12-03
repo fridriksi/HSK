@@ -16,7 +16,7 @@ import { archivedRecords } from '../record-catalogue-data';
 import { FilterField, YearFilter } from '../views/filters';
 import { RecordCatalogue } from '../views/record-catalogue';
 import { catalogueRows } from '../record-rows';
-import { fold, linkNames, nameKey } from '../result-entries';
+import { athleteParts, fold, linkNames, nameKey } from '../result-entries';
 import { type GrantField, grantForm, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
@@ -572,16 +572,16 @@ app.get('/mot/keppendur', async (c) => {
 app.get('/mot/keppendur/:key', async (c) => {
   const key = c.req.param('key');
   const rows = await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE e.name_key = ? AND e.kind = 'person' ORDER BY r.date DESC, e.result_id, e.sort`, key);
-  if (!rows.length) return notFound(c);
-  const name = rows[0].name;
+  // HSK met keppandans (úr metaskrá): nafnið þarf að standa eitt og sér í reitnum um keppanda
+  const records = (await catalogueRows(c.env)).filter((r) => r.athlete && athleteParts(r.athlete).some((p) => typeof p !== 'string' && p.key === key));
+  if (!rows.length && !records.length) return notFound(c);
+  const recordName = records.length ? (athleteParts(records[0].athlete!).find((p) => typeof p !== 'string' && p.key === key) as { name: string }).name : '';
+  const name = rows[0]?.name ?? recordName;
   const clubs = [...new Map(rows.filter((r) => r.club_slug).map((r) => [r.club_slug!, r.club_name!])).entries()];
   const born = [...new Set(rows.map((r) => r.born).filter((b): b is number => !!b))].sort();
   const sports = [...new Set(rows.map((r) => r.sport).filter(Boolean))];
   const medals = [1, 2, 3].map((p) => rows.filter((r) => r.place === p).length);
   const meets = new Set(rows.map((r) => r.result_id)).size;
-  // HSK met keppandans (úr metaskrá): nafnið þarf að standa eitt og sér í reitnum um keppanda
-  const target = fold(name);
-  const records = (await catalogueRows(c.env)).filter((r) => r.athlete && r.athlete.split(/\s*(?:,|\/|\bog\b|&)\s*/).some((a) => fold(a.replace(/\(.*?\)/g, '').trim()) === target));
   const years = [...new Set(rows.map((r) => r.date.slice(0, 4)))];
   return render(c, name, (
     <>
@@ -590,8 +590,8 @@ app.get('/mot/keppendur/:key', async (c) => {
         <dl class="athlete-facts">
           {clubs.length > 0 && <div><dt>{clubs.length === 1 ? 'Félag' : 'Félög'}</dt><dd>{clubs.map(([slug, n], i) => <>{i > 0 && ', '}<a href={`/felag/${slug}`}>{n}</a></>)}</dd></div>}
           {born.length > 0 && <div><dt>Fæðingarár</dt><dd>{born.join(', ')}</dd></div>}
-          <div><dt>Greinar</dt><dd>{sports.join(', ')}</dd></div>
-          <div><dt>Mót</dt><dd>{meets}</dd></div>
+          {sports.length > 0 && <div><dt>Greinar</dt><dd>{sports.join(', ')}</dd></div>}
+          {meets > 0 && <div><dt>Mót</dt><dd>{meets}</dd></div>}
           {medals.some(Boolean) && <div><dt>Verðlaunasæti</dt><dd class="medals">{medals.map((m, i) => m > 0 && <span class={`place p${i + 1}`} title={`${i + 1}. sæti`}>{i + 1}. sæti × {m}</span>)}</dd></div>}
         </dl>
         {born.length > 1 && <p class="help-line">Fleiri en einn keppandi kann að bera þetta nafn. Fæðingarárin hér að ofan sjást í úrslitunum.</p>}
@@ -605,7 +605,7 @@ app.get('/mot/keppendur/:key', async (c) => {
             <p class="help-line"><a href="/mot/hsk-met">Öll HSK met</a></p>
           </section>
         )}
-        <h2>Úrslit á mótum HSK</h2>
+        {rows.length > 0 && <h2>Úrslit á mótum HSK</h2>}
         {years.map((y) => (
           <section class="athlete-year">
             <h3>{y}</h3>
@@ -623,10 +623,10 @@ app.get('/mot/keppendur/:key', async (c) => {
             </table></div>
           </section>
         ))}
-        <p class="help-line">Úrslitin eru lesin sjálfkrafa úr úrslitaskjölum mótanna. Ef eitthvað er rangt má hafa samband við skrifstofu HSK.</p>
+        {rows.length > 0 && <p class="help-line">Úrslitin eru lesin sjálfkrafa úr úrslitaskjölum mótanna. Ef eitthvað er rangt má hafa samband við skrifstofu HSK.</p>}
       </div>
     </>
-  ), { description: `Úrslit ${name} á mótum HSK: ${meets} mót${sports.length ? ' í ' + sports.join(', ') : ''}.` });
+  ), { description: meets ? `Úrslit ${name} á mótum HSK: ${meets} mót${sports.length ? ' í ' + sports.join(', ') : ''}.` : `HSK met ${name}: ${records.length} met.` });
 });
 
 app.get('/felag/:slug/urslit', async (c) => {

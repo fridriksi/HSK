@@ -1,3 +1,4 @@
+import { athleteParts } from './result-entries';
 import { CATALOGUE_PAGE_SIZE, catalogueSearch, catalogueSource, compareRecords, currentRecords, formatRecordCount } from './record-catalogue';
 
 const catalogue = document.querySelector('[data-record-catalogue]');
@@ -40,6 +41,17 @@ if (catalogue) {
     cell(tr, row.event, true);
     cell(tr, row.result);
     const athlete = cell(tr, row.athlete);
+    if (row.athlete) {
+      athlete.textContent = '';
+      for (const part of athleteParts(row.athlete)) {
+        if (typeof part === 'string') { athlete.append(part); continue; }
+        const link = document.createElement('a');
+        link.className = 'athlete-link';
+        link.href = `/mot/keppendur/${part.key}`;
+        link.textContent = part.name;
+        athlete.append(link);
+      }
+    }
     if (row.teammates) {
       const team = document.createElement('small');
       team.textContent = row.teammates;

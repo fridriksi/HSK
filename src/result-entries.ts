@@ -623,3 +623,18 @@ export function preToTables(html: string): string {
     return out.join('');
   });
 }
+
+/** Skiptir reit um keppanda (t.d. „Jón Jónsson og Anna Sigurðardóttir (2001)“) í texta og nöfn sem má tengja við keppendasíðu */
+export function athleteParts(text: string): Array<string | { name: string; key: string }> {
+  const out: Array<string | { name: string; key: string }> = [];
+  for (const [i, seg] of text.split(/(\s*(?:,|\/|&|\s+og\s+)\s*)/).entries()) {
+    if (i % 2) { out.push(seg); continue; }
+    const m = seg.match(/^(.*?)(\s*\(.*)?$/)!;
+    const name = m[1].trim();
+    if (/^[A-ZÁÐÉÍÓÚÝÞÆÖØ]\p{Ll}[\p{L}'’.-]*(?:\s+[A-ZÁÐÉÍÓÚÝÞÆÖØ][\p{Ll}.][\p{L}'’.-]*)+$/u.test(name) && !/^(sveit|boðsveit|lið|a-sveit|b-sveit)\b/i.test(name)) {
+      if (m[1].length > name.length && m[1].startsWith(' ')) out.push(' ');
+      out.push({ name, key: nameKey(name) }, m[2] ?? '');
+    } else out.push(seg);
+  }
+  return out.filter((p) => p !== '');
+}
