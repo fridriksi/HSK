@@ -192,7 +192,8 @@ app.get('/', async (c) => {
 
       {ad('forsida-nedri') && <div class="wrap ad-row"><AdBanner ad={ad('forsida-nedri')!} /></div>}
 
-      <section class="wrap h2-block h2-finder">
+      <section class="wrap h2-block">
+        <div class="h2-finder">
         <div>
           <h2>Finndu félag</h2>
           <p>{clubCount} íþrótta- og ungmennafélög á Suðurlandi eru aðilar að HSK. Leitaðu eftir nafni, íþróttagrein eða heimabyggð.</p>
@@ -213,6 +214,7 @@ app.get('/', async (c) => {
           </FilterField>
           <button class="btn">Leita</button>
         </form>
+        </div>
       </section>
 
       {photos.length > 0 && (
