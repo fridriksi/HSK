@@ -645,6 +645,10 @@ table.data td small { display: block; color: var(--muted); font-size: .85rem; }
 .athlete-facts dd { margin: 0; font-weight: 600; }
 .athlete-facts .medals { display: flex; flex-wrap: wrap; gap: 6px; }
 .athlete-facts .medals .place { font-size: .85rem; }
+/* Hógværir tenglar í töflum og upplýsingaboxum: dökkur texti, blár og undirstrikaður þegar bent er á */
+table.data a, .athlete-facts dd a, .record-table td a.athlete-link, .podium-list a { color: var(--ink); text-decoration: none; }
+table.data a:hover, table.data a:focus-visible, .athlete-facts dd a:hover, .athlete-facts dd a:focus-visible, .record-table td a.athlete-link:hover, .record-table td a.athlete-link:focus-visible, .podium-list a:hover, .podium-list a:focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+table.data td:first-child > a { font-weight: 600; }
 .athlete-year h3 { margin: 1.4em 0 .3em; font-size: 1.2rem; }
 .athlete-results td:nth-child(3), .athlete-results td:nth-child(4) { white-space: nowrap; }
 .athlete-list { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
