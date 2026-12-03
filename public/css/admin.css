@@ -458,3 +458,7 @@ html { scrollbar-gutter: stable; }
 .main a:not([class]):hover, .main a:not([class]):focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
 .main .tbl a:not([class]) strong, .main .tbl td > a:not([class]):first-child { font-weight: 700; }
 h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 18px; }
+.publish-box { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px 12px; margin: 18px 0 4px; display: grid; gap: 8px; background: var(--tint, #f6f8fc); }
+.publish-box legend { font-weight: 700; padding: 0 6px; }
+.publish-box p { margin: 0 0 4px; }
+.round-note { margin: 8px 0 14px; }

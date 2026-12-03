@@ -147,8 +147,16 @@ try {
   ok((await (await fetch(`${BASE}${fileHref}`, { redirect: 'manual' })).status) !== 200, 'Fylgiskjal er ekki aðgengilegt án innskráningar');
   // Samþykkt umsókn birtist í úthlutunartöflunni á vefnum
   await admin.fill('#award_amount', '120000');
-  await admin.uncheck('input[name=notify]');
+  ok(await admin.locator('input[name=notify], input[name=award_published]').count() === 0, 'Umsókn í úthlutun: engin birting eða póstur af síðu umsóknarinnar');
   await Promise.all([admin.waitForURL(/\?m=/), admin.click('button[value=samthykkja]')]);
+  ok(!(await (await fetch(`${BASE}/um-hsk/verkefnasjodur?q=${encodeURIComponent('Prufa ' + stamp)}`)).text()).includes(`Umf. Prufa ${stamp}`), 'Samþykkt umsókn birtist ekki fyrr en úthlutunin er birt');
+  const appUrl = admin.url().split('?')[0];
+  await admin.goto(baseRound);
+  await admin.check('input[name=publish]');
+  await admin.check('input[name=notify]');
+  await Promise.all([admin.waitForURL(/\?m=/), admin.click('button:has-text("Vista ákvarðanir")')]);
+  ok(await admin.locator('.flash.ok:has-text("1 umsækjandi fékk tölvupóst")').count() > 0, 'Niðurstöður sendar umsækjendum í einu lagi af síðu úthlutunar');
+  await admin.goto(appUrl);
   const awardsHtml = await (await fetch(`${BASE}/um-hsk/verkefnasjodur?q=${encodeURIComponent('Prufa ' + stamp)}`)).text();
   ok(awardsHtml.includes(`Umf. Prufa ${stamp}`) && awardsHtml.includes('120.000 kr.'), 'Samþykkt umsókn birtist í úthlutunum á vefnum');
   await Promise.all([admin.waitForURL(/\?m=/), admin.click('button[value=afturkalla]')]);

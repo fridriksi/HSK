@@ -927,6 +927,19 @@ type AppRow = {
   id: number; kind: string; title: string; data: string; files: string; status: string; note: string; created_at: string;
   decision: string; award_recipient: string; award_project: string; award_amount: number; award_year: number | null; award_round: string;
   award_published: number; decided_at: string | null; round_id: number | null; source: string;
+  decision_reason?: string; notified_at?: string | null;
+};
+
+/** Tölvupóstur til umsækjanda um niðurstöðu umsóknar */
+const sendResultMail = (env: AppEnv['Bindings'], a: AppRow, d: Record<string, string>, roundTitle?: string) => {
+  const where = roundTitle ? ` (${roundTitle})` : '';
+  if (a.decision === 'samthykkt') {
+    const asked = amountOf(d.upphaed);
+    return sendMail(env, d.netfang, `Umsókn í Verkefnasjóð HSK samþykkt: ${a.award_project || d.verkefni}`,
+      `Sæl/l,\n\nHSK hefur samþykkt umsókn ${a.award_recipient || d.felag} í Verkefnasjóð HSK vegna verkefnisins „${a.award_project || d.verkefni}“${where}. Veittur styrkur er ${fmtNum(a.award_amount)} kr.${asked > a.award_amount ? ` Sótt var um ${fmtNum(asked)} kr.` : ''}\n\nTil hamingju og gangi ykkur vel með verkefnið. Nánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
+  }
+  return sendMail(env, d.netfang, `Umsókn í Verkefnasjóð HSK: ${d.verkefni}`,
+    `Sæl/l,\n\nTakk fyrir umsókn ${d.felag} í Verkefnasjóð HSK vegna verkefnisins „${d.verkefni}“. Því miður var ekki unnt að verða við umsókninni að þessu sinni${where}.${a.decision_reason ? `\n\n${a.decision_reason}` : ''}\n\nNánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
 };
 const GRANT_ROUNDS: Record<string, string> = { fyrri: 'Fyrri úthlutun', seinni: 'Seinni úthlutun', serstok: 'Sérstök úthlutun', arleg: 'Árleg úthlutun' };
 const DECISION_TABS: [string, string][] = [['', 'Óafgreiddar'], ['samthykkt', 'Samþykktar'], ['hafnad', 'Hafnaðar'], ['allar', 'Allar']];
@@ -1104,6 +1117,8 @@ app.get('/umsoknir/uthlutun/:id{[0-9]+}', async (c) => {
   const left = r.budget - r.granted;
   const msg = c.req.query('m'), err = c.req.query('villa');
   const anyPublished = apps.some((a) => a.award_published);
+  const unmailed = apps.filter((a) => a.decision && !a.notified_at && a.source !== 'an_umsoknar' && JSON.parse(a.data).netfang).length;
+  const undecided = apps.filter((a) => !a.decision).length;
   return page(c, r.title, 'umsoknir', (
     <>
       <p><a href="/stjorn/umsoknir">← Umsóknir í Verkefnasjóð</a></p>
@@ -1144,8 +1159,12 @@ app.get('/umsoknir/uthlutun/:id{[0-9]+}', async (c) => {
                 );
               })}</tbody>
             </table>
-            <div class="field wide"><label class="check"><input type="checkbox" name="publish" value="1" checked={anyPublished || r.status === 'uthlutad'} /> Birta samþykkta styrki á vefnum (í töflunni yfir úthlutanir á síðunni Verkefnasjóður)</label></div>
-            <div class="field wide"><label class="check"><input type="checkbox" name="notify" value="1" /> Senda umsækjendum tölvupóst um niðurstöðuna (aðeins þeim sem fá nýja niðurstöðu núna)</label></div>
+            <fieldset class="publish-box">
+              <legend>Birta niðurstöður</legend>
+              <p class="muted small">Ákvarðanir eru vistaðar án þess að nokkuð birtist. Þegar stjórn hefur farið yfir allar umsóknir er hakað við hér og niðurstöðurnar birtar og sendar öllum í einu.{undecided > 0 && <> <strong>{undecided} {undecided === 1 ? 'umsókn er' : 'umsóknir eru'} enn óafgreidd{undecided === 1 ? '' : 'ar'}.</strong></>}</p>
+              <label class="check"><input type="checkbox" name="publish" value="1" checked={anyPublished} /> Birta samþykkta styrki á vefnum (í töflunni Úthlutanir fyrri ára á síðunni Verkefnasjóður)</label>
+              <label class="check"><input type="checkbox" name="notify" value="1" /> Senda umsækjendum tölvupóst um niðurstöðuna, bæði samþykktum og höfnuðum{unmailed > 0 && ` (${unmailed} hafa ekki fengið póst)`}</label>
+            </fieldset>
             <div class="form-actions"><button class="btn">Vista ákvarðanir</button></div>
           </>
         )}
@@ -1198,28 +1217,38 @@ app.post('/umsoknir/uthlutun/:id{[0-9]+}/akvardanir', async (c) => {
   const publish = f.get('publish') ? 1 : 0;
   const notify = !!f.get('notify');
   const round = ROUND_KINDS[r.kind]?.awardRound ?? 'serstok';
-  let mailed = 0;
   for (const { a, d, decision, amount } of plan) {
     const changed = decision !== a.decision;
+    // Breytt niðurstaða: umsækjandi þarf að fá nýjan póst þegar niðurstöður eru sendar
     if (decision === 'samthykkt') {
       await run(db, `UPDATE applications SET decision = 'samthykkt', status = 'afgreidd', award_recipient = ?, award_project = ?, award_amount = ?, award_year = ?, award_round = ?,
-        award_published = ?, decided_at = CASE WHEN decision = 'samthykkt' THEN decided_at ELSE datetime('now') END, decided_by = CASE WHEN decision = 'samthykkt' THEN decided_by ELSE ? END WHERE id = ?`,
-        a.award_recipient || d.felag || '', a.award_project || d.verkefni || '', amount, r.year, round, publish, user.id, a.id);
+        notified_at = CASE WHEN decision = 'samthykkt' AND award_amount = ? THEN notified_at ELSE NULL END,
+        decided_at = CASE WHEN decision = 'samthykkt' THEN decided_at ELSE datetime('now') END, decided_by = CASE WHEN decision = 'samthykkt' THEN decided_by ELSE ? END WHERE id = ?`,
+        a.award_recipient || d.felag || '', a.award_project || d.verkefni || '', amount, r.year, round, amount, user.id, a.id);
     } else if (decision === 'hafnad') {
-      if (changed) await run(db, "UPDATE applications SET decision = 'hafnad', status = 'afgreidd', award_published = 0, decided_at = datetime('now'), decided_by = ? WHERE id = ?", user.id, a.id);
+      if (changed) await run(db, "UPDATE applications SET decision = 'hafnad', status = 'afgreidd', award_published = 0, notified_at = NULL, decided_at = datetime('now'), decided_by = ? WHERE id = ?", user.id, a.id);
     } else if (changed) {
-      await run(db, "UPDATE applications SET decision = '', status = 'ny', award_published = 0, decided_at = NULL, decided_by = NULL WHERE id = ?", a.id);
+      await run(db, "UPDATE applications SET decision = '', status = 'ny', award_published = 0, notified_at = NULL, decision_reason = '', decided_at = NULL, decided_by = NULL WHERE id = ?", a.id);
     }
-    if (notify && changed && decision && d.netfang && a.source !== 'an_umsoknar') {
-      if (decision === 'samthykkt') await sendMail(c.env, d.netfang, `Umsókn í Verkefnasjóð HSK samþykkt: ${d.verkefni}`,
-        `Sæl/l,\n\nHSK hefur samþykkt umsókn ${d.felag} í Verkefnasjóð HSK vegna verkefnisins „${d.verkefni}“ (${r.title}). Veittur styrkur er ${fmtNum(amount)} kr.${amountOf(d.upphaed) > amount ? ` Sótt var um ${fmtNum(amountOf(d.upphaed))} kr.` : ''}\n\nTil hamingju og gangi ykkur vel með verkefnið. Nánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
-      else await sendMail(c.env, d.netfang, `Umsókn í Verkefnasjóð HSK: ${d.verkefni}`,
-        `Sæl/l,\n\nTakk fyrir umsókn ${d.felag} í Verkefnasjóð HSK vegna verkefnisins „${d.verkefni}“. Því miður var ekki unnt að verða við umsókninni að þessu sinni (${r.title}).\n\nNánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
+  }
+  // Birting á vef nær til allra samþykktra styrkja úthlutunarinnar í einu
+  await run(db, "UPDATE applications SET award_published = ? WHERE round_id = ? AND decision = 'samthykkt'", publish, r.id);
+  let mailed = 0;
+  if (notify) {
+    const pending = await all<AppRow>(db, "SELECT * FROM applications WHERE round_id = ? AND decision != '' AND notified_at IS NULL AND source != 'an_umsoknar'", r.id);
+    for (const a of pending) {
+      const d = JSON.parse(a.data) as Record<string, string>;
+      if (!d.netfang) continue;
+      await sendResultMail(c.env, a, d, r.title);
+      await run(db, "UPDATE applications SET notified_at = datetime('now') WHERE id = ?", a.id);
       mailed++;
     }
   }
+  const open = (await one<{ n: number }>(db, "SELECT count(*) AS n FROM applications WHERE round_id = ? AND decision = ''", r.id))?.n ?? 0;
+  if (publish && !open && r.status !== 'uthlutad') await run(db, "UPDATE grant_rounds SET status = 'uthlutad' WHERE id = ?", r.id);
   const over = r.budget && total > r.budget ? ` Athugið: samþykktir styrkir eru ${kr(total - r.budget)} umfram upphæðina til úthlutunar.` : '';
-  return back(`m=${encodeURIComponent(`Ákvarðanir vistaðar.${mailed ? ` ${mailed} umsækjendur fengu tölvupóst.` : ''}${over}`)}`);
+  const parts = ['Ákvarðanir vistaðar.', publish ? 'Samþykktir styrkir eru birtir á vefnum.' : '', mailed ? `${mailed} ${mailed === 1 ? 'umsækjandi fékk' : 'umsækjendur fengu'} tölvupóst um niðurstöðuna.` : '', over.trim()];
+  return back(`m=${encodeURIComponent(parts.filter(Boolean).join(' '))}`);
 });
 
 app.post('/umsoknir/uthlutun/:id{[0-9]+}/styrkur', async (c) => {
@@ -1386,7 +1415,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
             {Object.entries(GRANT_ROUNDS).map(([k, l]) => <option value={k} selected={(r.award_round || 'fyrri') === k}>{l}</option>)}</select></div>
         </>
       )}
-      <div class="field wide"><label class="check"><input type="checkbox" name="award_published" value="1" checked={!decided || !!r.award_published} /> Birta úthlutunina á vefnum (Úthlutanir fyrri ára á síðunni Verkefnasjóður)</label></div>
+      {!round && <div class="field wide"><label class="check"><input type="checkbox" name="award_published" value="1" checked={!decided || !!r.award_published} /> Birta úthlutunina á vefnum (Úthlutanir fyrri ára á síðunni Verkefnasjóður)</label></div>}
     </div>
   );
   return page(c, r.title, 'umsoknir', (
@@ -1409,17 +1438,18 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
       <form method="post" action={`/stjorn/umsoknir/${r.id}/akvordun`} class="edit-form decision-form">
         <h2>{decided ? 'Ákvörðun' : 'Afgreiða umsókn'}</h2>
         {r.decision === 'hafnad' ? (
-          <p>Umsókninni var hafnað {r.decided_at && dateLong(r.decided_at)}. Hún birtist ekki á vefnum.</p>
+          <p>Umsókninni var hafnað {r.decided_at && dateLong(r.decided_at)}. Hún birtist ekki á vefnum.{r.decision_reason && <><br /><span class="muted">Ástæða: {r.decision_reason}</span></>}</p>
         ) : (
           <>
-            {!decided && <p class="muted">Ef umsóknin er samþykkt bætist úthlutunin í töfluna „Úthlutanir fyrri ára“ á síðunni Verkefnasjóður (ef hakað er við að birta hana).</p>}
+            {!decided && !round && <p class="muted">Ef umsóknin er samþykkt bætist úthlutunin í töfluna „Úthlutanir fyrri ára“ á síðunni Verkefnasjóður (ef hakað er við að birta hana).</p>}
             {awardFields}
           </>
         )}
+        {round && <p class="muted round-note">Ákvörðunin er aðeins vistuð hér. Hún birtist ekki á vefnum og umsækjandi fær ekki tölvupóst fyrr en niðurstöður eru birtar á síðu úthlutunarinnar <a href={`/stjorn/umsoknir/uthlutun/${round.id}`}>{round.title}</a>{r.notified_at && `. Umsækjandi fékk póst um niðurstöðuna ${dateLong(r.notified_at)}`}.</p>}
         {!decided && (
           <div class="field wide"><label for="reason">Ástæða höfnunar (valfrjálst, fer í póstinn til umsækjanda ef hafnað er)</label><textarea id="reason" name="reason" rows={2}></textarea></div>
         )}
-        {!decided && d.netfang && <div class="field wide"><label class="check"><input type="checkbox" name="notify" value="1" checked /> Senda umsækjanda tölvupóst um niðurstöðuna ({d.netfang})</label></div>}
+        {!decided && !round && d.netfang && <div class="field wide"><label class="check"><input type="checkbox" name="notify" value="1" checked /> Senda umsækjanda tölvupóst um niðurstöðuna ({d.netfang})</label></div>}
         <div class="form-actions">
           {!decided ? (
             <>
@@ -1465,30 +1495,35 @@ app.post('/umsoknir/:id{[0-9]+}/akvordun', async (c) => {
     amount: Number(String(f.get('award_amount') || '0').replace(/\D/g, '')) || 0,
     year: round?.year ?? (Number(String(f.get('award_year') || '').replace(/\D/g, '')) || new Date().getUTCFullYear()),
     round: round ? (ROUND_KINDS[round.kind]?.awardRound ?? 'serstok') : GRANT_ROUNDS[String(f.get('award_round'))] ? String(f.get('award_round')) : 'fyrri',
-    published: f.get('award_published') ? 1 : 0,
+    published: round ? (r.decision === 'samthykkt' ? r.award_published : 0) : f.get('award_published') ? 1 : 0,
   });
+  // Í úthlutun er birt og sent í einu lagi af síðu úthlutunarinnar
+  const mailNow = !round && !!f.get('notify') && !!d.netfang;
   if (action === 'samthykkja' || action === 'vista') {
     const a = award();
     await run(db, `UPDATE applications SET decision = 'samthykkt', status = 'afgreidd', award_recipient = ?, award_project = ?, award_amount = ?,
-      award_year = ?, award_round = ?, award_published = ?, decided_at = COALESCE(decided_at, datetime('now')), decided_by = COALESCE(decided_by, ?) WHERE id = ?`,
-      a.recipient, a.project, a.amount, a.year, a.round, a.published, user.id, id);
-    if (action === 'samthykkja' && f.get('notify') && d.netfang) {
-      await sendMail(c.env, d.netfang, `Umsókn í Verkefnasjóð HSK samþykkt: ${a.project}`,
-        `Sæl/l,\n\nHSK hefur samþykkt umsókn ${a.recipient} í Verkefnasjóð HSK vegna verkefnisins „${a.project}“. Veittur styrkur er ${fmtNum(a.amount)} kr.\n\nTil hamingju og gangi ykkur vel með verkefnið. Nánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
+      award_year = ?, award_round = ?, award_published = ?, notified_at = CASE WHEN decision = 'samthykkt' AND award_amount = ? THEN notified_at ELSE NULL END,
+      decided_at = COALESCE(decided_at, datetime('now')), decided_by = COALESCE(decided_by, ?) WHERE id = ?`,
+      a.recipient, a.project, a.amount, a.year, a.round, a.published, a.amount, user.id, id);
+    if (action === 'samthykkja' && mailNow) {
+      await sendResultMail(c.env, { ...r, decision: 'samthykkt', award_recipient: a.recipient, award_project: a.project, award_amount: a.amount }, d);
+      await run(db, "UPDATE applications SET notified_at = datetime('now') WHERE id = ?", id);
     }
-    return back(action === 'vista' ? 'Breytingar vistaðar.' : a.published ? 'Umsókn samþykkt og úthlutunin birt á vefnum.' : 'Umsókn samþykkt. Úthlutunin er ekki birt á vefnum.');
+    if (action === 'vista') return back('Breytingar vistaðar.');
+    if (round) return back(`Umsókn samþykkt. Niðurstaðan birtist og umsækjandi fær póst þegar niðurstöður „${round.title}“ eru birtar.`);
+    return back(a.published ? 'Umsókn samþykkt og úthlutunin birt á vefnum.' : 'Umsókn samþykkt. Úthlutunin er ekki birt á vefnum.');
   }
   if (action === 'hafna') {
-    await run(db, "UPDATE applications SET decision = 'hafnad', status = 'afgreidd', award_published = 0, decided_at = datetime('now'), decided_by = ? WHERE id = ?", user.id, id);
-    if (f.get('notify') && d.netfang) {
-      const reason = String(f.get('reason') || '').trim();
-      await sendMail(c.env, d.netfang, `Umsókn í Verkefnasjóð HSK: ${d.verkefni}`,
-        `Sæl/l,\n\nTakk fyrir umsókn ${d.felag} í Verkefnasjóð HSK vegna verkefnisins „${d.verkefni}“. Því miður var ekki unnt að verða við umsókninni að þessu sinni.${reason ? `\n\n${reason}` : ''}\n\nNánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
+    const reason = String(f.get('reason') || '').trim().slice(0, 2000);
+    await run(db, "UPDATE applications SET decision = 'hafnad', status = 'afgreidd', award_published = 0, decision_reason = ?, notified_at = NULL, decided_at = datetime('now'), decided_by = ? WHERE id = ?", reason, user.id, id);
+    if (mailNow) {
+      await sendResultMail(c.env, { ...r, decision: 'hafnad', decision_reason: reason }, d);
+      await run(db, "UPDATE applications SET notified_at = datetime('now') WHERE id = ?", id);
     }
-    return back('Umsókn hafnað.');
+    return back(round ? `Umsókn hafnað. Umsækjandi fær póst þegar niðurstöður „${round.title}“ eru birtar.` : 'Umsókn hafnað.');
   }
   if (action === 'afturkalla') {
-    await run(db, "UPDATE applications SET decision = '', status = 'ny', award_published = 0, decided_at = NULL, decided_by = NULL WHERE id = ?", id);
+    await run(db, "UPDATE applications SET decision = '', status = 'ny', award_published = 0, decision_reason = '', notified_at = NULL, decided_at = NULL, decided_by = NULL WHERE id = ?", id);
     return back('Ákvörðun afturkölluð. Umsóknin er aftur óafgreidd.');
   }
   return back('Engin breyting.');
