@@ -428,3 +428,7 @@ tr.dragging { opacity: .5; background: var(--tint); }
 .entries-panel summary { cursor: pointer; font-weight: 600; }
 .entries-table td { font-size: .9rem; }
 .inline-form { margin-top: 12px; }
+
+/* Sama breidd á öllum síðum, hvort sem skrunstika er eða ekki */
+html { scrollbar-gutter: stable; }
+@supports not (scrollbar-gutter: stable) { html { overflow-y: scroll; } }
