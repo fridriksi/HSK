@@ -180,6 +180,14 @@ interface Line { cells: string[]; offsets?: number[]; heading?: string; pre?: bo
 
 function lines(html: string): Line[] {
   const out: Line[] = [];
+  // Í númeruðum lista (<ol>) kemur sætið úr röðinni („Sæti – Nafn“ → „1. Sæti – Nafn“)
+  html = html.replace(/<ol([^>]*)>([\s\S]*?)<\/ol>/gi, (_, attrs: string, inner: string) => {
+    let n = Number(attrs.match(/start="?(\d+)/)?.[1] ?? 1);
+    return `<ol${attrs}>${inner.replace(/<li([^>]*)>((?:\s*<[^>]+>)*)(\s*\d{1,3}\.)?/gi, (m, a: string, tags: string, num?: string) => {
+      const k = n++;
+      return num ? m : `<li${a}>${tags}${k}. `;
+    })}</ol>`;
+  });
   const re = /<table[^>]*>([\s\S]*?)<\/table>|<pre[^>]*>([\s\S]*?)<\/pre>|<(h[2-4])[^>]*>([\s\S]*?)<\/\3>|<(p|li)[^>]*>([\s\S]*?)<\/\5>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
@@ -278,9 +286,10 @@ export function extractEntries(html: string, sport: string, clubs: (ClubRef & { 
     const trimmed = trimName(cleaned.name, club);
     cleaned.name = trimmed.name;
     const clubText2 = clubText || trimmed.tail;
-    const people = splitNames(cleaned.name, loose);
     const clubOk = clubText2 && /[A-Za-zÁÐÉÍÓÚÝÞÆÖáðéíóúýþæö]{2}/.test(clubText2) && !/\d.*\d/.test(clubText2) && clubText2 !== perf ? clubText2 : '';
     const c = clubOk ? club(clubOk) : null;
+    // Sæti og þekkt félag með nafninu: þá má nafnið vera án föðurnafns (t.d. erlend nöfn)
+    const people = splitNames(cleaned.name, loose || (place !== null && place >= 1 && !!c));
     let perf2 = perf, born2 = born ?? cleaned.born;
     if (/^(19|20)\d\d$/.test(perf2) && born2 === null) { born2 = Number(perf2); perf2 = ''; }
     if ((place === null || place < 1) && !perf2) continue;
