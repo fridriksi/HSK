@@ -488,8 +488,10 @@ try {
   await admin.fill('#email', clubEmail);
   await admin.fill('#name', 'Prófunar Formaður');
   await admin.selectOption('#club_id', { label: 'Ungmennafélag Selfoss' });
-  await admin.click('button:has-text("Senda boð")');
-  await admin.waitForURL(/m=bodid/);
+  await admin.fill('#password', 'Profun-lykilord-123');
+  await admin.fill('#password2', 'Profun-lykilord-123');
+  await admin.click('button:has-text("Stofna notanda")');
+  await admin.waitForURL(/m=(stofnadur|bodid)/);
 
   // 7. Formaður sendir inn frétt
   const club = await newPage();
