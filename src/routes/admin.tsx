@@ -21,6 +21,7 @@ import { DEFAULT_TILES } from '../lib';
 import { contentTypes, getType, STATUS_LABELS, type ContentType, type Field } from '../content-types';
 import { AdminLayout, FieldInput, StatusPill } from '../views/admin';
 import { Icon } from '../views/icons';
+import { raw } from 'hono/html';
 import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../record-books';
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
@@ -33,7 +34,7 @@ type Row = Record<string, unknown> & { id: number };
 const MESSAGES: Record<string, string> = {
   vistad: 'Vistað.', birt: 'Birt á vefnum.', eytt: 'Eytt.', sent: 'Sent til samþykktar. Starfsfólk HSK fær tilkynningu.',
   samthykkt: 'Samþykkt og birt.', hafnad: 'Hafnað. Sendandi fær athugasemdina.', endurheimt: 'Eldri útgáfa endurheimt.',
-  bodid: 'Boð sent.', myndir: 'Myndir uppfærðar.',
+  bodid: 'Notandi stofnaður og boð sent.', stofnadur: 'Notandi stofnaður. Láttu hann fá netfangið og lykilorðið til að skrá sig inn á /stjorn.', myndir: 'Myndir uppfærðar.',
   'bodid-ekki': 'Notandinn var stofnaður en ekki tókst að senda boðspóst. Hann getur samt skráð sig inn á /stjorn með netfanginu sínu.',
 };
 
@@ -1233,77 +1234,166 @@ function adminOnly(c: Context<AppEnv>) {
   return can(c.get('user'), 'admin') ? null : c.text('Aðeins stjórnendur hafa aðgang að þessu.', 403);
 }
 
+// Titlar sem stungið er upp á (hægt að skrifa annað)
+const JOB_TITLES = ['Formaður', 'Varaformaður', 'Gjaldkeri', 'Ritari', 'Meðstjórnandi', 'Framkvæmdastjóri', 'Starfsmaður', 'Þjálfari'];
+const USER_ROLES: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
+const USER_ERRORS: Record<string, string> = {
+  netfang: 'Sláðu inn gilt netfang.',
+  til: 'Notandi með þetta netfang er þegar til.',
+  stutt: 'Lykilorðið þarf að vera að minnsta kosti 10 stafir.',
+  'ekki-eins': 'Lykilorðin eru ekki eins.',
+  lykilord: 'Settu lykilorð, því tölvupóstur er ekki tengdur og notandinn fær því ekki boðspóst.',
+  club: 'Veldu félag fyrir félagsaðgang.',
+};
+type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number };
+const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id";
+const mailReady = (env: AppEnv['Bindings']) => !!((env.RESEND_API_KEY && env.EMAIL_FROM) || env.POSTMARK_SERVER_TOKEN);
+
+/** Lykilorð úr formi: tómt = ekki breytt; annars a.m.k. 10 stafir og eins í báðum reitum */
+function readNewPassword(f: FormData): { pw?: string; error?: string } {
+  const pw = String(f.get('password') || '');
+  if (!pw) return {};
+  if (pw.length < 10) return { error: 'stutt' };
+  if (pw !== String(f.get('password2') || '')) return { error: 'ekki-eins' };
+  return { pw };
+}
+
+const PasswordFields = ({ required }: { required?: boolean }) => (
+  <>
+    <div class="field"><label for="password">{required ? 'Lykilorð' : 'Nýtt lykilorð'}</label><input id="password" name="password" type="password" autocomplete="new-password" minlength={10} placeholder="Að minnsta kosti 10 stafir" />
+      <small class="help">{required ? 'Láttu notandann fá lykilorðið. Hann getur breytt því sjálfur undir „Lykilorð“.' : 'Skildu eftir tómt til að halda núverandi lykilorði.'}</small></div>
+    <div class="field"><label for="password2">Endurtaka lykilorð</label><input id="password2" name="password2" type="password" autocomplete="new-password" minlength={10} /></div>
+  </>
+);
+
+/** Aðildarfélag sést aðeins þegar félagsaðgangur er valinn */
+const ClubField = ({ clubs, value }: { clubs: { id: number; name: string }[]; value?: number | null }) => (
+  <div class="field" data-club-field><label for="club_id">Aðildarfélag</label>
+    <select id="club_id" name="club_id"><option value="">Veldu …</option>{clubs.map((cl) => <option value={String(cl.id)} selected={cl.id === value}>{cl.name}</option>)}</select>
+    <small class="help">Aðeins fyrir félagsaðgang.</small></div>
+);
+const clubToggle = raw(`<script>(()=>{const r=document.getElementById('role'),f=document.querySelector('[data-club-field]');if(!r||!f)return;const t=()=>{f.style.display=r.value==='club'?'':'none'};r.addEventListener('change',t);t();})();</script>`);
+
 app.get('/notendur', async (c) => {
   const deny = adminOnly(c); if (deny) return deny;
-  const users = await all<{ id: number; email: string; name: string; role: string; club: string | null; active: number; last_login_at: string | null }>(c.env.DB,
-    'SELECT u.id, u.email, u.name, u.role, cl.name AS club, u.active, u.last_login_at FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id ORDER BY u.active DESC, u.role, u.email');
+  const users = await all<StaffRow>(c.env.DB, STAFF_SQL + ' ORDER BY u.active DESC, u.role, u.name, u.email');
   const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
-  const roles: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
+  const mail = mailReady(c.env);
+  const v = (k: string) => c.req.query(k) ?? '';
   return page(c, 'Notendur', 'notendur', (
     <>
       <h1>Notendur</h1>
-      <p class="lead">Starfsfólk með @{c.env.STAFF_DOMAIN}-netfang getur skráð sig inn sem ritstjóri án boðs. Formönnum aðildarfélaga þarf að bjóða hér og tengja þá við sitt félag.</p>
+      <p class="lead">Starfsfólk og stjórnarfólk HSK sem hefur aðgang að vefumsjón. <strong>Stjórnendur</strong> hafa fullan aðgang, þar á meðal að notendum. <strong>Ritstjórar</strong> sjá um allt efni vefsins. <strong>Félagsaðgangur</strong>: formenn og tengiliðir aðildarfélaga uppfæra sitt félag og senda inn fréttir og viðburði til samþykktar. Allir með @{c.env.STAFF_DOMAIN}-netfang geta skráð sig inn sem ritstjórar án boðs.</p>
       <section class="panel">
-        <h2>Bjóða notanda</h2>
-        <form method="post" action="/stjorn/notendur/bjoda" class="form-grid">
-          <div class="field"><label for="email">Netfang</label><input id="email" name="email" type="email" required placeholder="formadur@gmail.com" /></div>
-          <div class="field"><label for="name">Nafn</label><input id="name" name="name" /></div>
-          <div class="field"><label for="role">Hlutverk</label><select id="role" name="role">{Object.entries(roles).map(([k, l]) => <option value={k} selected={k === 'club'}>{l}</option>)}</select></div>
-          <div class="field"><label for="club_id">Aðildarfélag</label><select id="club_id" name="club_id"><option value="">—</option>{clubs.map((cl) => <option value={String(cl.id)}>{cl.name}</option>)}</select></div>
-          <div class="form-actions wide"><button class="btn">Senda boð</button></div>
+        <h2>Nýr notandi</h2>
+        <form method="post" action="/stjorn/notendur/nytt" class="form-grid">
+          <div class="field"><label for="email">Netfang</label><input id="email" name="email" type="email" required value={v('email')} /></div>
+          <div class="field"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} /></div>
+          <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" list="job-titles" value={v('job_title')} placeholder="T.d. Formaður eða Gjaldkeri" /></div>
+          <div class="field"><label for="role">Aðgangur</label><select id="role" name="role">{Object.entries(USER_ROLES).map(([k, l]) => <option value={k} selected={k === (v('role') || 'club')}>{l}</option>)}</select></div>
+          <ClubField clubs={clubs} value={v('club_id') ? Number(v('club_id')) : null} />
+          <PasswordFields required />
+          {mail && <div class="field wide"><label class="check"><input type="checkbox" name="send" value="1" /> Senda líka boð í tölvupósti</label></div>}
+          <div class="form-actions wide"><button class="btn">Stofna notanda</button></div>
         </form>
+        <datalist id="job-titles">{JOB_TITLES.map((t) => <option value={t} />)}</datalist>
       </section>
       <table class="tbl">
-        <thead><tr><th>Notandi</th><th>Hlutverk</th><th>Félag</th><th>Síðast inni</th><th></th></tr></thead>
+        <thead><tr><th>Notandi</th><th>Aðgangur</th><th>Lykilorð</th><th>Síðast inni</th><th></th></tr></thead>
         <tbody>{users.map((u) => (
           <tr class={u.active ? '' : 'inactive'}>
-            <td><strong>{u.name || '—'}</strong><div class="muted small">{u.email}</div></td>
-            <td>{roles[u.role]}</td>
-            <td>{u.club ?? '—'}</td>
+            <td><a href={`/stjorn/notendur/${u.id}`}><strong>{u.name || u.email}</strong></a>{u.job_title && <span class="muted"> · {u.job_title}</span>}<div class="muted small">{u.email}</div></td>
+            <td>{u.active ? <>{USER_ROLES[u.role] ?? u.role}{u.role === 'club' && u.club && <div class="muted small">{u.club}</div>}</> : <span class="muted">Lokaður</span>}</td>
+            <td>{u.has_password ? 'Sett' : <span class="muted">Ekki sett</span>}</td>
             <td>{u.last_login_at ? dateLong(u.last_login_at) : <span class="muted">Aldrei</span>}</td>
-            <td class="row-actions">
-              <form method="post" action={`/stjorn/notendur/${u.id}`} class="inline user-edit">
-                <select name="role" aria-label="Hlutverk">{Object.entries(roles).map(([k, l]) => <option value={k} selected={k === u.role}>{l}</option>)}</select>
-                <select name="club_id" aria-label="Félag"><option value="">—</option>{clubs.map((cl) => <option value={String(cl.id)} selected={cl.name === u.club}>{cl.name}</option>)}</select>
-                <button class="btn small ghost">Vista</button>
-                {u.id !== c.get('user')!.id && <button class="btn small ghost" name="active" value={u.active ? '0' : '1'}>{u.active ? 'Loka aðgangi' : 'Opna aðgang'}</button>}
-              </form>
-            </td>
+            <td class="row-actions"><a class="btn small ghost" href={`/stjorn/notendur/${u.id}`}>Breyta</a></td>
           </tr>
         ))}</tbody>
       </table>
+      {clubToggle}
     </>
-  ));
+  ), { error: USER_ERRORS[c.req.query('villa') ?? ''] });
 });
 
-app.post('/notendur/bjoda', async (c) => {
+app.post('/notendur/nytt', async (c) => {
   const deny = adminOnly(c); if (deny) return deny;
   const f = await c.req.formData();
   const email = String(f.get('email') || '').trim().toLowerCase();
+  const name = String(f.get('name') || '').trim().slice(0, 120);
+  const jobTitle = String(f.get('job_title') || '').trim().slice(0, 80);
   const role = ['admin', 'editor', 'club'].includes(String(f.get('role'))) ? String(f.get('role')) : 'club';
-  const clubId = f.get('club_id') ? parseInt(String(f.get('club_id')), 10) : null;
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.redirect('/stjorn/notendur');
-  await run(c.env.DB, `INSERT INTO users (email, name, role, club_id) VALUES (?, ?, ?, ?)
-    ON CONFLICT(email) DO UPDATE SET role = excluded.role, club_id = excluded.club_id, active = 1, name = CASE WHEN excluded.name != '' THEN excluded.name ELSE users.name END`,
-    email, String(f.get('name') || '').trim(), role, role === 'club' ? clubId : null);
-  // Boðstengill gildir í 7 daga svo fólk nái að opna póstinn
-  const token = await createLoginToken(c.env, email, 7 * 24 * 60);
-  const sent = await sendMail(c.env, email, 'Þér hefur verið boðinn aðgangur að vef HSK',
-    `Halló,\n\nÞér hefur verið boðinn aðgangur að vefumsjón Héraðssambandsins Skarphéðins (HSK).\n\nSkráðu þig inn hér:\n${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}\n\nTengillinn gildir í 7 daga og aðeins einu sinni. Eftir það getur þú alltaf skráð þig inn á ${c.env.SITE_URL}/stjorn með þessu netfangi, og valið þér lykilorð undir „Lykilorð“.`);
-  return c.redirect(`/stjorn/notendur?m=${sent ? 'bodid' : 'bodid-ekki'}`);
+  const clubId = role === 'club' && f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null;
+  const back = (villa: string) => c.redirect('/stjorn/notendur?' + new URLSearchParams({ villa, email, name, job_title: jobTitle, role, club_id: clubId ? String(clubId) : '' }) + '#email');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return back('netfang');
+  if (role === 'club' && !clubId) return back('club');
+  if (await one(c.env.DB, 'SELECT id FROM users WHERE email = ?', email)) return back('til');
+  const { pw, error } = readNewPassword(f);
+  if (error) return back(error);
+  const send = !!f.get('send') && mailReady(c.env);
+  if (!pw && !send) return back('lykilord');
+  await run(c.env.DB, 'INSERT INTO users (email, name, job_title, role, club_id, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
+    email, name, jobTitle, role, clubId, pw ? await hashPassword(pw) : null);
+  if (send) {
+    // Boðstengill gildir í 7 daga svo fólk nái að opna póstinn
+    const token = await createLoginToken(c.env, email, 7 * 24 * 60);
+    const sent = await sendMail(c.env, email, 'Þér hefur verið boðinn aðgangur að vef HSK',
+      `Halló,\n\nÞér hefur verið boðinn aðgangur að vefumsjón Héraðssambandsins Skarphéðins (HSK).\n\nSkráðu þig inn hér:\n${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}\n\nTengillinn gildir í 7 daga og aðeins einu sinni. Eftir það getur þú alltaf skráð þig inn á ${c.env.SITE_URL}/stjorn með þessu netfangi.`);
+    return c.redirect(`/stjorn/notendur?m=${sent ? 'bodid' : 'bodid-ekki'}`);
+  }
+  return c.redirect('/stjorn/notendur?m=stofnadur');
+});
+
+app.get('/notendur/:id{[0-9]+}', async (c) => {
+  const deny = adminOnly(c); if (deny) return deny;
+  const u = await one<StaffRow>(c.env.DB, STAFF_SQL + ' WHERE u.id = ?', c.req.param('id'));
+  if (!u) return c.notFound();
+  const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
+  const self = u.id === c.get('user')!.id;
+  return page(c, u.name || u.email, 'notendur', (
+    <>
+      <p><a class="back" href="/stjorn/notendur"><Icon name="chevronLeft" />Allir notendur</a></p>
+      <h1>{u.name || u.email}</h1>
+      <p class="lead">{u.email} · {u.last_login_at ? `Síðast inni ${dateLong(u.last_login_at)}` : 'Hefur aldrei skráð sig inn'} · Lykilorð {u.has_password ? 'sett' : 'ekki sett'}</p>
+      <form method="post" class="edit-form">
+        <div class="form-grid">
+          <div class="field"><label for="name">Nafn</label><input id="name" name="name" value={u.name} required /></div>
+          <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" value={u.job_title} list="job-titles" placeholder="T.d. Formaður eða Gjaldkeri" /></div>
+          <div class="field"><label for="role">Aðgangur</label>
+            <select id="role" name="role" disabled={self}>{Object.entries(USER_ROLES).map(([k, l]) => <option value={k} selected={k === u.role}>{l}</option>)}</select>
+            {self && <small class="help">Þú getur ekki breytt eigin aðgangi.</small>}</div>
+          <div class="field"><label for="active">Staða</label>
+            <select id="active" name="active" disabled={self}><option value="1" selected={!!u.active}>Virkur</option><option value="0" selected={!u.active}>Lokaður (getur ekki skráð sig inn)</option></select></div>
+          <ClubField clubs={clubs} value={u.club_id} />
+          <div class="field wide"><h2 class="sub-h">Lykilorð</h2></div>
+          <PasswordFields />
+        </div>
+        <datalist id="job-titles">{JOB_TITLES.map((t) => <option value={t} />)}</datalist>
+        <div class="form-actions"><button class="btn">Vista</button><a class="btn ghost cancel" href="/stjorn/notendur">Hætta við</a></div>
+      </form>
+      {clubToggle}
+    </>
+  ), { error: USER_ERRORS[c.req.query('villa') ?? ''] });
 });
 
 app.post('/notendur/:id{[0-9]+}', async (c) => {
   const deny = adminOnly(c); if (deny) return deny;
-  const f = await c.req.formData();
   const id = parseInt(c.req.param('id'), 10);
-  const role = ['admin', 'editor', 'club'].includes(String(f.get('role'))) ? String(f.get('role')) : 'club';
-  const clubId = f.get('club_id') ? parseInt(String(f.get('club_id')), 10) : null;
-  await run(c.env.DB, 'UPDATE users SET role = ?, club_id = ? WHERE id = ?', role, role === 'club' ? clubId : null, id);
-  if (f.get('active') !== null && id !== c.get('user')!.id) {
-    await run(c.env.DB, 'UPDATE users SET active = ? WHERE id = ?', f.get('active') === '1' ? 1 : 0, id);
-    if (f.get('active') === '0') await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ?', id);
-  }
+  const u = await one<{ id: number; role: string; club_id: number | null }>(c.env.DB, 'SELECT id, role, club_id FROM users WHERE id = ?', id);
+  if (!u) return c.notFound();
+  const f = await c.req.formData();
+  const self = id === c.get('user')!.id;
+  const { pw, error } = readNewPassword(f);
+  if (error) return c.redirect(`/stjorn/notendur/${id}?villa=${error}`);
+  // Stjórnandi getur hvorki breytt eigin aðgangi né lokað honum
+  const role = self ? u.role : ['admin', 'editor', 'club'].includes(String(f.get('role'))) ? String(f.get('role')) : 'club';
+  const clubId = role === 'club' ? (self ? u.club_id : (f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null)) : null;
+  if (role === 'club' && !clubId) return c.redirect(`/stjorn/notendur/${id}?villa=club`);
+  const active = self ? 1 : f.get('active') === '0' ? 0 : 1;
+  await run(c.env.DB, 'UPDATE users SET name = ?, job_title = ?, role = ?, club_id = ?, active = ? WHERE id = ?',
+    String(f.get('name') || '').trim().slice(0, 120), String(f.get('job_title') || '').trim().slice(0, 80), role, clubId, active, id);
+  if (pw) await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), id);
+  // Lokaður notandi er skráður út strax
+  if (!active) await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ?', id);
   return c.redirect('/stjorn/notendur?m=vistad');
 });
 
