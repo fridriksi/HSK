@@ -7,7 +7,7 @@ import { contentTypes } from '../content-types';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
-export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, viewAs, children }) => {
+export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, viewAs, children }) => {
   const staff = user && (user.role === 'admin' || user.role === 'editor');
   const link = (href: string, label: string, key: string | string[], badge?: number) => (
     <li><a href={href} class={([] as string[]).concat(key).includes(active ?? '') ? 'on' : ''}>{label}{badge ? <span class="badge">{badge}</span> : null}</a></li>
@@ -49,7 +49,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <h3 class="side-h">Aðildarfélög</h3>
                     <ul>
                       {link('/stjorn/felog', 'Aðildarfélög', 'felog')}
-                      {link('/stjorn/samskipti', 'Samskipti', 'samskipti')}
+                      {samskipti && link('/stjorn/samskipti', 'Samskipti', 'samskipti')}
                     </ul>
                     <h3 class="side-h">Um HSK</h3>
                     <ul>
@@ -76,7 +76,6 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     {link('/stjorn', 'Yfirlit', 'home')}
                     {contentTypes.filter((t) => t.clubSubmit || t.clubOwnRecord).map((t) =>
                       link(t.clubOwnRecord ? `/stjorn/${t.key}/${user.club_id ?? 0}` : `/stjorn/${t.key}`, t.clubOwnRecord ? 'Mitt félag' : t.label, t.key))}
-                    {link('/stjorn/samskipti', 'Samskipti', 'samskipti')}
                     {link('/stjorn/skrar', 'Myndir og skjöl', 'skrar')}
                   </ul>
                 )}

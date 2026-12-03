@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { Child } from 'hono/jsx';
 import {
@@ -17,7 +17,7 @@ import { currentRecords } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
 import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
-import { DEFAULT_TILES } from '../lib';
+import { DEFAULT_TILES, samskiptiAccess, samskiptiOwner } from '../lib';
 import { contentTypes, getType, STATUS_LABELS, type ContentType, type Field } from '../content-types';
 import { AdminLayout, FieldInput, StatusPill } from '../views/admin';
 import { Icon } from '../views/icons';
@@ -62,9 +62,10 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
     viewAs = { current, label, clubs };
   }
   const flash = MESSAGES[c.req.query('m') || ''];
+  const samskipti = await samskiptiAccess(c.env, user ?? null);
   c.header('Cache-Control', 'no-store');
   return c.html('<!doctype html>' + (
-    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} viewAs={viewAs}>{body}</AdminLayout>
+    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} viewAs={viewAs}>{body}</AdminLayout>
   ).toString(), (opts.status ?? 200) as 200);
 }
 
@@ -205,7 +206,17 @@ app.post('/utskra', async (c) => {
 // Allt hér fyrir neðan krefst innskráningar
 app.use('*', requireUser);
 
-// Samskipti: fjöldapóstur (útsendingar, tengiliðir, niðurstöður)
+// Samskipti: fjöldapóstur (útsendingar, tengiliðir, niðurstöður). Viðbót sem sést aðeins þeim sem hafa aðgang (sjá samskiptiAccess).
+const samskiptiGuard: MiddlewareHandler<AppEnv> = async (c, next) => (await samskiptiAccess(c.env, c.get('user') ?? null)) ? next() : c.notFound();
+app.use('/samskipti', samskiptiGuard);
+app.use('/samskipti/*', samskiptiGuard);
+// Eigandi viðbótarinnar opnar eða lokar Samskiptum fyrir starfsfólk HSK
+app.post('/samskipti/synileiki', async (c) => {
+  if (!samskiptiOwner(c.env, c.get('user') ?? null)) return c.notFound();
+  const open = (await c.req.formData()).get('opid') === '1';
+  await run(c.env.DB, "INSERT INTO settings (key, value) VALUES ('samskipti_opid', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", open ? '1' : '0');
+  return c.redirect('/stjorn/samskipti');
+});
 app.route('/samskipti', samskiptiRoutes(page));
 app.route('/skil', skilRoutes(page));
 registerClubSkil(app, page);

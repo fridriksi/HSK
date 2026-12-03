@@ -5,6 +5,8 @@ export type Env = {
   MEDIA: R2Bucket;
   SITE_URL: string;
   ADMIN_EMAILS: string;
+  /** Netföng sem sjá Samskipti (fjöldapóst) þótt ekki hafi verið opnað fyrir starfsfólk HSK */
+  SAMSKIPTI_EMAILS?: string;
   STAFF_DOMAIN: string;
   DEV_LOGIN_LINKS?: string;
   GOOGLE_CLIENT_ID?: string;
@@ -186,4 +188,13 @@ export const DEFAULT_TILES = [
 /** 6345 → „6.345“ (íslensk þúsundaskil, óháð stillingum þjónsins) */
 export function fmtNum(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Samskipti (fjöldapóstur) er viðbót: sést aðeins netföngum í SAMSKIPTI_EMAILS þar til opnað er fyrir starfsfólk HSK. Aðildarfélög sjá það aldrei. */
+export const samskiptiOwner = (env: Env, user: User | null) =>
+  !!user && (env.SAMSKIPTI_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(user.email.toLowerCase());
+export async function samskiptiAccess(env: Env, user: User | null): Promise<boolean> {
+  if (!user || (user.role !== 'admin' && user.role !== 'editor')) return false;
+  if (samskiptiOwner(env, user)) return true;
+  return (await getSetting(env.DB, 'samskipti_opid', '0')) === '1';
 }

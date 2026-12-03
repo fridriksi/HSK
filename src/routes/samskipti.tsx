@@ -2,7 +2,7 @@
 import { parseBoard } from '../content-types';
 import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
-import { type AppEnv, type User, all, one, run, sanitizeHtml, dateTime, dateLong, fmtNum, nowIso } from '../lib';
+import { type AppEnv, type User, all, one, run, sanitizeHtml, dateTime, dateLong, fmtNum, nowIso, getSetting, samskiptiOwner } from '../lib';
 import { AREAS, SPORTS } from '../content-types';
 import {
   type Audience, type Campaign, KINDS, STATUS, REASONS, APPROVAL_LIMIT, parseAudience, audienceEmpty, audienceCounts, resolveAudience,
@@ -69,6 +69,18 @@ export function samskiptiRoutes(page: PageFn) {
             <form method="post" action="/stjorn/samskipti/nytt" class="inline"><button class="btn">Senda tölvupóst</button></form>
           </div>
         </div>
+        {samskiptiOwner(c.env, user) && (await getSetting(db, 'samskipti_opid', '0')) !== '1' && (
+          <form method="post" action="/stjorn/samskipti/synileiki" class="owner-box">
+            <p><strong>Aðeins þú sérð Samskipti.</strong> Starfsfólk HSK og aðildarfélög sjá hvorki valmyndina né síðurnar.</p>
+            <button class="btn small ghost" name="opid" value="1" data-confirm-btn="Opna Samskipti fyrir öllu starfsfólki HSK?">Opna fyrir starfsfólk HSK</button>
+          </form>
+        )}
+        {samskiptiOwner(c.env, user) && (await getSetting(db, 'samskipti_opid', '0')) === '1' && (
+          <form method="post" action="/stjorn/samskipti/synileiki" class="owner-box">
+            <p><strong>Samskipti eru opin starfsfólki HSK.</strong> Aðildarfélög sjá þau ekki.</p>
+            <button class="btn small ghost" name="opid" value="0">Loka aftur (aðeins ég)</button>
+          </form>
+        )}
         {!mailReady(c.env) && <div class="flash err" role="status">Póstþjónusta (Postmark) er ekki tengd. Hægt er að skrifa drög og velja viðtakendur, en ekki senda.</div>}
         <nav class="subtabs">{TABS.map(([k, l]) => <a href={'/stjorn/samskipti' + qs({ tab: k })} class={tab === k ? 'on' : ''}>{l}</a>)}<a href="/stjorn/samskipti/tengilidir">Tengiliðir</a></nav>
         <div class="kpi-row">

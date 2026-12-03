@@ -1,5 +1,5 @@
 // Prófar helstu leiðir í gegnum vef og vefumsjón á staðbundnum þjóni (npm run dev).
-// Krefst ADMIN_EMAILS=stjornandi@hsk.is í .dev.vars og DEV_LOGIN_LINKS=true.
+// Krefst ADMIN_EMAILS=stjornandi@hsk.is í .dev.vars og DEV_LOGIN_LINKS=true. SAMSKIPTI_EMAILS=stjornandi@hsk.is (sér Samskipti).
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -602,6 +602,7 @@ try {
   ok(!(await login(await newPage(), `okunnugur.${stamp}@gmail.com`)), 'Óboðið netfang fær ekki aðgang');
   const denied = await club.goto(`${BASE}/stjorn/sidur`);
   ok(denied.status() === 403, 'Formaður hefur ekki aðgang að síðum');
+  ok((await club.goto(`${BASE}/stjorn/samskipti`)).status() === 404 && await club.locator('.side a:has-text("Samskipti")').count() === 0, 'Formaður sér ekki Samskipti');
   await club.goto(`${BASE}/stjorn/frettir/nytt`);
   ok(await club.locator('#f_kind').count() === 0, 'Formaður sér ekki reiti sem eru aðeins fyrir starfsfólk');
   await club.fill('#f_title', `Frétt frá félagi ${stamp}`);

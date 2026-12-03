@@ -462,3 +462,5 @@ h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 18px; }
 .publish-box legend { font-weight: 700; padding: 0 6px; }
 .publish-box p { margin: 0 0 4px; }
 .round-note { margin: 8px 0 14px; }
+.owner-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border: 1px dashed var(--line); border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; background: #fffbea; }
+.owner-box p { margin: 0; }
