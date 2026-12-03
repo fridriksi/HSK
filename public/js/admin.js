@@ -171,6 +171,28 @@
     skilTotal.addEventListener('input', sync); skilAdult.addEventListener('input', sync);
   }
 
+  // Færa myndir milli albúma: telja valdar myndir og staðfesta
+  const moveBar = document.querySelector('[data-move-bar]');
+  if (moveBar) {
+    const form = moveBar.closest('form');
+    const sel = moveBar.querySelector('#move_to');
+    const btn = moveBar.querySelector('[data-move-btn]');
+    const count = moveBar.querySelector('[data-move-count]');
+    const picked = () => form.querySelectorAll('[data-move-pick]:checked').length;
+    const sync = () => {
+      const n = picked();
+      count.textContent = n ? `${n} ${n === 1 ? 'mynd valin' : 'myndir valdar'}` : 'Engin mynd valin';
+      btn.disabled = !n || !sel.value;
+    };
+    form.addEventListener('change', sync);
+    btn.addEventListener('click', (e) => {
+      const n = picked();
+      const name = sel.options[sel.selectedIndex]?.textContent ?? '';
+      if (!confirm(`Færa ${n} ${n === 1 ? 'mynd' : 'myndir'} í „${name}“?`)) e.preventDefault();
+    });
+    sync();
+  }
+
   // Mynda- og skjalareitir
   document.querySelectorAll('.upload-field').forEach((box) => {
     const pick = document.createElement('button');

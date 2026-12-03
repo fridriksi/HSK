@@ -322,7 +322,8 @@ dl.facts dd { margin: 0; }
 /* Myndir í albúmi: myndatexti og röð í eigin reitum, engin skörun við myndina */
 .photo-fields { display: grid; gap: 8px; padding: 10px; }
 .photo-caption { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; font: inherit; font-size: .88rem; }
-.photo-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.photo-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.photo-tools .check { white-space: nowrap; }
 .photo-order { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
 .photo-order input { width: 56px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; padding: 5px 6px; font: inherit; font-size: .88rem; }
 .photo-fields input:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); }
@@ -406,3 +407,11 @@ tr.dragging { opacity: .5; background: var(--tint); }
 .del-n { font-weight: 700; padding-bottom: 9px; min-width: 1.6em; }
 .serrad-pick { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 12px; }
 @media (max-width: 800px) { .del-row { grid-template-columns: 1fr; } .del-n { padding: 0; } }
+
+/* Færa myndir milli albúma */
+.move-bar { margin-top: 22px; padding: 16px 18px; border: 1px dashed #b9c4dc; border-radius: 8px; background: var(--tint, #f2f5fb); }
+.move-bar h3 { margin: 0 0 4px; font-size: 1rem; }
+.move-bar .help { margin: 0 0 10px; }
+.move-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.move-row select { flex: 1 1 320px; min-width: 0; max-width: 560px; padding: 9px 11px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; background: #fff; }
+.moved-note { background: #eaf6ee; border: 1px solid #b7e0c4; border-radius: 6px; padding: 10px 14px; }

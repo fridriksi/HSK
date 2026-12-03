@@ -1672,6 +1672,8 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
   const status = String(row?.status ?? '');
   const title = isNew ? (isStaff(user) ? `Skrá ${t.singular}` : `Senda inn ${t.singular}`) : String(row![t.titleField] ?? '');
   const photos = t.table === 'albums' && row?.id ? await all<{ id: number; src: string; caption: string; sort: number }>(c.env.DB, 'SELECT * FROM photos WHERE album_id = ? ORDER BY sort, id', row.id) : [];
+  // Önnur albúm sem hægt er að færa myndir í, flokkuð eftir ári
+  const otherAlbums = t.table === 'albums' && row?.id ? await all<{ id: number; title: string; date: string | null }>(c.env.DB, 'SELECT id, title, date FROM albums WHERE id <> ? ORDER BY date DESC, id DESC', row.id) : [];
   const isPending = status === 'pending';
   const recordSource = t.table === 'records' ? String(row?.file ?? '') : '';
   const recordKey = uploadedRecordKey(recordSource);
@@ -1744,6 +1746,9 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
       {t.table === 'albums' && row?.id && (
         <section class="panel">
           <h2>Myndir í albúminu ({photos.length})</h2>
+          {c.req.query('m') === 'fluttar' && c.req.query('til') && (
+            <p class="moved-note">{c.req.query('n')} {c.req.query('n') === '1' ? 'mynd var færð' : 'myndir voru færðar'}. <a href={`/stjorn/myndasofn/${parseInt(c.req.query('til') ?? '0', 10)}`}>Opna albúmið sem þær fóru í</a></p>
+          )}
           <div class="upload-drop" data-album={String(row.id)}>
             <p><strong>Dragðu myndir hingað</strong> eða <label class="linklike">veldu myndir<input type="file" accept="image/*" multiple hidden /></label>. Hægt er að velja margar í einu. Myndir eru minnkaðar sjálfkrafa.</p>
             <progress hidden max="100" value="0"></progress>
@@ -1759,6 +1764,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
                       <input class="photo-caption" name={`caption_${p.id}`} value={p.caption} placeholder="Myndatexti" aria-label={`Myndatexti myndar ${i + 1}`} />
                       <div class="photo-tools">
                         <label class="photo-order">Röð <input name={`sort_${p.id}`} type="number" step="any" value={String(i + 1)} aria-label={`Röð myndar ${i + 1}`} /></label>
+                        <label class="check small"><input type="checkbox" name={`move_${p.id}`} value="1" data-move-pick /> Færa</label>
                         <label class="check small"><input type="checkbox" name={`delete_${p.id}`} value="1" /> Eyða</label>
                       </div>
                     </div>
@@ -1766,6 +1772,21 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
                 ))}
               </div>
               <div class="form-actions"><button class="btn">Vista myndatexta og röð</button></div>
+              <div class="move-bar" data-move-bar>
+                <h3>Færa myndir í annað albúm</h3>
+                <p class="help">Hakaðu við „Færa“ á myndunum, veldu albúm og smelltu á Færa. Myndirnar bætast aftast í hitt albúmið.</p>
+                <div class="move-row">
+                  <label class="sr-only" for="move_to">Albúm</label>
+                  <select id="move_to" name="move_to">
+                    <option value="">Veldu albúm…</option>
+                    {[...new Set(otherAlbums.map((a) => (a.date ?? '').slice(0, 4) || 'Án ártals'))].map((y) => (
+                      <optgroup label={y}>{otherAlbums.filter((a) => ((a.date ?? '').slice(0, 4) || 'Án ártals') === y).map((a) => <option value={String(a.id)}>{a.title}</option>)}</optgroup>
+                    ))}
+                  </select>
+                  <button class="btn ghost" name="action" value="move" data-move-btn>Færa valdar myndir</button>
+                  <span class="muted small" data-move-count></span>
+                </div>
+              </div>
             </form>
           )}
         </section>
@@ -1986,8 +2007,20 @@ app.post('/myndasofn/:id{[0-9]+}/myndir', async (c) => {
   const deleted: string[] = [];
   // Röð: raðað eftir tölunum sem voru slegnar inn (jafnar tölur halda fyrri röð) og síðan númerað 1, 2, 3 …
   const keep: { pid: number; n: number; idx: number }[] = [];
+  // Færa valdar myndir í annað albúm (aftast í það), en vista myndatexta þeirra fyrst
+  const moveTo = f.get('action') === 'move' ? parseInt(String(f.get('move_to') || ''), 10) : NaN;
+  const target = Number.isFinite(moveTo) && moveTo !== albumId ? await one<{ id: number; slug: string; title: string; cover: string }>(db, 'SELECT id, slug, title, cover FROM albums WHERE id = ?', moveTo) : null;
+  const moved: string[] = [];
+  let next = target ? ((await one<{ s: number }>(db, 'SELECT coalesce(max(sort), 0) AS s FROM photos WHERE album_id = ?', target.id))?.s ?? 0) : 0;
   for (const [idx, raw] of f.getAll('id').entries()) {
     const pid = parseInt(String(raw), 10);
+    if (target && f.get(`move_${pid}`) && !f.get(`delete_${pid}`)) {
+      const ph = await one<{ src: string }>(db, 'SELECT src FROM photos WHERE id = ? AND album_id = ?', pid, albumId);
+      if (!ph) continue;
+      moved.push(ph.src);
+      stmts.push(db.prepare('UPDATE photos SET album_id = ?, sort = ?, caption = ? WHERE id = ? AND album_id = ?').bind(target.id, ++next, String(f.get(`caption_${pid}`) || ''), pid, albumId));
+      continue;
+    }
     if (f.get(`delete_${pid}`)) {
       const ph = await one<{ src: string }>(db, 'SELECT src FROM photos WHERE id = ? AND album_id = ?', pid, albumId);
       if (ph) deleted.push(ph.src);
@@ -2003,8 +2036,13 @@ app.post('/myndasofn/:id{[0-9]+}/myndir', async (c) => {
   if (stmts.length) await db.batch(stmts);
   // Ef forsíðumynd var eytt er fyrsta mynd notuð
   const album = await one<{ cover: string }>(db, 'SELECT cover FROM albums WHERE id = ?', albumId);
-  if (album && deleted.includes(album.cover)) {
+  if (album && (deleted.includes(album.cover) || moved.includes(album.cover))) {
     await run(db, "UPDATE albums SET cover = coalesce((SELECT src FROM photos WHERE album_id = ? ORDER BY sort, id LIMIT 1), '') WHERE id = ?", albumId, albumId);
+  }
+  if (target && moved.length) {
+    if (!target.cover) await run(db, 'UPDATE albums SET cover = ? WHERE id = ?', moved[0], target.id);
+    await logRevision(db, 'albums', albumId, c.get('user')!.id, 'update', { moved_to: target.title, photos: moved });
+    return c.redirect(`/stjorn/myndasofn/${albumId}?m=fluttar&n=${moved.length}&til=${target.id}`);
   }
   return c.redirect(`/stjorn/myndasofn/${albumId}?m=myndir`);
 });

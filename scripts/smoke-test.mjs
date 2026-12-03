@@ -468,6 +468,24 @@ try {
   await Promise.all([admin.waitForURL(/m=myndir/), admin.click('button:has-text("Vista myndatexta og röð")')]);
   ok((await admin.getAttribute('.photo-grid figure:nth-child(1) img', 'src')) === secondSrc && (await admin.inputValue('.photo-grid figure:nth-child(2) input[name^=sort_]')) === '2', 'Breytt röð mynda vistast og er númeruð upp á nýtt');
 
+  // 5a. Færa mynd úr einu albúmi í annað
+  const srcAlbumUrl = admin.url().split('?')[0];
+  await admin.goto(`${BASE}/stjorn/myndasofn/nytt`);
+  await admin.fill('#f_title', `Albúm B ${stamp}`);
+  await admin.click('button:has-text("Vista")');
+  await admin.waitForURL(/myndasofn\/\d+\?m=/);
+  const targetAlbumId = admin.url().match(/myndasofn\/(\d+)/)[1];
+  await admin.goto(srcAlbumUrl);
+  const movedSrc = await admin.getAttribute('.photo-grid figure:nth-child(2) img', 'src');
+  await admin.check('.photo-grid figure:nth-child(2) input[name^=move_]');
+  await admin.selectOption('#move_to', targetAlbumId);
+  await Promise.all([admin.waitForURL(/m=fluttar/), admin.click('[data-move-btn]')]);
+  const leftInSource = await admin.locator('.photo-grid figure').count();
+  await admin.goto(`${BASE}/stjorn/myndasofn/${targetAlbumId}`);
+  ok(leftInSource === 1 && await admin.locator('.photo-grid figure').count() === 1 && (await admin.getAttribute('.photo-grid figure img', 'src')) === movedSrc,
+    'Mynd færð úr einu albúmi í annað');
+  await admin.goto(srcAlbumUrl);
+
   // 5b. Myndir og skjöl: eyða ónotaðri skrá; skrá sem er notuð í myndasafni er ekki eytt
   const usedSrc = await admin.getAttribute('.photo-grid figure img', 'src');
   await admin.goto(`${BASE}/stjorn/skrar?uppruni=nyjar`);
