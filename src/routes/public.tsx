@@ -796,21 +796,26 @@ app.get('/album/:slug', async (c) => {
 app.get('/leit', async (c) => {
   const q = (c.req.query('q') || '').trim().slice(0, 100);
   type Hit = { type: string; title: string; url: string; date: string; snippet: string };
+  // Flokkar leitarniðurstaðna: slóðarheiti → birt heiti (í þessari röð)
+  const TYPES: [string, string][] = [['keppandi', 'Keppandi'], ['frett', 'Frétt'], ['urslit', 'Úrslit'], ['sida', 'Síða'], ['felag', 'Félag'], ['vidburdur', 'Viðburður'], ['skjal', 'Skjal']];
+  const chosen = c.req.queries('flokkur')?.filter((f) => TYPES.some(([k]) => k === f)) ?? [];
   let hits: Hit[] = [];
   if (q.length >= 2) {
     const like = `%${q.replace(/[%_]/g, '')}%`;
     const db = c.env.DB;
+    // Valinn flokkur fær fleiri niðurstöður
+    const lim = (k: string, base: number) => chosen.includes(k) ? base * 5 : base;
     const [n, p, e, r, f, d] = await Promise.all([
-      all<{ slug: string; title: string; published_at: string; body: string }>(db, "SELECT slug, title, published_at, body FROM news WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY published_at DESC LIMIT 40", like, like),
-      all<{ path: string; title: string; body: string }>(db, "SELECT path, title, body FROM pages WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) LIMIT 20", like, like),
-      all<{ id: number; title: string; starts_at: string; description: string }>(db, "SELECT id, title, starts_at, description FROM events WHERE status = 'published' AND (title LIKE ? OR description LIKE ?) ORDER BY starts_at DESC LIMIT 20", like, like),
-      all<{ id: number; title: string; date: string; body: string }>(db, "SELECT id, title, date, body FROM results WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY date DESC LIMIT 20", like, like),
-      all<{ slug: string; name: string; sports: string }>(db, 'SELECT slug, name, sports FROM clubs WHERE name LIKE ? OR sports LIKE ? LIMIT 20', like, like),
-      all<{ id: number; title: string; date: string; file: string; body: string }>(db, 'SELECT id, title, date, file, body FROM documents WHERE title LIKE ? OR body LIKE ? ORDER BY date DESC LIMIT 20', like, like),
+      all<{ slug: string; title: string; published_at: string; body: string }>(db, `SELECT slug, title, published_at, body FROM news WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY published_at DESC LIMIT ${lim('frett', 40)}`, like, like),
+      all<{ path: string; title: string; body: string }>(db, `SELECT path, title, body FROM pages WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) LIMIT ${lim('sida', 20)}`, like, like),
+      all<{ id: number; title: string; starts_at: string; description: string }>(db, `SELECT id, title, starts_at, description FROM events WHERE status = 'published' AND (title LIKE ? OR description LIKE ?) ORDER BY starts_at DESC LIMIT ${lim('vidburdur', 20)}`, like, like),
+      all<{ id: number; title: string; date: string; body: string }>(db, `SELECT id, title, date, body FROM results WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY date DESC LIMIT ${lim('urslit', 20)}`, like, like),
+      all<{ slug: string; name: string; sports: string }>(db, `SELECT slug, name, sports FROM clubs WHERE name LIKE ? OR sports LIKE ? LIMIT ${lim('felag', 20)}`, like, like),
+      all<{ id: number; title: string; date: string; file: string; body: string }>(db, `SELECT id, title, date, file, body FROM documents WHERE title LIKE ? OR body LIKE ? ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, like, like),
     ]);
     const athletes = await all<{ name: string; name_key: string; n: number; sports: string }>(db,
       `SELECT max(e.name) AS name, e.name_key, count(*) AS n, group_concat(DISTINCT r.sport) AS sports FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published'
-       WHERE e.kind = 'person' AND e.name_key LIKE ? GROUP BY e.name_key ORDER BY n DESC LIMIT 10`, `%${nameKey(q).replace(/-/g, '%')}%`);
+       WHERE e.kind = 'person' AND e.name_key LIKE ? GROUP BY e.name_key ORDER BY n DESC LIMIT ${lim('keppandi', 10)}`, `%${nameKey(q).replace(/-/g, '%')}%`);
     hits = [
       ...p.map((x) => ({ type: 'Síða', title: x.title, url: '/' + x.path, date: '', snippet: plainText(x.body, 160) })),
       ...f.map((x) => ({ type: 'Félag', title: x.name, url: '/felag/' + x.slug, date: '', snippet: x.sports })),
@@ -827,11 +832,31 @@ app.get('/leit', async (c) => {
       <div class="wrap block">
         <form action="/leit" method="get" class="filter-row search-big" role="search" aria-label="Leita á vefnum">
           <FilterField id="q" label="Leit"><input id="q" name="q" type="search" value={q} placeholder="Hverju ertu að leita að?" autofocus /></FilterField>
+          {chosen.map((f) => <input type="hidden" name="flokkur" value={f} />)}
           <button class="btn">Leita</button>
         </form>
-        {q.length >= 2 && <p class="muted">{hits.length} niðurstöður fyrir „{q}“</p>}
+        {q.length >= 2 && hits.length > 0 && (() => {
+          const counts = new Map(TYPES.map(([k, label]) => [k, hits.filter((h) => h.type === label).length]));
+          // Ef hámarki var náð eru fleiri til („40+“)
+          const BASE: Record<string, number> = { frett: 40, keppandi: 10, sida: 20, felag: 20, vidburdur: 20, urslit: 20, skjal: 20 };
+          const shownN = (k: string) => { const n = counts.get(k) ?? 0; return n >= (chosen.includes(k) ? BASE[k] * 5 : BASE[k]) ? `${n}+` : String(n); };
+          const href = (set: string[]) => `/leit?q=${encodeURIComponent(q)}${set.map((f) => `&flokkur=${f}`).join('')}`;
+          return (
+            <nav class="chip-row search-filter" aria-label="Sía eftir flokki">
+              <a class={chosen.length ? 'chip' : 'chip on'} href={href([])} aria-current={chosen.length ? undefined : 'true'}>Allt<span class="n">{hits.length}</span></a>
+              {TYPES.filter(([k]) => counts.get(k)).map(([k, label]) => {
+                const on = chosen.includes(k);
+                return <a class={on ? 'chip on' : 'chip'} href={href(on ? chosen.filter((f) => f !== k) : [...chosen, k])} aria-pressed={on ? 'true' : 'false'}>{label}<span class="n">{shownN(k)}</span></a>;
+              })}
+            </nav>
+          );
+        })()}
+        {q.length >= 2 && (() => {
+          const shown = chosen.length ? hits.filter((h) => chosen.some((k) => TYPES.find(([t]) => t === k)![1] === h.type)).length : hits.length;
+          return <p class="muted">{shown} {shown === 1 ? 'niðurstaða' : 'niðurstöður'} fyrir „{q}“{chosen.length > 0 && ` í flokknum ${chosen.map((k) => TYPES.find(([t]) => t === k)![1]).join(', ')}`}</p>;
+        })()}
         <ol class="search-hits">
-          {hits.map((h) => (
+          {hits.filter((h) => !chosen.length || chosen.some((k) => TYPES.find(([t]) => t === k)![1] === h.type)).map((h) => (
             <li>
               <span class="hit-type">{h.type}</span>
               <a href={h.url}><strong>{h.title}</strong></a>

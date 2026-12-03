@@ -57,7 +57,9 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .main-nav li.has-sub:hover .sub, .main-nav li.has-sub:focus-within .sub { display: block; }
 .nav-search { position: relative; }
 .nav-search .icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.nav-search .filter-input { width: 140px; padding-inline-start: 34px; }
+.nav-search .filter-input { width: 230px; padding-inline-start: 34px; transition: width .2s; }
+.nav-search .filter-input:focus { width: 290px; }
+@media (max-width: 1180px) { .nav-search .filter-input { width: 190px; } .nav-search .filter-input:focus { width: 230px; } }
 .menu-toggle { display: none; background: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; cursor: pointer; align-items: center; gap: 6px; font: 600 .95rem var(--body); color: var(--blue); }
 .menu-toggle .icon { margin: 0; }
 
@@ -653,6 +655,8 @@ table.data td small { display: block; color: var(--muted); font-size: .85rem; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
 .chip { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: .92rem; }
 .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chip .n { opacity: .7; font-size: .85em; margin-inline-start: 4px; }
+.search-filter { margin-top: 18px; }
 .club-result h2 { font-size: 1.15rem; margin: 1.4em 0 .3em; }
 .club-result h2 small { font: 400 .9rem var(--body); color: var(--muted); }
 .podium-list { list-style: none; padding: 0; margin: 10px 0 14px; }
