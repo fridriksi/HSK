@@ -381,7 +381,6 @@
     const id = camp.dataset.campaign;
     const savedEl = camp.querySelector('[data-saved]');
     const countEl = camp.querySelector('[data-aud-count]');
-    const sendBtn = camp.querySelector('[data-send]');
     const fmt = (n) => Number(n).toLocaleString('de-DE');
     let timer = null;
     let saving = Promise.resolve();
@@ -394,8 +393,6 @@
           if (!d) return;
           savedEl.textContent = `Vistað kl. ${d.saved}`;
           countEl.textContent = d.empty ? 'Enginn hópur valinn' : `${fmt(d.total)} í hópi · ${fmt(d.sendable)} hægt að senda á`;
-          if (sendBtn && !sendBtn.textContent.startsWith('Senda til')) sendBtn.textContent = `Senda á ${fmt(d.sendable)} viðtakendur`;
-          if (sendBtn) sendBtn.dataset.confirmClick = `Senda á ${d.sendable} viðtakendur?`;
         }).catch(() => {});
       return saving;
     };

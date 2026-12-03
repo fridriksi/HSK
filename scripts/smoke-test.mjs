@@ -399,13 +399,8 @@ try {
   await Promise.all([admin.waitForURL(/samskipti\/\d+$/), admin.click('button:has-text("Senda tölvupóst")')]);
   const campUrl = admin.url();
   await admin.fill('input[name=internal_name]', `Prufuútsending ${stamp}`);
-  await admin.fill('input[name=subject]', `Fréttabréf ${stamp}`);
-  await admin.click('[data-step-btn=vidtakendur]');
-  await admin.check(`input[name=aud_clubs][value="${campClub.id}"]`);
-  await admin.waitForFunction(() => /\d+ í hópi · \d+ hægt að senda á/.test(document.querySelector('[data-aud-count]').textContent), null, { timeout: 15000 });
-  const countText = await admin.textContent('[data-aud-count]');
-  // Kubbaritill: sniðmát valið, texti skrifaður beint í póstinn og hnappur bætt við úr hliðarstiku
-  await admin.click('[data-step-btn=honnun]');
+  // Kubbaritill er fyrsta skrefið: sniðmát valið, texti skrifaður beint í póstinn og kubbi bætt við úr hliðarstiku
+  ok(await admin.isVisible('[data-step=honnun]') && (await admin.textContent('.camp-stepper button')).includes('Hönnun'), 'Samskipti: ný útsending opnast í hönnun sem fyrsta skrefi');
   await admin.click('[data-tpl=tilkynning]');
   const textBlock = admin.locator('.eb-block', { has: admin.locator('.txt') }).first();
   await textBlock.click();
@@ -416,6 +411,12 @@ try {
   await admin.click('[data-back]');
   await admin.click('.eb-tile[data-new=divider]');
   ok(await admin.locator('.eb-block').count() === 6, 'Samskipti: sniðmát valið og kubbi bætt við í ritlinum');
+  await admin.click('[data-step-next]');
+  await admin.fill('input[name=subject]', `Fréttabréf ${stamp}`);
+  await admin.click('[data-step-next]');
+  await admin.check(`input[name=aud_clubs][value="${campClub.id}"]`);
+  await admin.waitForFunction(() => /\d+ í hópi · \d+ hægt að senda á/.test(document.querySelector('[data-aud-count]').textContent), null, { timeout: 15000 });
+  const countText = await admin.textContent('[data-aud-count]');
   await admin.click('[data-step-btn=senda]');
   await admin.waitForSelector('[data-step-btn=senda].on');
   await admin.waitForFunction(() => document.querySelector('[data-saved]')?.textContent.startsWith('Vistað'));
@@ -425,6 +426,13 @@ try {
   const [, inGroup, canSend] = countText.replace(/\./g, '').match(/(\d+) í hópi · (\d+) hægt/) || [];
   ok((await admin.textContent('.flash')).includes('Prufupóstur sendur') && Number(inGroup) >= 3 && Number(inGroup) - Number(canSend) >= 1,
     'Samskipti: viðtakendur taldir og prufupóstur sendur');
+  await admin.click('[data-step-btn=senda]');
+  await admin.check('input[name=when][value=later]');
+  const laterLabel = await admin.textContent('[data-send]');
+  const laterVisible = await admin.isVisible('input[name=scheduled_at]') && !!(await admin.inputValue('input[name=scheduled_at]'));
+  await admin.check('input[name=when][value=now]');
+  ok(laterVisible && laterLabel.startsWith('Tímasetja') && (await admin.textContent('[data-send]')).startsWith('Senda núna') && !(await admin.isVisible('input[name=scheduled_at]')),
+    'Samskipti: hægt að velja senda núna eða tímasetja');
   await Promise.all([admin.waitForURL(/nidurstodur/), admin.click('[data-send]')]);
   await admin.waitForTimeout(800);
   await admin.reload();

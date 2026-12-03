@@ -597,3 +597,13 @@ h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 18px; }
 
 .eb-mobile .eb-tools { right: -40px; }
 form.camp-editor.busy { opacity: .6; pointer-events: none; }
+.when-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.when-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.when-opt:has(input:checked) { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); background: var(--tint); }
+.when-opt input { margin-top: 3px; }
+.when-opt strong { display: block; }
+.when-opt small { display: block; color: var(--muted); font-size: .85rem; line-height: 1.35; margin-top: 2px; }
+.when-at { display: grid; gap: 4px; }
+.when-at[hidden] { display: none; }
+.when-at label { font-weight: 600; font-size: .9rem; }
+@media (max-width: 520px) { .when-choice { grid-template-columns: 1fr; } }

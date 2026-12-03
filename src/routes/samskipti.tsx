@@ -363,9 +363,9 @@ export function samskiptiRoutes(page: PageFn) {
     social.web = c.env.SITE_URL;
     const footerText = `Þú færð þennan póst því þú ert skráð/ur á póstlista ${unit === 'HSK' ? 'HSK' : unit + ' innan HSK'}.`;
     const steps: [string, string, boolean][] = [
+      ['honnun', 'Hönnun', content.blocks.length > 0],
       ['upplysingar', 'Upplýsingar', ready.subject],
       ['vidtakendur', 'Viðtakendur', ready.audience],
-      ['honnun', 'Hönnun', content.blocks.length > 0],
       ['senda', 'Yfirfara og senda', false],
     ];
     const canSend = ready.audience && ready.subject && ready.test;
@@ -375,7 +375,7 @@ export function samskiptiRoutes(page: PageFn) {
     );
     return page(c, k.internal_name || k.subject || 'Ný útsending', 'samskipti', (
       <form method="post" action={`/stjorn/samskipti/${k.id}/vista`} class="camp-editor" data-campaign={String(k.id)}
-        data-start-step={disabled ? 'senda' : !k.subject.trim() ? 'upplysingar' : 'honnun'}>
+        data-start-step={disabled ? 'senda' : 'honnun'}>
         <p class="crumbs"><a href="/stjorn/samskipti">Samskipti</a> / {k.internal_name || k.subject || 'Ný útsending'}</p>
         {msg && <div class="flash ok" role="status">{msg}</div>}
         {err && <div class="flash err" role="alert">{err}</div>}
@@ -408,7 +408,7 @@ export function samskiptiRoutes(page: PageFn) {
           ))}
         </nav>
 
-        <section class="camp-pane" data-step="upplysingar">
+        <section class="camp-pane" data-step="upplysingar" hidden>
           <div class="camp-card">
             <h2>Upplýsingar</h2>
             <div class="field"><label for="f_subject">Efnislína</label>
@@ -463,7 +463,7 @@ export function samskiptiRoutes(page: PageFn) {
           </div>
         </section>
 
-        <section class="camp-pane" data-step="honnun" hidden>
+        <section class="camp-pane" data-step="honnun">
           <input type="hidden" name="content_json" value={JSON.stringify(content)} data-eb-input />
           <div class="eb" data-eb data-unit={unit} data-social={JSON.stringify(social)} data-footer={footerText}
             data-news-url="/stjorn/samskipti/frettir.json" data-disabled={disabled ? '1' : '0'}>
@@ -483,23 +483,33 @@ export function samskiptiRoutes(page: PageFn) {
             <div class="camp-card">
               <h2>Yfirfara og senda</h2>
               <ul class="checklist">
+                {row(content.blocks.length > 0, 'Hönnun', content.blocks.length ? `${content.blocks.length} kubbar` : 'Ekkert efni', 'honnun')}
                 {row(ready.subject, 'Efnislína', k.subject || 'Vantar efnislínu', 'upplysingar')}
                 {row(true, 'Sendandi', unit, 'upplysingar')}
                 {row(ready.audience, 'Viðtakendur', audienceEmpty(a) ? 'Enginn hópur valinn' : `${fmtNum(counts.sendable)} fá póstinn (${fmtNum(counts.total)} í hópi)`, 'vidtakendur')}
-                {row(content.blocks.length > 0, 'Hönnun', content.blocks.length ? `${content.blocks.length} kubbar` : 'Ekkert efni', 'honnun')}
                 {row(ready.test, 'Prufupóstur', k.test_sent_at ? `Sendur ${dateTime(k.test_sent_at)}` : 'Sendu prufu áður en pósturinn fer á alla', 'senda')}
               </ul>
               <h3>Prufupóstur</h3>
               <p class="small">Sendu prufupóst, opnaðu hann og smelltu á tenglana áður en hann fer á alla.</p>
               <textarea name="test_emails" rows={2} placeholder="Allt að 5 netföng" aria-label="Netföng fyrir prufupóst">{user.email}</textarea>
               <button class="btn small ghost" formaction={`/stjorn/samskipti/${k.id}/prufa`} disabled={disabled}>Senda prufupóst</button>
-              <h3>Senda</h3>
-              <label class="check"><input type="radio" name="when" value="now" checked /> Senda núna</label>
-              <label class="check"><input type="radio" name="when" value="later" /> Tímasetja</label>
-              <input type="datetime-local" name="scheduled_at" aria-label="Sendingartími" />
+              <h3>Hvenær á pósturinn að fara?</h3>
+              <div class="when-choice" role="radiogroup" aria-label="Hvenær á að senda">
+                <label class="when-opt"><input type="radio" name="when" value="now" checked disabled={disabled} />
+                  <span><strong>Senda núna</strong><small>Pósturinn fer strax á alla viðtakendur.</small></span></label>
+                <label class="when-opt"><input type="radio" name="when" value="later" disabled={disabled} />
+                  <span><strong>Tímasetja</strong><small>Veldu dag og tíma. Hægt er að hætta við fram að sendingu.</small></span></label>
+              </div>
+              <div class="when-at" data-when-at hidden>
+                <label for="f_when_at">Sendingartími</label>
+                <input id="f_when_at" type="datetime-local" name="scheduled_at" disabled={disabled} />
+              </div>
               <div class="form-actions">
                 <button class="btn" formaction={`/stjorn/samskipti/${k.id}/senda`} disabled={disabled || !canSend} data-send
-                  data-confirm-click={`Senda á ${counts.sendable} viðtakendur?`}>{needsApproval ? 'Senda til samþykktar' : `Senda á ${fmtNum(counts.sendable)} viðtakendur`}</button>
+                  data-now-label={needsApproval ? 'Senda til samþykktar' : `Senda núna á ${fmtNum(counts.sendable)} viðtakendur`}
+                  data-count={String(counts.sendable)}
+                  data-later-label={needsApproval ? 'Senda til samþykktar' : `Tímasetja sendingu á ${fmtNum(counts.sendable)} viðtakendur`}
+                  data-confirm-click={`Senda á ${counts.sendable} viðtakendur?`}>{needsApproval ? 'Senda til samþykktar' : `Senda núna á ${fmtNum(counts.sendable)} viðtakendur`}</button>
               </div>
               {!canSend && <p class="muted small">Ljúktu atriðunum hér fyrir ofan fyrst.</p>}
               {needsApproval && <p class="muted small">Útsendingar félaga á fleiri en {APPROVAL_LIMIT} fara í samþykkt hjá HSK.</p>}
@@ -593,6 +603,7 @@ export function samskiptiRoutes(page: PageFn) {
     if (f.get('when') === 'later') {
       const at = String(f.get('scheduled_at') || '');
       if (!at) return back(c, k.id, 'Veldu tíma fyrir tímasetta sendingu.', true, 'senda');
+      if (at.replace('T', ' ') + ':00' <= nowIso().replace('T', ' ').slice(0, 19)) return back(c, k.id, 'Sendingartíminn er liðinn. Veldu tíma fram í tímann.', true, 'senda');
       await run(c.env.DB, "UPDATE campaigns SET status = 'timasett', scheduled_at = ?, approved_by = ?, updated_at = datetime('now') WHERE id = ?", at.replace('T', ' ') + ':00', user.id, k.id);
       return back(c, k.id, `Útsending tímasett ${dateTime(at.replace('T', ' '))}.`, false, 'senda');
     }

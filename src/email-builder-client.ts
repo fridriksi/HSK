@@ -39,6 +39,32 @@ if (form) {
   const currentStep = () => btns.find((b) => b.classList.contains('on'))?.dataset.stepBtn ?? keys[0];
   show(location.hash.slice(1) || form.dataset.startStep || keys[0], false);
 
+  // Senda núna eða tímasetja
+  const sendBtn = form.querySelector<HTMLButtonElement>('[data-send]');
+  const whenAt = form.querySelector<HTMLElement>('[data-when-at]');
+  const atInput = whenAt?.querySelector<HTMLInputElement>('input');
+  const locked = atInput?.disabled ?? true;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const localIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const syncWhen = () => {
+    const later = form.querySelector<HTMLInputElement>('[name=when][value=later]')?.checked ?? false;
+    if (whenAt) whenAt.hidden = !later;
+    if (atInput) {
+      atInput.required = later;
+      if (!locked) atInput.disabled = !later;
+      atInput.min = localIso(new Date(Date.now() + 5 * 60000));
+      if (later && !atInput.value) { const d = new Date(Date.now() + 3600000); d.setMinutes(0); atInput.value = localIso(d); }
+    }
+    if (sendBtn) {
+      sendBtn.textContent = (later ? sendBtn.dataset.laterLabel : sendBtn.dataset.nowLabel) ?? sendBtn.textContent;
+      const at = later && atInput?.value ? new Date(atInput.value).toLocaleString('is-IS', { dateStyle: 'long', timeStyle: 'short' }) : '';
+      sendBtn.dataset.confirmClick = later ? `Tímasetja sendingu ${at}?` : `Senda núna á ${sendBtn.dataset.count ?? ''} viðtakendur?`;
+    }
+  };
+  form.querySelectorAll<HTMLInputElement>('[name=when]').forEach((r) => r.addEventListener('change', syncWhen));
+  atInput?.addEventListener('change', syncWhen);
+  syncWhen();
+
   // Forskoðun í síðasta skrefi: tölva / sími
   const frame = form.querySelector<HTMLIFrameElement>('.camp-preview');
   // Yfirlitið í síðasta skrefi er reiknað á þjóninum: ef eitthvað breyttist er vistað og síðan endurhlaðin
