@@ -1,5 +1,19 @@
 // Vefumsjón HSK: ritill, upphleðsla með sjálfvirkri minnkun mynda, albúm og staðfestingar
 (() => {
+  // Valmynd í síma: opna/loka
+  const side = document.querySelector('.side');
+  const toggle = document.querySelector('[data-side-toggle]');
+  if (side && toggle) {
+    const set = (open) => {
+      side.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.querySelector('.label').textContent = open ? 'Loka' : 'Valmynd';
+    };
+    toggle.addEventListener('click', () => set(!side.classList.contains('open')));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && side.classList.contains('open')) { set(false); toggle.focus(); } });
+    document.addEventListener('click', (e) => { if (side.classList.contains('open') && !side.contains(e.target)) set(false); });
+  }
+
   const MAX_SIDE = 2000;   // lengsta hlið myndar eftir minnkun
   const QUALITY = 0.85;
 

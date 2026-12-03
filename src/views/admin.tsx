@@ -27,7 +27,13 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
         {user ? (
           <div class="admin">
             <aside class="side">
-              <a class="side-brand" href="/stjorn"><img src="/img/hsk-merki.svg" alt="" width="28" />Vefumsjón HSK</a>
+              <div class="side-top">
+                <a class="side-brand" href="/stjorn"><img src="/img/hsk-merki.svg" alt="" width="28" />Vefumsjón HSK</a>
+                <button type="button" class="side-toggle" aria-expanded="false" aria-controls="side-menu" data-side-toggle>
+                  <span class="bars" aria-hidden="true"></span><span class="label">Valmynd</span>
+                </button>
+              </div>
+              <div class="side-menu" id="side-menu">
               <nav>
                 {staff ? (
                   // Raðað eftir sömu fjórum hlutum og aðalvalmynd vefsins
@@ -97,6 +103,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                   </form>
                 )}
                 <div><a href="/stjorn/adgangur">Lykilorð</a> · <a href="/" target="_blank">Skoða vef</a> · <form method="post" action="/stjorn/utskra" class="inline"><button class="linklike">Skrá út</button></form></div>
+              </div>
               </div>
             </aside>
             <main class="main">
