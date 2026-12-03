@@ -1072,11 +1072,13 @@ app.get('/umsoknir/uthlutun/ny', async (c) => {
           ))}</div>
         </>
       ) : (
+        <>
+        <p class="lead">{k.help}{k.applications && ' Félögin velja úthlutunina í umsóknarforminu á vefnum á meðan hún er opin.'}</p>
         <form method="post" action="/stjorn/umsoknir/uthlutun" class="edit-form">
-          <p class="lead">{k.help}{k.applications && ' Félögin velja úthlutunina í umsóknarforminu á vefnum á meðan hún er opin.'}</p>
           <RoundFields r={{ kind, year, deadline: k.deadline ? `${year}-${k.deadline}` : null, award_date: k.award ? `${year}-${k.award}` : null }} />
           <div class="form-actions"><button class="btn">Stofna úthlutun</button><a class="btn ghost cancel" href="/stjorn/umsoknir/uthlutun/ny" data-back>Til baka</a></div>
         </form>
+        </>
       )}
     </>
   ));

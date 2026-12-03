@@ -451,3 +451,10 @@ html { scrollbar-gutter: stable; }
 .round-move select { padding: 6px 8px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; }
 .round-table input.amount[readonly] { background: var(--tint); color: var(--muted); }
 .panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Hógværir tenglar í efni vefumsjónar (eins og á vefnum): dökkur texti, blár og undirstrikaður við bendingu.
+   Hnappar, flipar og aðrir tenglar með eigin klasa halda sínu útliti. */
+.main a:not([class]) { color: var(--ink); text-decoration: none; }
+.main a:not([class]):hover, .main a:not([class]):focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.main .tbl a:not([class]) strong, .main .tbl td > a:not([class]):first-child { font-weight: 700; }
+h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 18px; }
