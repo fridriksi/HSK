@@ -25,7 +25,7 @@ import { raw } from 'hono/html';
 import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../record-books';
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
-import { refreshEntries, stripKennitolur } from '../result-entries';
+import { preToTables, refreshEntries, stripKennitolur } from '../result-entries';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
 
@@ -1987,7 +1987,7 @@ async function saveItem(c: Context<AppEnv>, t: ContentType, id: number | null) {
   }
   // Ný færsla í lista sem raðað er með því að draga fer aftast
   if (t.dragSort && !id) data.sort = ((await one<{ s: number }>(db, `SELECT coalesce(max(sort), 0) + 1 AS s FROM ${t.table}`))?.s ?? 1);
-  if (t.table === 'results' && typeof data.body === 'string') data.body = stripKennitolur(data.body);
+  if (t.table === 'results' && typeof data.body === 'string') data.body = preToTables(stripKennitolur(data.body));
   const cols = Object.keys(data);
   const hasUpdated = ['news', 'events', 'results', 'records', 'clubs', 'committees', 'documents', 'sponsors', 'albums'].includes(t.table);
   if (id) {

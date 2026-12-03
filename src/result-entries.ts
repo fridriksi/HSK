@@ -304,7 +304,11 @@ function matchLine(cells: string[], club: (s: string) => ClubRef | null): Omit<R
   let a = '', b = '', score = '', rest: string[] = [];
   for (let i = 0; i < c.length; i++) {
     const m = c[i].match(/^(?:\d+\.?\s+)?(.+?)\s+[-–]\s+(.+?)(?:\s+(\d{1,3}\s*[-–:]\s*\d{1,3}))?$/);
-    if (m && team(m[1]) && team(m[2].replace(/\s+\d{1,3}\s*[-–:]\s*\d{1,3}$/, ''))) { a = m[1]; b = m[2]; score = m[3] ?? ''; rest = c.slice(i + 1); break; }
+    if (m) {
+      const tail = m[2].match(/^(.*?)\s+(\d{1,3}\s*[-–:]\s*\d{1,3})$/);
+      const bb = tail ? tail[1] : m[2];
+      if (team(m[1]) && team(bb)) { a = m[1]; b = bb; score = m[3] ?? tail?.[2] ?? ''; rest = c.slice(i + 1); break; }
+    }
     if (/^[-–]$/.test(c[i + 1] ?? '') && c[i + 2] && team(c[i]) && team(c[i + 2])) { a = c[i]; b = c[i + 2]; rest = c.slice(i + 3); break; }
   }
   if (!a) return null;
@@ -313,7 +317,8 @@ function matchLine(cells: string[], club: (s: string) => ClubRef | null): Omit<R
     score = sc[sc.length - 1] ?? '';
   }
   if (!score) return null;
-  const A = team(a)!, B = team(b)!;
+  const A = team(a), B = team(b);
+  if (!A || !B) return null;
   a = a.replace(/^\d+\.?\s+/, '').trim();
   return { place: null, name: `${a} – ${b}`, partner: b, club: a, clubId: A.id, opponentId: B.id, perf: score.replace(/\s+/g, ''), born: null, kind: 'match' };
 }
@@ -428,4 +433,161 @@ export function linkNames(html: string, names: string[], href: (name: string) =>
     if (part.startsWith('<')) { if (/^<a[\s>]/i.test(part)) inLink = true; else if (/^<\/a>/i.test(part)) inLink = false; return part; }
     return inLink ? part : part.replace(re, (m) => `<a class="athlete-link" href="${href(m)}">${m}</a>`);
   }).join('');
+}
+
+// ---------- Texti með föstum dálkum (úr mótaforritum) → töflur ----------
+const HEAD_WORDS = /^(place|lane|athlete|club\/school|team|bib|react\.?|result|wind|attempts|total|rank|stig|sæti|árangur|vindur|k\.?nr\.?|nafn|f\.?ár|félag|riðill|röð|keppnisnr\.?|aldur|ára|lið|lokatími|tími|skóli|p\.?b\.?|a\.?b\.?|braut)$/i;
+const LABEL: Record<string, string> = {
+  place: 'Sæti', rank: 'Sæti', lane: 'Braut', athlete: 'Keppandi', 'club/school': 'Félag', team: 'Félag', result: 'Árangur', total: 'Samtals',
+  wind: 'Vindur', attempts: 'Tilraunir', 'react.': 'Viðbragð', bib: 'Nr.',
+};
+
+function isHeaderLine(l: string): boolean {
+  const words = l.trim().split(/\s+/);
+  const known = words.filter((w) => HEAD_WORDS.test(w)).length;
+  return words.length >= 2 && known >= 2 && (known >= words.length * 0.5 || words.some((w) => /^(nafn|place|athlete|keppandi)$/i.test(w)));
+}
+
+/** Dálkar fundnir þar sem bil er í öllum línum á sama stað */
+function columns(rows: string[]): [number, number][] {
+  const max = Math.max(...rows.map((r) => r.length));
+  const filled: boolean[] = new Array(max).fill(false);
+  for (const r of rows) for (let i = 0; i < r.length; i++) if (r[i] !== ' ') filled[i] = true;
+  const cols: [number, number][] = [];
+  let s = -1;
+  for (let i = 0; i <= max; i++) {
+    if (i < max && filled[i]) { if (s < 0) s = i; } else if (s >= 0) { cols.push([s, i]); s = -1; }
+  }
+  return cols;
+}
+
+function tableFromBlock(header: string, data: string[]): string | null {
+  if (!data.length) return null;
+  let cols = columns(data);
+  if (data.length < 3) {
+    // Of fáar línur til að treysta sameiginlegum bilum: dálkar eftir tveimur eða fleiri bilum
+    const spans: [number, number][] = [];
+    const re = /\S+(?: \S+)*/g; let m: RegExpExecArray | null;
+    while ((m = re.exec(data[0]))) spans.push([m.index, m.index + m[0].length]);
+    cols = spans;
+  }
+  // Fyrirsagnarorð raðast á dálkana; dálkur án fyrirsagnar sameinast þeim á undan (t.d. nafn sem klofnaði)
+  const hw: { s: number; e: number; t: string }[] = [];
+  { const re = /\S+/g; let m: RegExpExecArray | null; while ((m = re.exec(header))) {
+    const prev = hw[hw.length - 1];
+    // „1. umf“, „næst best“: orð með einu bili á milli eru ein fyrirsögn nema bæði séu þekkt dálkaheiti
+    if (prev && m.index - prev.e === 1 && !(HEAD_WORDS.test(prev.t.split(' ').pop()!) && HEAD_WORDS.test(m[0]))) { prev.e = m.index + m[0].length; prev.t += ' ' + m[0]; }
+    else hw.push({ s: m.index, e: m.index + m[0].length, t: m[0] });
+  } }
+  const labels: string[][] = cols.map(() => []);
+  for (const w of hw) {
+    let best = -1, bestD = Infinity;
+    cols.forEach(([s, e], i) => {
+      const d = w.e <= s ? s - w.e : w.s >= e ? w.s - e + 1 : 0;
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    // Fyrirsögn yfir dálki sem er tómur í öllum línum (t.d. Bib, React.) fellur niður
+    if (best >= 0 && (bestD <= 3 || !HEAD_WORDS.test(w.t))) labels[best].push(w.t);
+  }
+  const merged: { s: number; e: number; label: string[] }[] = [];
+  cols.forEach(([s, e], i) => {
+    if (!labels[i].length && merged.length) { merged[merged.length - 1].e = e; return; }
+    merged.push({ s, e, label: labels[i] });
+  });
+  // Dálkur með fleiri en einu fyrirsagnarorði sem eru bæði þekkt orð (t.d. „K.nr. Nafn“): halda því sem lýsir nafni
+  const cut = (line: string) => merged.map((c, i) => line.slice(c.s, i + 1 < merged.length ? merged[i + 1].s : undefined).trim());
+  let body = data.map(cut).map((r) => r.map((c) => c.replace(/\s*#(NUM|VALUE|DIV\/0|REF|N\/A)!?/gi, '').trim()));
+  // Dálkur með tveimur þekktum fyrirsögnum („Sæti Árangur“) er klofinn ef gögnin klofna eins
+  for (let i = merged.length - 1; i >= 0; i--) {
+    const known = merged[i].label.filter((w) => HEAD_WORDS.test(w));
+    if (known.length < 2 || known.some((w) => /^nafn$/i.test(w))) continue;
+    const cells = body.map((r) => r[i]).filter(Boolean);
+    const fits = (c: string) => { const t = c.split(/\s+/); return t.length === known.length && t.slice(0, -1).every((x) => /^\d{1,3}\.?$/.test(x)); };
+    if (cells.length && cells.filter(fits).length >= cells.length * 0.8) {
+      body = body.map((r) => { const parts = r[i] ? r[i].split(/\s+/) : []; const fill = parts.length === known.length ? parts : [...new Array(known.length - 1).fill(''), r[i]]; return [...r.slice(0, i), ...fill, ...r.slice(i + 1)]; });
+      merged.splice(i, 1, ...known.map((w) => ({ s: merged[i].s, e: merged[i].e, label: [w] })));
+    } else {
+      // annars gildir sú fyrirsögn sem stendur næst gögnunum (hinar eru yfir tómum dálkum)
+      const nm = known[known.length - 1];
+      merged[i] = { ...merged[i], label: [nm] };
+    }
+  }
+  let head = merged.map((c) => {
+    const known = c.label.filter((w) => HEAD_WORDS.test(w));
+    const t = (known.length > 1 && known.some((w) => /^nafn$/i.test(w)) ? 'Nafn' : c.label.join(' '));
+    return LABEL[t.toLowerCase()] ?? t;
+  });
+  // Nafn keppanda: „Jón Jónsson (2012) ISL FH“ → nafn, fæðingarár og félag
+  const ni = head.findIndex((h) => /^(keppandi|nafn)$/i.test(h));
+  const ci = head.findIndex((h) => /^félag$/i.test(h));
+  if (ni >= 0) {
+    const years: string[] = [];
+    body = body.map((r) => {
+      const m = r[ni].match(/^(.*?)\s*\((\d{4})\)…?\s*(?:ISL|ÍSL)?\s*(.*)$/);
+      if (!m) { years.push(''); return r; }
+      const out = [...r];
+      out[ni] = m[1].replace(/…$/, '').trim();
+      years.push(m[2]);
+      if (m[3] && ci >= 0 && !out[ci]) out[ci] = m[3];
+      return out;
+    });
+    if (years.some(Boolean) && !head.some((h) => /^f\.?ár$/i.test(h))) {
+      head = [...head.slice(0, ni + 1), 'F.ár', ...head.slice(ni + 1)];
+      body = body.map((r, i) => [...r.slice(0, ni + 1), years[i], ...r.slice(ni + 1)]);
+    }
+  }
+  // Tómir dálkar hverfa
+  const keep = head.map((_, i) => body.some((r) => r[i]));
+  head = head.filter((_, i) => keep[i]);
+  body = body.map((r) => r.filter((_, i) => keep[i]));
+  if (head.length < 2) return null;
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return '<table>' + [head, ...body].map((r) => '<tr>' + r.map((c) => `<td>${esc(c)}</td>`).join('') + '</tr>').join('') + '</table>';
+}
+
+function headingLine(l: string): string {
+  if (/^\s*(bls\s*:|blaðsíða)/i.test(l)) return '';
+  const t = l.trim().replace(/\d\d\/\d\d\/\d{4},?\s*\d\d?:\d\d\s*[AP]M\s*·?\s*/g, '').replace(/Wind:\s*/g, 'Vindur ').replace(/\s{2,}/g, ' · ').trim().replace(/·\s*$/, '').trim();
+  return t;
+}
+
+/** Breytir <pre>-blokkum með dálkafyrirsögnum í töflur. Blokkir án fyrirsagna haldast óbreyttar. */
+export function preToTables(html: string): string {
+  return html.replace(/<pre>([\s\S]*?)<\/pre>/g, (whole, inner: string) => {
+    const lines = decode(inner.replace(/<[^>]+>/g, '')).replace(/\t/g, '    ').split('\n').map((l) => l.replace(/\s+$/, ''));
+    if (!lines.some(isHeaderLine)) return whole;
+    const out: string[] = [];
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let i = 0;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (!l.trim()) { i++; continue; }
+      if (isHeaderLine(l)) {
+        const data: string[] = [];
+        let j = i + 1;
+        while (j < lines.length && !lines[j].trim()) j++; // autt bil á milli fyrirsagnar og gagna
+        while (j < lines.length && lines[j].trim() && !isHeaderLine(lines[j])) data.push(lines[j++]);
+        // Tilraunalínur („1,35/-;1,40/o;…“) fylgja keppandanum á undan í sérdálki
+        const series: string[] = [];
+        const rowsOnly: string[] = [];
+        for (const d of data) {
+          if (/^\s*[\d,.]+\/[a-z-]*;/i.test(d) && rowsOnly.length) series[rowsOnly.length - 1] = d.trim().replace(/;$/, '').replace(/;/g, ' ');
+          else rowsOnly.push(d);
+        }
+        let t = tableFromBlock(l, rowsOnly);
+        if (t && series.length) {
+          let k = 0;
+          t = t.replace(/<tr>(.*?)<\/tr>/g, (m0, inner: string) => `<tr>${inner}<td>${k++ === 0 ? 'Tilraunir' : esc(series[k - 2] ?? '')}</td></tr>`);
+        }
+        if (t) out.push(t);
+        else out.push('<pre>' + esc([l, ...data].join('\n')) + '</pre>');
+        i = j;
+        continue;
+      }
+      const h = headingLine(l);
+      if (h) out.push(h.length < 140 ? `<p><strong>${esc(h)}</strong></p>` : `<p>${esc(h)}</p>`);
+      i++;
+    }
+    return out.join('');
+  });
 }
