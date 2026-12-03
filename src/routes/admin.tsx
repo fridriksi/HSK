@@ -1016,7 +1016,7 @@ const RoundsPanel = ({ rounds }: { rounds: RoundStats[] }) => (
             <tr>
               <td><a href={`/stjorn/umsoknir/uthlutun/${r.id}`}><strong>{r.title}</strong></a>
                 <div class="muted small">{r.deadline ? `Umsóknir berist fyrir ${dateLong(r.deadline)}` : ROUND_KINDS[r.kind]?.label}{r.award_date && ` · úthlutað ${dateLong(r.award_date)}`}</div></td>
-              <td>{r.apps}{r.pending > 0 && <div class="muted small">{r.pending} óafgreiddar</div>}</td>
+              <td>{r.apps === 0 ? <span class="muted">Engar</span> : <>{r.apps} {r.apps % 10 === 1 && r.apps % 100 !== 11 ? 'umsókn' : 'umsóknir'}{r.pending > 0 && <div class="muted small">{r.pending === r.apps ? (r.apps === 1 ? 'óafgreidd' : 'allar óafgreiddar') : `þar af ${r.pending} óafgreidd${r.pending % 10 === 1 && r.pending % 100 !== 11 ? '' : 'ar'}`}</div>}</>}</td>
               <td class="num">{r.budget ? kr(r.budget) : '—'}</td>
               <td class="num">{kr(r.granted)}</td>
               <td class={`num${left < 0 ? ' over' : ''}`}>{r.budget ? kr(left) : '—'}</td>
