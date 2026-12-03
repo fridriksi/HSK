@@ -1037,11 +1037,11 @@ const RoundFields = ({ r }: { r: Partial<GrantRound> & { kind: string; year: num
       <input type="hidden" name="kind" value={r.kind} />
       <div class="field wide"><label for="title">Heiti úthlutunar</label><input id="title" name="title" value={r.title ?? `${k.label} ${r.year}`} required /></div>
       <div class="field"><label for="year">Ár</label><input id="year" name="year" inputmode="numeric" value={String(r.year)} required /></div>
-      <div class="field"><label for="budget">Upphæð til úthlutunar (kr.)</label><input id="budget" name="budget" inputmode="numeric" value={r.budget ? String(r.budget) : ''} placeholder="T.d. 2.000.000" /></div>
+      <div class="field"><label for="budget">Upphæð til úthlutunar (kr.)</label><input id="budget" name="budget" inputmode="numeric" data-kr value={r.budget ? String(r.budget) : ''} placeholder="T.d. 2.000.000" /></div>
       {k.applications && <div class="field"><label for="deadline">Umsóknir þurfa að berast fyrir</label><input id="deadline" name="deadline" type="date" value={r.deadline ?? ''} /><small class="muted">Formið á vefnum lokast sjálfkrafa þennan dag.</small></div>}
       <div class="field"><label for="award_date">Úthlutunardagur</label><input id="award_date" name="award_date" type="date" value={r.award_date ?? ''} /></div>
       {r.kind === 'landsmot' && (
-        <div class="field"><label for="prev_income">Heildartekjur sjóðsins síðastliðið ár (kr.)</label><input id="prev_income" name="prev_income" inputmode="numeric" value={r.prev_income ? String(r.prev_income) : ''} required />
+        <div class="field"><label for="prev_income">Heildartekjur sjóðsins síðastliðið ár (kr.)</label><input id="prev_income" name="prev_income" inputmode="numeric" data-kr value={r.prev_income ? String(r.prev_income) : ''} required />
           <small class="muted">Úthlutunin má ekki vera hærri en 1/3 af þessari upphæð{r.prev_income ? ` (${kr(Math.floor(r.prev_income / 3))})` : ''}.</small></div>
       )}
       <div class="field"><label for="status">Staða</label><select id="status" name="status">
@@ -1153,7 +1153,7 @@ app.get('/umsoknir/uthlutun/:id{[0-9]+}', async (c) => {
                       <option value="" selected={a.decision === ''}>Óafgreidd</option>
                       <option value="samthykkt" selected={a.decision === 'samthykkt'}>Samþykkt</option>
                       <option value="hafnad" selected={a.decision === 'hafnad'}>Hafnað</option></select></td>
-                    <td class="num"><input name="amount" inputmode="numeric" aria-label="Veitt upphæð" class="amount" data-amount data-asked={String(asked)}
+                    <td class="num"><input name="amount" inputmode="numeric" data-kr aria-label="Veitt upphæð" class="amount" data-amount data-asked={String(asked)}
                       value={a.decision === 'samthykkt' ? String(a.award_amount) : ''} placeholder={asked ? fmtNum(asked) : ''} /></td>
                   </tr>
                 );
@@ -1175,7 +1175,7 @@ app.get('/umsoknir/uthlutun/:id{[0-9]+}', async (c) => {
         <p class="muted">Stjórn sjóðsins er heimilt að veita styrki vegna framúrskarandi árangurs einstaklinga og liða, án þess að umsókn hafi borist (9. gr.).</p>
         <div class="form-grid">
           <div class="field"><label for="s_recipient">Styrkþegi</label><input id="s_recipient" name="recipient" required placeholder="Einstaklingur, lið eða félag" /></div>
-          <div class="field"><label for="s_amount">Upphæð (kr.)</label><input id="s_amount" name="amount" inputmode="numeric" required /></div>
+          <div class="field"><label for="s_amount">Upphæð (kr.)</label><input id="s_amount" name="amount" inputmode="numeric" data-kr required /></div>
           <div class="field wide"><label for="s_project">Tilefni (eins og það birtist á vefnum)</label><input id="s_project" name="project" required placeholder="T.d. Norðurlandameistari í glímu" /></div>
         </div>
         <div class="form-actions"><button class="btn ghost">Bæta við styrk</button></div>
@@ -1404,7 +1404,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
   const awardFields = (
     <div class="form-grid">
       <div class="field"><label for="award_recipient">Styrkþegi</label><input id="award_recipient" name="award_recipient" value={r.award_recipient || d.felag} required /></div>
-      <div class="field"><label for="award_amount">Veitt upphæð (kr.)</label><input id="award_amount" name="award_amount" inputmode="numeric" value={String(r.award_amount || Number(String(d.upphaed || '0').replace(/\D/g, '')) || '')} required /></div>
+      <div class="field"><label for="award_amount">Veitt upphæð (kr.)</label><input id="award_amount" name="award_amount" inputmode="numeric" data-kr value={String(r.award_amount || Number(String(d.upphaed || '0').replace(/\D/g, '')) || '')} required /></div>
       <div class="field wide"><label for="award_project">Verkefni (eins og það birtist á vefnum)</label><input id="award_project" name="award_project" value={r.award_project || d.verkefni} required /></div>
       {round ? (
         <div class="field wide"><label>Úthlutun</label><p><a href={`/stjorn/umsoknir/uthlutun/${round.id}`}>{round.title}</a> <span class="muted small">(ár og tegund úthlutunar koma úr henni)</span></p></div>

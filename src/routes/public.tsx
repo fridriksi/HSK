@@ -931,7 +931,7 @@ const GrantForm = ({ fields, intro, values = {}, error, rounds = [] }: { fields:
             </div>
           );
           case 'file': input = <input id={id} name={f.name} type="file" required={f.required} accept=".pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.jpg,.jpeg,.png" />; break;
-          default: input = <input id={id} name={f.name} type={f.type === 'number' ? 'text' : (f.type ?? 'text')} inputmode={f.type === 'number' || f.name === 'kennitala' ? 'numeric' : undefined} value={values[f.name] ?? ''} required={f.required} />;
+          default: input = <input id={id} name={f.name} type={f.type === 'number' ? 'text' : (f.type ?? 'text')} inputmode={f.type === 'number' || f.name === 'kennitala' ? 'numeric' : undefined} data-kr={f.type === 'number' ? true : undefined} value={values[f.name] ?? ''} required={f.required} />;
         }
         return (
           <div class={'gf' + (f.half ? ' half' : '')}>

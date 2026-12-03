@@ -856,7 +856,7 @@ document.querySelectorAll('form[data-round-form]').forEach((form) => {
       const dec = row.querySelector('[data-decision]').value;
       const input = row.querySelector('[data-amount]');
       // Samþykkt án upphæðar: sótt upphæð er notuð
-      if (dec === 'samthykkt' && !input.value && num(input.dataset.asked)) input.value = String(num(input.dataset.asked));
+      if (dec === 'samthykkt' && !input.value && num(input.dataset.asked)) input.value = krStr(num(input.dataset.asked));
       // readOnly (ekki disabled) svo allir reitir sendist og raðist rétt við umsóknirnar
       input.readOnly = dec !== 'samthykkt';
       if (dec !== 'samthykkt') input.value = '';
@@ -872,3 +872,21 @@ document.querySelectorAll('form[data-round-form]').forEach((form) => {
   form.addEventListener('change', update);
   update();
 });
+
+// Upphæðir: þúsundapunktar settir inn um leið og skrifað er (200000 → 200.000)
+const krStr = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fmtKr = (el) => {
+  const pos = el.selectionStart ?? el.value.length;
+  const before = el.value.slice(0, pos).replace(/\D/g, '').length;
+  const digits = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const out = krStr(digits);
+  if (out === el.value) return;
+  el.value = out;
+  if (document.activeElement === el) {
+    let i = 0, n = 0;
+    while (i < out.length && n < before) { if (/\d/.test(out[i])) n++; i++; }
+    el.setSelectionRange(i, i);
+  }
+};
+document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('input[data-kr]')) fmtKr(e.target); }, true);
+document.querySelectorAll('input[data-kr]').forEach(fmtKr);
