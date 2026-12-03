@@ -172,9 +172,17 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 .multi-opts { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 10px 30px -12px rgba(1, 39, 154, .3); padding: 6px 0; }
 .multi-opts .check { display: flex; gap: 8px; align-items: center; padding: 6px 12px; font-weight: 400; cursor: pointer; }
 .multi-opts .check:hover { background: var(--tint); }
-.subtabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 4px 0 14px; }
-.subtabs a { padding: 8px 0; border-bottom: 3px solid transparent; color: var(--ink); text-decoration: none; font-weight: 600; }
+.subtabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 4px 0 14px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs a { flex: none; white-space: nowrap; padding: 8px 0; border-bottom: 3px solid transparent; color: var(--ink); text-decoration: none; font-weight: 600; }
 .subtabs a.on { color: var(--blue); border-bottom-color: var(--blue); }
+@media (max-width: 700px) {
+  .subtabs { gap: 6px; border-bottom: 0; margin: 4px -16px 16px; padding: 2px 16px 4px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .subtabs.at-end { -webkit-mask-image: none; mask-image: none; }
+  .subtabs a { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: .95rem; }
+  .subtabs a.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+}
 .filter-bar { align-items: flex-end; gap: 12px; }
 .fb-field { display: grid; gap: 4px; min-width: 0; }
 .fb-field label { font-weight: 600; font-size: .9rem; }

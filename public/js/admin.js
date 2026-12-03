@@ -1,5 +1,13 @@
 // Vefumsjón HSK: ritill, upphleðsla með sjálfvirkri minnkun mynda, albúm og staðfestingar
 (() => {
+  // Flipastikur í síma: virki flipinn sýnilegur og dofnun hverfur þegar komið er á enda
+  document.querySelectorAll('.subtabs').forEach((bar) => {
+    const on = bar.querySelector('a.on');
+    if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2;
+    const edge = () => bar.classList.toggle('at-end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 4);
+    bar.addEventListener('scroll', edge, { passive: true }); edge();
+  });
+
   // Valmynd í síma: opna/loka
   const side = document.querySelector('.side');
   const toggle = document.querySelector('[data-side-toggle]');
