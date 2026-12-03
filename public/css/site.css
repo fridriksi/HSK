@@ -668,4 +668,4 @@ table.data td:first-child > a { font-weight: 600; }
 .podium-list { list-style: none; padding: 0; margin: 10px 0 14px; }
 .podium-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .podium-list small { grid-column: 2; color: var(--muted); }
-.grant + .grant-awards { margin-top: 40px; }
+.grant + .grant-awards { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
