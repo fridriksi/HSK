@@ -111,8 +111,11 @@ function trimName(s: string, club?: (s: string) => ClubRef | null): { name: stri
   // Erlent nafn með félagi aftast: „Gerda Cernova Dímon“
   if (last < 0 && club && words.length >= 3 && club(words[words.length - 1]))
     return { name: words.slice(0, -1).join(' '), tail: words[words.length - 1] };
-  if (last > 0 && last < words.length - 1 && words.length - 1 - last <= 3 && !/^(og|&|-|–|\/)$/.test(words[last + 1]))
-    return { name: words.slice(0, last + 1).join(' '), tail: words.slice(last + 1).join(' ') };
+  const tailText = words.slice(last + 1).join(' ');
+  // Það sem stendur aftan við föðurnafn er félag ef það er þekkt félag, skammstöfun eða í hástöfum (annars ættarnafn, t.d. Waagfjörð)
+  const looksClub = (t: string) => (club && !!club(t)) || /\.$/.test(t) || t.length <= 5 || t === t.toUpperCase();
+  if (last > 0 && last < words.length - 1 && words.length - 1 - last <= 3 && !/^(og|&|-|–|\/)$/.test(words[last + 1]) && looksClub(tailText))
+    return { name: words.slice(0, last + 1).join(' '), tail: tailText };
   return { name: words.join(' '), tail: '' };
 }
 
