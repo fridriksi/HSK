@@ -519,9 +519,11 @@ def main():
     n_res = 0
     for gid in files('urslit_grein'):
         block = main_block(read(f'urslit_grein/{gid}') or '')
-        h = re.search(r'Úrslit\s*-\s*([^<]+)<', block)
+        # Heiti greinar úr texta síðunnar (ekki úr title-eigindi tengils, sem getur innihaldið sama texta)
+        h = re.search(r'>\s*Úrslit\s*-\s*([^<"]+)<', block)
         sport_name = h.group(1).strip() if h else ''
         sport = guess_sport(sport_name) or sport_name
+        sport = {'Judó': 'Júdó'}.get(sport, sport)
         for cells in table_rows(block):
             if len(cells) < 3:
                 continue
@@ -536,7 +538,7 @@ def main():
             body = f'<p>Staður: {html.escape(place)}</p>' if place else ''
             sql.append(f"INSERT INTO results (title,date,sport,body,attachment,status,legacy_id) VALUES ({q(title)},{q(d)},{q(sport)},{q(body)},{q(link)},'published',{int(gid)});")
             n_res += 1
-        redirects[f'urslitin:{gid}'] = f'/mot/urslit?grein={sport}'
+        redirects[f'urslitin:{gid}'] = f'/mot/urslit?grein={sport}' if sport else '/mot/urslit'
     report.append(f'Úrslit: {n_res}')
 
     # ---- Viðburðir og mót ----

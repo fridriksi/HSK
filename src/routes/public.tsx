@@ -514,7 +514,7 @@ app.get('/urslit/:id{[0-9]+}', async (c) => {
       <div class="wrap article-body wide">
         <p class="meta">{dateLong(r.date)}{r.sport && <> · {r.sport}</>}{r.event_id && <> · <a href={'/vidburdur/' + r.event_id}>Um mótið</a></>}</p>
         <div class="table-wrap"><Prose html={r.body} /></div>
-        {r.attachment && <p><a class="btn ghost" href={r.attachment}><Icon name="file" />Úrslit í skjali</a></p>}
+        {r.attachment && <p><a class="btn ghost" href={r.attachment}><Icon name="file" />{r.body.includes('class="urslit"') ? 'Upprunalega skjalið' : 'Úrslit í skjali'}</a></p>}
       </div>
     </article>
   ));

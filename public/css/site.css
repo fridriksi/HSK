@@ -611,3 +611,15 @@ details.record[open] { padding-bottom: 12px; }
 .office-cards strong { font-size: 1.05rem; }
 .office-cards .oc-big { font-size: 1.3rem; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .office-cards .oc-big:hover { text-decoration: underline; }
+
+/* Úrslit sem lesin voru úr skjölum (Word, Excel, PDF) */
+.urslit { margin-top: 8px; }
+.urslit h2 { font-size: 1.35rem; margin: 1.6em 0 .4em; }
+.urslit h3 { font-size: 1.12rem; margin: 1.4em 0 .4em; }
+.urslit p { margin: .35em 0; }
+.urslit table { display: block; overflow-x: auto; max-width: 100%; width: max-content; min-width: 0; border-collapse: collapse; font-size: .92rem; margin: .6em 0 1.4em; }
+.urslit td, .urslit th { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; white-space: nowrap; }
+.urslit tr:first-child td { background: var(--tint); font-weight: 700; }
+.urslit tr:nth-child(even) td { background: #fafbfe; }
+.urslit tr:first-child:nth-child(even) td { background: var(--tint); }
+.urslit pre { font: .84rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--tint); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; white-space: pre; margin: .6em 0 1.2em; }
