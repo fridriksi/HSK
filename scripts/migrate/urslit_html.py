@@ -150,6 +150,10 @@ def from_text(txt: str) -> str:
             width = max(len(r) for r in rows[1:]) if len(rows) > 1 else len(rows[0])
             if len(rows[0]) < width:
                 rows[0] = [''] * (width - len(rows[0])) + rows[0]
+            # Fyrirsögn með fleiri dálkum (t.d. „Röð“ og „Nafn“ en gögnin „1. Nafn“ í einum dálki): sameina fremstu
+            elif len(rows[0]) > width and all(len(r) == width for r in rows[1:]):
+                k = len(rows[0]) - width + 1
+                rows[0] = [' / '.join(rows[0][:k])] + rows[0][k:]
             out.append('<table>' + ''.join('<tr>' + ''.join(f'<td>{esc(c)}</td>' for c in r) + '</tr>' for r in rows) + '</table>')
         elif kind == 'pre' and len(ls) >= 2:
             out.append('<pre>' + esc('\n'.join(l.rstrip() for l in ls)) + '</pre>')
