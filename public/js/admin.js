@@ -840,3 +840,35 @@
 
 // Form sem halda sjálf áfram (t.d. lestur allra úrslita í skömmtum)
 document.querySelectorAll('form[data-autosubmit]').forEach((f) => setTimeout(() => f.requestSubmit(), 300));
+
+// Úthlutun Verkefnasjóðs: „Samþykkt“ og „Eftir til úthlutunar“ uppfærast um leið og upphæð eða niðurstöðu er breytt
+document.querySelectorAll('form[data-round-form]').forEach((form) => {
+  const budget = Number(form.dataset.budget || 0);
+  const cap = form.dataset.cap ? Number(form.dataset.cap) : null;
+  const fmt = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} kr.`;
+  const num = (v) => Number(String(v || '').replace(/\D/g, '')) || 0;
+  const granted = document.querySelector('[data-granted]');
+  const left = document.querySelector('[data-left]');
+  const leftBox = document.querySelector('[data-left-box]');
+  const update = () => {
+    let total = 0;
+    form.querySelectorAll('[data-round-row]').forEach((row) => {
+      const dec = row.querySelector('[data-decision]').value;
+      const input = row.querySelector('[data-amount]');
+      // Samþykkt án upphæðar: sótt upphæð er notuð
+      if (dec === 'samthykkt' && !input.value && num(input.dataset.asked)) input.value = String(num(input.dataset.asked));
+      // readOnly (ekki disabled) svo allir reitir sendist og raðist rétt við umsóknirnar
+      input.readOnly = dec !== 'samthykkt';
+      if (dec !== 'samthykkt') input.value = '';
+      row.classList.toggle('approved', dec === 'samthykkt');
+      row.classList.toggle('rejected', dec === 'hafnad');
+      if (dec === 'samthykkt') total += num(input.value);
+    });
+    if (granted) granted.textContent = fmt(total);
+    const limit = budget || cap || 0;
+    if (left && limit) { left.textContent = fmt(limit - total); leftBox?.classList.toggle('over', limit - total < 0); }
+  };
+  form.addEventListener('input', update);
+  form.addEventListener('change', update);
+  update();
+});

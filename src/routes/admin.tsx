@@ -10,7 +10,7 @@ import {
   googleEnabled, googleAuthUrl, googleEmailFromCode, randomId, passwordLogin, hashPassword, verifyPassword,
 } from '../auth';
 import { sendMail, notifyAdmins } from '../mail';
-import { type GrantField, type GrantFieldType, GRANT_FIELD_TYPES, GRANT_CORE, DEFAULT_GRANT_FORM, grantForm } from '../grant';
+import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap } from '../grant';
 import { archivedRecords } from '../record-catalogue-data';
 import { catalogueRows } from '../record-rows';
 import { currentRecords } from '../record-catalogue';
@@ -926,7 +926,7 @@ app.post('/heradsthing/:id{[0-9]+}/eyda', async (c) => {
 type AppRow = {
   id: number; kind: string; title: string; data: string; files: string; status: string; note: string; created_at: string;
   decision: string; award_recipient: string; award_project: string; award_amount: number; award_year: number | null; award_round: string;
-  award_published: number; decided_at: string | null;
+  award_published: number; decided_at: string | null; round_id: number | null; source: string;
 };
 const GRANT_ROUNDS: Record<string, string> = { fyrri: 'Fyrri úthlutun', seinni: 'Seinni úthlutun', serstok: 'Sérstök úthlutun', arleg: 'Árleg úthlutun' };
 const DECISION_TABS: [string, string][] = [['', 'Óafgreiddar'], ['samthykkt', 'Samþykktar'], ['hafnad', 'Hafnaðar'], ['allar', 'Allar']];
@@ -943,14 +943,17 @@ app.get('/umsoknir', async (c) => {
   const open = (await getSetting(db, 'grant_open', '1')) === '1';
   const closedText = await getSetting(db, 'grant_closed_text', '');
   const msg = c.req.query('m');
+  const rounds = await all<RoundStats>(db, `${ROUND_STATS_SQL} GROUP BY g.id ORDER BY g.year DESC, COALESCE(g.award_date, g.deadline, g.created_at) DESC`);
+  const roundTitle = new Map(rounds.map((r) => [r.id, r.title]));
   return page(c, 'Umsóknir', 'umsoknir', (
     <>
       <h1>Umsóknir í Verkefnasjóð</h1>
       {msg && <div class="flash ok" role="status">{msg}</div>}
+      <RoundsPanel rounds={rounds} />
       <section class={open ? 'panel' : 'panel attention'}>
         <h2>Móttaka umsókna: {open ? 'opin' : 'lokuð'}</h2>
         <form method="post" action="/stjorn/umsoknir/mottaka" class="grant-open-form">
-          <label class="check"><input type="radio" name="open" value="1" checked={open} /> <strong>Opið fyrir umsóknir.</strong> Umsóknaformið birtist á síðunni Verkefnasjóður.</label>
+          <label class="check"><input type="radio" name="open" value="1" checked={open} /> <strong>Opið fyrir umsóknir.</strong> Umsóknaformið birtist á síðunni Verkefnasjóður{rounds.some((r) => r.kind === 'fyrri' || r.kind === 'seinni') ? ' á meðan einhver úthlutun er opin og umsóknarfrestur ekki liðinn' : ''}.</label>
           <label class="check"><input type="radio" name="open" value="0" checked={!open} /> <strong>Lokað fyrir umsóknir.</strong> Í stað formsins birtast skilaboðin hér fyrir neðan.</label>
           <div class="field wide"><label for="closed_text">Skilaboð þegar lokað er</label>
             <textarea id="closed_text" name="closed_text" rows={2} placeholder="Ekki er tekið við umsóknum í Verkefnasjóð eins og er. Opnað verður fyrir umsóknir fyrir næstu úthlutun og það auglýst hér á vefnum.">{closedText}</textarea></div>
@@ -962,13 +965,14 @@ app.get('/umsoknir', async (c) => {
       ))}</nav>
       {rows.length === 0 ? <p class="muted">Engar umsóknir hér.</p> : (
         <table class="tbl">
-          <thead><tr><th>Umsókn</th><th>Sótt um</th><th>Veitt</th><th>Barst</th><th>Staða</th></tr></thead>
+          <thead><tr><th>Umsókn</th><th>Úthlutun</th><th>Sótt um</th><th>Veitt</th><th>Barst</th><th>Staða</th></tr></thead>
           <tbody>{rows.map((r) => {
             const d = JSON.parse(r.data) as Record<string, string>;
             return (
               <tr>
                 <td><a href={`/stjorn/umsoknir/${r.id}`}><strong>{d.felag}</strong></a><div class="muted small">{d.verkefni}</div></td>
-                <td>{fmtNum(Number(d.upphaed || 0))} kr.</td>
+                <td>{r.round_id ? <a href={`/stjorn/umsoknir/uthlutun/${r.round_id}`}>{roundTitle.get(r.round_id)}</a> : '—'}{r.source === 'an_umsoknar' && <div class="muted small">Án umsóknar</div>}</td>
+                <td>{r.source === 'an_umsoknar' ? '—' : `${fmtNum(Number(d.upphaed || 0))} kr.`}</td>
                 <td>{r.decision === 'samthykkt' ? `${fmtNum(r.award_amount)} kr.` : '—'}{r.decision === 'samthykkt' && !r.award_published && <div class="muted small">Ekki birt</div>}</td>
                 <td>{dateLong(r.created_at)}</td>
                 <td><DecisionPill d={r.decision} /></td>
@@ -979,6 +983,292 @@ app.get('/umsoknir', async (c) => {
       )}
     </>
   ));
+});
+
+// ---------- Úthlutanir Verkefnasjóðs (sbr. 9. gr. reglugerðar) ----------
+
+type RoundStats = GrantRound & { apps: number; requested: number; granted: number; approved: number; pending: number };
+const ROUND_STATS_SQL = `SELECT g.*, count(a.id) AS apps,
+    COALESCE(sum(CAST(json_extract(a.data, '$.upphaed') AS INTEGER)), 0) AS requested,
+    COALESCE(sum(CASE WHEN a.decision = 'samthykkt' THEN a.award_amount END), 0) AS granted,
+    COALESCE(sum(a.decision = 'samthykkt'), 0) AS approved, COALESCE(sum(a.decision = ''), 0) AS pending
+  FROM grant_rounds g LEFT JOIN applications a ON a.round_id = g.id`;
+const kr = (n: number) => `${fmtNum(n)} kr.`;
+const isoDate = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null;
+const amountOf = (v: unknown) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
+const RoundStatus = ({ s }: { s: string }) => <span class={`pill ${s === 'opin' ? 'published' : s === 'uthlutad' ? '' : 'pending'}`}>{ROUND_STATUS[s] ?? s}</span>;
+
+/** Yfirlit yfir úthlutanir efst á síðunni Umsóknir */
+const RoundsPanel = ({ rounds }: { rounds: RoundStats[] }) => (
+  <section class="panel">
+    <div class="panel-head"><h2>Úthlutanir</h2><a class="btn" href="/stjorn/umsoknir/uthlutun/ny">+ Stofna úthlutun</a></div>
+    {rounds.length === 0 ? <p class="muted">Engin úthlutun hefur verið stofnuð. Stofnaðu úthlutun (t.d. fyrri úthlutun, 1. maí) svo félögin geti sótt um í hana og stjórn sjóðsins fái yfirlit yfir umsóknir og upphæðir.</p> : (
+      <table class="tbl">
+        <thead><tr><th>Úthlutun</th><th>Umsóknir</th><th class="num">Til úthlutunar</th><th class="num">Samþykkt</th><th class="num">Eftir</th><th>Staða</th></tr></thead>
+        <tbody>{rounds.map((r) => {
+          const left = r.budget - r.granted;
+          return (
+            <tr>
+              <td><a href={`/stjorn/umsoknir/uthlutun/${r.id}`}><strong>{r.title}</strong></a>
+                <div class="muted small">{r.deadline ? `Umsóknir berist fyrir ${dateLong(r.deadline)}` : ROUND_KINDS[r.kind]?.label}{r.award_date && ` · úthlutað ${dateLong(r.award_date)}`}</div></td>
+              <td>{r.apps}{r.pending > 0 && <div class="muted small">{r.pending} óafgreiddar</div>}</td>
+              <td class="num">{r.budget ? kr(r.budget) : '—'}</td>
+              <td class="num">{kr(r.granted)}</td>
+              <td class={`num${left < 0 ? ' over' : ''}`}>{r.budget ? kr(left) : '—'}</td>
+              <td><RoundStatus s={r.status} /></td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    )}
+  </section>
+);
+
+/** Reitir úthlutunar (stofna og breyta) */
+const RoundFields = ({ r }: { r: Partial<GrantRound> & { kind: string; year: number } }) => {
+  const k = ROUND_KINDS[r.kind];
+  return (
+    <div class="form-grid">
+      <input type="hidden" name="kind" value={r.kind} />
+      <div class="field wide"><label for="title">Heiti úthlutunar</label><input id="title" name="title" value={r.title ?? `${k.label} ${r.year}`} required /></div>
+      <div class="field"><label for="year">Ár</label><input id="year" name="year" inputmode="numeric" value={String(r.year)} required /></div>
+      <div class="field"><label for="budget">Upphæð til úthlutunar (kr.)</label><input id="budget" name="budget" inputmode="numeric" value={r.budget ? String(r.budget) : ''} placeholder="T.d. 2.000.000" /></div>
+      {k.applications && <div class="field"><label for="deadline">Umsóknir þurfa að berast fyrir</label><input id="deadline" name="deadline" type="date" value={r.deadline ?? ''} /><small class="muted">Formið á vefnum lokast sjálfkrafa þennan dag.</small></div>}
+      <div class="field"><label for="award_date">Úthlutunardagur</label><input id="award_date" name="award_date" type="date" value={r.award_date ?? ''} /></div>
+      {r.kind === 'landsmot' && (
+        <div class="field"><label for="prev_income">Heildartekjur sjóðsins síðastliðið ár (kr.)</label><input id="prev_income" name="prev_income" inputmode="numeric" value={r.prev_income ? String(r.prev_income) : ''} required />
+          <small class="muted">Úthlutunin má ekki vera hærri en 1/3 af þessari upphæð{r.prev_income ? ` (${kr(Math.floor(r.prev_income / 3))})` : ''}.</small></div>
+      )}
+      <div class="field"><label for="status">Staða</label><select id="status" name="status">
+        {Object.entries(ROUND_STATUS).filter(([s]) => k.applications || s !== 'opin').map(([s, l]) => <option value={s} selected={(r.status ?? (k.applications ? 'opin' : 'lokud')) === s}>{l}</option>)}</select></div>
+      <div class="field wide"><label for="note">Athugasemd stjórnar (sést ekki opinberlega)</label><textarea id="note" name="note" rows={2}>{r.note ?? ''}</textarea></div>
+    </div>
+  );
+};
+
+function readRound(f: FormData): { error?: string; r: Omit<GrantRound, 'id' | 'created_at'> } {
+  const kind = ROUND_KINDS[String(f.get('kind'))] ? String(f.get('kind')) : 'fyrri';
+  const year = amountOf(f.get('year')) || new Date().getUTCFullYear();
+  const r = {
+    kind, year, title: String(f.get('title') || `${ROUND_KINDS[kind].label} ${year}`).trim().slice(0, 200),
+    deadline: ROUND_KINDS[kind].applications ? isoDate(f.get('deadline')) : null, award_date: isoDate(f.get('award_date')),
+    budget: amountOf(f.get('budget')), prev_income: kind === 'landsmot' ? amountOf(f.get('prev_income')) || null : null,
+    status: ROUND_STATUS[String(f.get('status'))] && (ROUND_KINDS[kind].applications || f.get('status') !== 'opin') ? String(f.get('status')) : (ROUND_KINDS[kind].applications ? 'opin' : 'lokud'),
+    note: String(f.get('note') ?? '').trim().slice(0, 2000),
+  };
+  const cap = landsmotCap(r);
+  if (cap !== null && r.budget > cap) return { r, error: `Úthlutun til undirbúnings Landsmótsliðs má ekki vera hærri en 1/3 af heildartekjum sjóðsins síðastliðið ár, þ.e. ${kr(cap)}.` };
+  if (year < 2000 || year > 2100) return { r, error: 'Árið virðist ekki rétt.' };
+  return { r };
+}
+
+app.get('/umsoknir/uthlutun/ny', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const kind = c.req.query('tegund') ?? '';
+  const year = Number(c.req.query('ar')) || new Date().getUTCFullYear() + (new Date().getUTCMonth() >= 10 ? 1 : 0);
+  const k = ROUND_KINDS[kind];
+  return page(c, 'Stofna úthlutun', 'umsoknir', (
+    <>
+      <p><a href="/stjorn/umsoknir">← Umsóknir í Verkefnasjóð</a></p>
+      <h1>Stofna úthlutun</h1>
+      {c.req.query('villa') && <div class="flash err" role="alert">{c.req.query('villa')}</div>}
+      {!k ? (
+        <>
+          <p class="lead">Úthlutun úr sjóðnum fer fram tvisvar á ári, 1. maí og 1. nóvember (9. gr. reglugerðar Verkefnasjóðs HSK). Veldu tegund úthlutunar.</p>
+          <div class="round-kinds">{Object.entries(ROUND_KINDS).map(([key, v]) => (
+            <a class="round-kind" href={`/stjorn/umsoknir/uthlutun/ny?tegund=${key}&ar=${year}`}><strong>{v.label}</strong><span>{v.help}</span></a>
+          ))}</div>
+        </>
+      ) : (
+        <form method="post" action="/stjorn/umsoknir/uthlutun" class="edit-form">
+          <p class="lead">{k.help}{k.applications && ' Félögin velja úthlutunina í umsóknarforminu á vefnum á meðan hún er opin.'}</p>
+          <RoundFields r={{ kind, year, deadline: k.deadline ? `${year}-${k.deadline}` : null, award_date: k.award ? `${year}-${k.award}` : null }} />
+          <div class="form-actions"><button class="btn">Stofna úthlutun</button><a class="btn ghost cancel" href="/stjorn/umsoknir/uthlutun/ny" data-back>Til baka</a></div>
+        </form>
+      )}
+    </>
+  ));
+});
+
+app.post('/umsoknir/uthlutun', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const { r, error } = readRound(await c.req.formData());
+  if (error) return c.redirect(`/stjorn/umsoknir/uthlutun/ny?tegund=${r.kind}&ar=${r.year}&villa=${encodeURIComponent(error)}`);
+  const res = await one<{ id: number }>(c.env.DB, `INSERT INTO grant_rounds (year, kind, title, deadline, award_date, budget, prev_income, status, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    r.year, r.kind, r.title, r.deadline, r.award_date, r.budget, r.prev_income, r.status, r.note);
+  return c.redirect(`/stjorn/umsoknir/uthlutun/${res!.id}?m=${encodeURIComponent('Úthlutun stofnuð.')}`);
+});
+
+app.get('/umsoknir/uthlutun/:id{[0-9]+}', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const r = await one<RoundStats>(db, `${ROUND_STATS_SQL} WHERE g.id = ? GROUP BY g.id`, c.req.param('id'));
+  if (!r) return c.notFound();
+  const apps = await all<AppRow>(db, "SELECT * FROM applications WHERE round_id = ? ORDER BY source, CASE decision WHEN '' THEN 0 WHEN 'samthykkt' THEN 1 ELSE 2 END, created_at", r.id);
+  const k = ROUND_KINDS[r.kind];
+  const cap = landsmotCap(r);
+  const left = r.budget - r.granted;
+  const msg = c.req.query('m'), err = c.req.query('villa');
+  const anyPublished = apps.some((a) => a.award_published);
+  return page(c, r.title, 'umsoknir', (
+    <>
+      <p><a href="/stjorn/umsoknir">← Umsóknir í Verkefnasjóð</a></p>
+      {msg && <div class="flash ok" role="status">{msg}</div>}
+      {err && <div class="flash err" role="alert">{err}</div>}
+      <h1>{r.title}</h1>
+      <p class="lead">{k?.label}{r.deadline && ` · umsóknir berist fyrir ${dateLong(r.deadline)}`}{r.award_date && ` · úthlutað ${dateLong(r.award_date)}`} · <RoundStatus s={r.status} /></p>
+      <div class="kpi-row" data-round-kpi>
+        <div class="kpi"><span>Til úthlutunar</span><strong>{r.budget ? kr(r.budget) : '—'}</strong>{cap !== null && <small class="muted">Hámark: {kr(cap)}</small>}</div>
+        <div class="kpi"><span>Sótt um</span><strong>{kr(r.requested)}</strong><small class="muted">{r.apps - apps.filter((a) => a.source === 'an_umsoknar').length} umsóknir</small></div>
+        <div class="kpi"><span>Samþykkt</span><strong data-granted>{kr(r.granted)}</strong><small class="muted">{r.approved} styrkir</small></div>
+        <div class={`kpi${left < 0 ? ' over' : ''}`} data-left-box><span>Eftir til úthlutunar</span><strong data-left>{r.budget ? kr(left) : '—'}</strong></div>
+      </div>
+
+      <form method="post" action={`/stjorn/umsoknir/uthlutun/${r.id}/akvardanir`} class="edit-form" data-round-form data-budget={String(r.budget)} data-cap={cap !== null ? String(cap) : undefined}>
+        <h2>{k?.applications ? 'Umsóknir og ákvarðanir' : 'Styrkir'}</h2>
+        {apps.length === 0 ? <p class="muted">{k?.applications ? 'Engar umsóknir hafa borist í þessa úthlutun.' : 'Engir styrkir hafa verið skráðir. Bættu við styrk hér fyrir neðan.'}</p> : (
+          <>
+            <p class="muted">Veldu niðurstöðu og upphæð fyrir hverja umsókn. Upphæðin sem stjórn samþykkir getur verið lægri en sótt var um. „Eftir til úthlutunar“ uppfærist um leið.</p>
+            <table class="tbl round-table">
+              <thead><tr><th>Umsækjandi og verkefni</th><th class="num">Sótt um</th><th>Niðurstaða</th><th class="num">Veitt upphæð (kr.)</th></tr></thead>
+              <tbody>{apps.map((a) => {
+                const d = JSON.parse(a.data) as Record<string, string>;
+                const asked = amountOf(d.upphaed);
+                return (
+                  <tr data-round-row>
+                    <td><input type="hidden" name="app_id" value={String(a.id)} />
+                      <a href={`/stjorn/umsoknir/${a.id}`}><strong>{a.source === 'an_umsoknar' ? a.award_recipient : d.felag}</strong></a>
+                      <div class="muted small">{a.source === 'an_umsoknar' ? `${a.award_project} · án umsóknar` : `${d.verkefni} · barst ${dateLong(a.created_at)}`}</div></td>
+                    <td class="num">{asked ? kr(asked) : '—'}</td>
+                    <td><select name="decision" aria-label="Niðurstaða" data-decision>
+                      <option value="" selected={a.decision === ''}>Óafgreidd</option>
+                      <option value="samthykkt" selected={a.decision === 'samthykkt'}>Samþykkt</option>
+                      <option value="hafnad" selected={a.decision === 'hafnad'}>Hafnað</option></select></td>
+                    <td class="num"><input name="amount" inputmode="numeric" aria-label="Veitt upphæð" class="amount" data-amount data-asked={String(asked)}
+                      value={a.decision === 'samthykkt' ? String(a.award_amount) : ''} placeholder={asked ? fmtNum(asked) : ''} /></td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+            <div class="field wide"><label class="check"><input type="checkbox" name="publish" value="1" checked={anyPublished || r.status === 'uthlutad'} /> Birta samþykkta styrki á vefnum (í töflunni yfir úthlutanir á síðunni Verkefnasjóður)</label></div>
+            <div class="field wide"><label class="check"><input type="checkbox" name="notify" value="1" /> Senda umsækjendum tölvupóst um niðurstöðuna (aðeins þeim sem fá nýja niðurstöðu núna)</label></div>
+            <div class="form-actions"><button class="btn">Vista ákvarðanir</button></div>
+          </>
+        )}
+      </form>
+
+      <form method="post" action={`/stjorn/umsoknir/uthlutun/${r.id}/styrkur`} class="edit-form">
+        <h2>Bæta við styrk án umsóknar</h2>
+        <p class="muted">Stjórn sjóðsins er heimilt að veita styrki vegna framúrskarandi árangurs einstaklinga og liða, án þess að umsókn hafi borist (9. gr.).</p>
+        <div class="form-grid">
+          <div class="field"><label for="s_recipient">Styrkþegi</label><input id="s_recipient" name="recipient" required placeholder="Einstaklingur, lið eða félag" /></div>
+          <div class="field"><label for="s_amount">Upphæð (kr.)</label><input id="s_amount" name="amount" inputmode="numeric" required /></div>
+          <div class="field wide"><label for="s_project">Tilefni (eins og það birtist á vefnum)</label><input id="s_project" name="project" required placeholder="T.d. Norðurlandameistari í glímu" /></div>
+        </div>
+        <div class="form-actions"><button class="btn ghost">Bæta við styrk</button></div>
+      </form>
+
+      <form method="post" action={`/stjorn/umsoknir/uthlutun/${r.id}/stillingar`} class="edit-form">
+        <h2>Stillingar úthlutunar</h2>
+        <RoundFields r={r} />
+        <div class="form-actions"><button class="btn ghost">Vista stillingar</button></div>
+      </form>
+      <form method="post" action={`/stjorn/umsoknir/uthlutun/${r.id}/eyda`} class="danger-zone" data-confirm="Eyða úthlutuninni? Umsóknir í henni eyðast ekki, en þær tengjast ekki lengur neinni úthlutun. Styrkir án umsóknar eyðast.">
+        <button class="btn danger">Eyða úthlutun</button>
+      </form>
+    </>
+  ));
+});
+
+app.post('/umsoknir/uthlutun/:id{[0-9]+}/akvardanir', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const r = await one<GrantRound>(db, 'SELECT * FROM grant_rounds WHERE id = ?', c.req.param('id'));
+  if (!r) return c.notFound();
+  const back = (q: string) => c.redirect(`/stjorn/umsoknir/uthlutun/${r.id}?${q}`);
+  const f = await c.req.formData();
+  const ids = f.getAll('app_id').map(Number), decisions = f.getAll('decision').map(String), amounts = f.getAll('amount');
+  const apps = new Map((await all<AppRow>(db, 'SELECT * FROM applications WHERE round_id = ?', r.id)).map((a) => [a.id, a]));
+  const plan = ids.map((id, i) => {
+    const a = apps.get(id);
+    if (!a) return null;
+    const d = JSON.parse(a.data) as Record<string, string>;
+    const decision = ['', 'samthykkt', 'hafnad'].includes(decisions[i]) ? decisions[i] : '';
+    const amount = decision === 'samthykkt' ? (amountOf(amounts[i]) || amountOf(d.upphaed)) : 0;
+    return { a, d, decision, amount };
+  }).filter((x): x is NonNullable<typeof x> => !!x);
+  const total = plan.reduce((s, p) => s + p.amount, 0);
+  const cap = landsmotCap(r);
+  if (cap !== null && total > cap) return back(`villa=${encodeURIComponent(`Samþykktir styrkir (${kr(total)}) eru hærri en leyfilegt hámark landsmótsúthlutunar (${kr(cap)}). Ekkert var vistað.`)}`);
+  const user = c.get('user')!;
+  const publish = f.get('publish') ? 1 : 0;
+  const notify = !!f.get('notify');
+  const round = ROUND_KINDS[r.kind]?.awardRound ?? 'serstok';
+  let mailed = 0;
+  for (const { a, d, decision, amount } of plan) {
+    const changed = decision !== a.decision;
+    if (decision === 'samthykkt') {
+      await run(db, `UPDATE applications SET decision = 'samthykkt', status = 'afgreidd', award_recipient = ?, award_project = ?, award_amount = ?, award_year = ?, award_round = ?,
+        award_published = ?, decided_at = CASE WHEN decision = 'samthykkt' THEN decided_at ELSE datetime('now') END, decided_by = CASE WHEN decision = 'samthykkt' THEN decided_by ELSE ? END WHERE id = ?`,
+        a.award_recipient || d.felag || '', a.award_project || d.verkefni || '', amount, r.year, round, publish, user.id, a.id);
+    } else if (decision === 'hafnad') {
+      if (changed) await run(db, "UPDATE applications SET decision = 'hafnad', status = 'afgreidd', award_published = 0, decided_at = datetime('now'), decided_by = ? WHERE id = ?", user.id, a.id);
+    } else if (changed) {
+      await run(db, "UPDATE applications SET decision = '', status = 'ny', award_published = 0, decided_at = NULL, decided_by = NULL WHERE id = ?", a.id);
+    }
+    if (notify && changed && decision && d.netfang && a.source !== 'an_umsoknar') {
+      if (decision === 'samthykkt') await sendMail(c.env, d.netfang, `Umsókn í Verkefnasjóð HSK samþykkt: ${d.verkefni}`,
+        `Sæl/l,\n\nHSK hefur samþykkt umsókn ${d.felag} í Verkefnasjóð HSK vegna verkefnisins „${d.verkefni}“ (${r.title}). Veittur styrkur er ${fmtNum(amount)} kr.${amountOf(d.upphaed) > amount ? ` Sótt var um ${fmtNum(amountOf(d.upphaed))} kr.` : ''}\n\nTil hamingju og gangi ykkur vel með verkefnið. Nánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
+      else await sendMail(c.env, d.netfang, `Umsókn í Verkefnasjóð HSK: ${d.verkefni}`,
+        `Sæl/l,\n\nTakk fyrir umsókn ${d.felag} í Verkefnasjóð HSK vegna verkefnisins „${d.verkefni}“. Því miður var ekki unnt að verða við umsókninni að þessu sinni (${r.title}).\n\nNánari upplýsingar veitir skrifstofa HSK.\n\nKveðja,\nHéraðssambandið Skarphéðinn`);
+      mailed++;
+    }
+  }
+  const over = r.budget && total > r.budget ? ` Athugið: samþykktir styrkir eru ${kr(total - r.budget)} umfram upphæðina til úthlutunar.` : '';
+  return back(`m=${encodeURIComponent(`Ákvarðanir vistaðar.${mailed ? ` ${mailed} umsækjendur fengu tölvupóst.` : ''}${over}`)}`);
+});
+
+app.post('/umsoknir/uthlutun/:id{[0-9]+}/styrkur', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const r = await one<GrantRound>(db, 'SELECT * FROM grant_rounds WHERE id = ?', c.req.param('id'));
+  if (!r) return c.notFound();
+  const f = await c.req.formData();
+  const recipient = String(f.get('recipient') ?? '').trim().slice(0, 200), project = String(f.get('project') ?? '').trim().slice(0, 500), amount = amountOf(f.get('amount'));
+  if (!recipient || !project || !amount) return c.redirect(`/stjorn/umsoknir/uthlutun/${r.id}?villa=${encodeURIComponent('Fylltu út styrkþega, tilefni og upphæð.')}`);
+  const cap = landsmotCap(r);
+  const granted = (await one<{ n: number }>(db, "SELECT COALESCE(sum(award_amount), 0) AS n FROM applications WHERE round_id = ? AND decision = 'samthykkt'", r.id))?.n ?? 0;
+  if (cap !== null && granted + amount > cap) return c.redirect(`/stjorn/umsoknir/uthlutun/${r.id}?villa=${encodeURIComponent(`Styrkurinn fer yfir hámark landsmótsúthlutunar (${kr(cap)}).`)}`);
+  const published = (await one<{ n: number }>(db, 'SELECT count(*) AS n FROM applications WHERE round_id = ? AND award_published = 1', r.id))?.n ? 1 : r.status === 'uthlutad' ? 1 : 0;
+  await run(db, `INSERT INTO applications (kind, title, data, status, source, round_id, decision, award_recipient, award_project, award_amount, award_year, award_round, award_published, decided_at, decided_by)
+    VALUES ('verkefnasjodur', ?, ?, 'afgreidd', 'an_umsoknar', ?, 'samthykkt', ?, ?, ?, ?, ?, ?, datetime('now'), ?)`,
+    `${recipient} – ${project}`, JSON.stringify({ felag: recipient, verkefni: project }), r.id, recipient, project, amount, r.year, ROUND_KINDS[r.kind]?.awardRound ?? 'serstok', published, c.get('user')!.id);
+  return c.redirect(`/stjorn/umsoknir/uthlutun/${r.id}?m=${encodeURIComponent(`Styrk til ${recipient} bætt við.`)}`);
+});
+
+app.post('/umsoknir/uthlutun/:id{[0-9]+}/stillingar', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const old = await one<GrantRound>(db, 'SELECT * FROM grant_rounds WHERE id = ?', c.req.param('id'));
+  if (!old) return c.notFound();
+  const f = await c.req.formData();
+  f.set('kind', old.kind);
+  const { r, error } = readRound(f);
+  if (error) return c.redirect(`/stjorn/umsoknir/uthlutun/${old.id}?villa=${encodeURIComponent(error)}`);
+  await run(db, 'UPDATE grant_rounds SET year = ?, title = ?, deadline = ?, award_date = ?, budget = ?, prev_income = ?, status = ?, note = ? WHERE id = ?',
+    r.year, r.title, r.deadline, r.award_date, r.budget, r.prev_income, r.status, r.note, old.id);
+  // Ár úthlutunar fylgir samþykktum styrkjum í töflunni á vefnum
+  if (r.year !== old.year) await run(db, "UPDATE applications SET award_year = ? WHERE round_id = ? AND decision = 'samthykkt'", r.year, old.id);
+  return c.redirect(`/stjorn/umsoknir/uthlutun/${old.id}?m=${encodeURIComponent('Stillingar vistaðar.')}`);
+});
+
+app.post('/umsoknir/uthlutun/:id{[0-9]+}/eyda', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const id = c.req.param('id');
+  await run(c.env.DB, "DELETE FROM applications WHERE round_id = ? AND source = 'an_umsoknar'", id);
+  await run(c.env.DB, 'UPDATE applications SET round_id = NULL WHERE round_id = ?', id);
+  await run(c.env.DB, 'DELETE FROM grant_rounds WHERE id = ?', id);
+  return c.redirect('/stjorn/umsoknir?m=' + encodeURIComponent('Úthlutun eytt.'));
 });
 
 // ---------- Umsóknarform Verkefnasjóðs: reitir stilltir í vefumsjón ----------
@@ -1087,16 +1377,24 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
   // Reitir eins og formið er núna, og reitir sem voru í forminu þegar umsóknin barst en hafa síðan verið fjarlægðir
   const current = (await grantForm(c.env.DB)).filter((f) => f.type !== 'file');
   const fieldList: GrantField[] = [...current, ...Object.keys(d).filter((k) => !current.some((f) => f.name === k))
-    .map((k) => ({ name: k, label: DEFAULT_GRANT_FORM.find((f) => f.name === k)?.label ?? k }))];
+    .map((k) => ({ name: k, label: GRANT_FIXED_LABELS[k] ?? DEFAULT_GRANT_FORM.find((f) => f.name === k)?.label ?? k }))];
+  const rounds = await all<GrantRound>(c.env.DB, 'SELECT * FROM grant_rounds ORDER BY year DESC, id DESC');
+  const round = rounds.find((x) => x.id === r.round_id);
   const msg = c.req.query('m');
   const awardFields = (
     <div class="form-grid">
       <div class="field"><label for="award_recipient">Styrkþegi</label><input id="award_recipient" name="award_recipient" value={r.award_recipient || d.felag} required /></div>
       <div class="field"><label for="award_amount">Veitt upphæð (kr.)</label><input id="award_amount" name="award_amount" inputmode="numeric" value={String(r.award_amount || Number(String(d.upphaed || '0').replace(/\D/g, '')) || '')} required /></div>
       <div class="field wide"><label for="award_project">Verkefni (eins og það birtist á vefnum)</label><input id="award_project" name="award_project" value={r.award_project || d.verkefni} required /></div>
-      <div class="field"><label for="award_year">Ár úthlutunar</label><input id="award_year" name="award_year" inputmode="numeric" value={String(year)} required /></div>
-      <div class="field"><label for="award_round">Úthlutun</label><select id="award_round" name="award_round">
-        {Object.entries(GRANT_ROUNDS).map(([k, l]) => <option value={k} selected={(r.award_round || 'fyrri') === k}>{l}</option>)}</select></div>
+      {round ? (
+        <div class="field wide"><label>Úthlutun</label><p><a href={`/stjorn/umsoknir/uthlutun/${round.id}`}>{round.title}</a> <span class="muted small">(ár og tegund úthlutunar koma úr henni)</span></p></div>
+      ) : (
+        <>
+          <div class="field"><label for="award_year">Ár úthlutunar</label><input id="award_year" name="award_year" inputmode="numeric" value={String(year)} required /></div>
+          <div class="field"><label for="award_round">Úthlutun</label><select id="award_round" name="award_round">
+            {Object.entries(GRANT_ROUNDS).map(([k, l]) => <option value={k} selected={(r.award_round || 'fyrri') === k}>{l}</option>)}</select></div>
+        </>
+      )}
       <div class="field wide"><label class="check"><input type="checkbox" name="award_published" value="1" checked={!decided || !!r.award_published} /> Birta úthlutunina á vefnum (Úthlutanir fyrri ára á síðunni Verkefnasjóður)</label></div>
     </div>
   );
@@ -1105,7 +1403,12 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
       <p><a href="/stjorn/umsoknir">← Allar umsóknir</a></p>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       <h1>{d.verkefni}</h1>
-      <p class="lead">{d.felag} · barst {dateLong(r.created_at)} · <DecisionPill d={r.decision} />{r.decided_at && ` ${dateLong(r.decided_at)}`}</p>
+      <p class="lead">{d.felag} · {r.source === 'an_umsoknar' ? 'styrkur án umsóknar' : `barst ${dateLong(r.created_at)}`} · <DecisionPill d={r.decision} />{r.decided_at && ` ${dateLong(r.decided_at)}`}</p>
+      <form method="post" action={`/stjorn/umsoknir/${r.id}/uthlutun`} class="inline-form round-move">
+        <label for="round_id">Úthlutun:</label>
+        <select id="round_id" name="round_id"><option value="">Engin úthlutun</option>{rounds.map((x) => <option value={String(x.id)} selected={x.id === r.round_id}>{x.title}</option>)}</select>
+        <button class="btn small ghost">Færa</button>
+      </form>
       <dl class="app-data">
         {fieldList.map((f) => <><dt>{f.label}</dt><dd style="white-space: pre-wrap">{f.type === 'number' && d[f.name] ? `${fmtNum(Number(d[f.name] || 0))}${f.name === 'upphaed' ? ' kr.' : ''}` : d[f.name] || '—'}</dd></>)}
         <dt>Fylgiskjöl</dt>
@@ -1164,12 +1467,13 @@ app.post('/umsoknir/:id{[0-9]+}/akvordun', async (c) => {
   const action = String(f.get('action') || '');
   const user = c.get('user')!;
   const back = (m: string) => c.redirect(`/stjorn/umsoknir/${id}?m=${encodeURIComponent(m)}`);
+  const round = r.round_id ? await one<GrantRound>(db, 'SELECT * FROM grant_rounds WHERE id = ?', r.round_id) : null;
   const award = () => ({
     recipient: String(f.get('award_recipient') || d.felag || '').trim().slice(0, 200),
     project: String(f.get('award_project') || d.verkefni || '').trim().slice(0, 500),
     amount: Number(String(f.get('award_amount') || '0').replace(/\D/g, '')) || 0,
-    year: Number(String(f.get('award_year') || '').replace(/\D/g, '')) || new Date().getUTCFullYear(),
-    round: GRANT_ROUNDS[String(f.get('award_round'))] ? String(f.get('award_round')) : 'fyrri',
+    year: round?.year ?? (Number(String(f.get('award_year') || '').replace(/\D/g, '')) || new Date().getUTCFullYear()),
+    round: round ? (ROUND_KINDS[round.kind]?.awardRound ?? 'serstok') : GRANT_ROUNDS[String(f.get('award_round'))] ? String(f.get('award_round')) : 'fyrri',
     published: f.get('award_published') ? 1 : 0,
   });
   if (action === 'samthykkja' || action === 'vista') {
@@ -1197,6 +1501,17 @@ app.post('/umsoknir/:id{[0-9]+}/akvordun', async (c) => {
     return back('Ákvörðun afturkölluð. Umsóknin er aftur óafgreidd.');
   }
   return back('Engin breyting.');
+});
+
+app.post('/umsoknir/:id{[0-9]+}/uthlutun', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const id = Number(c.req.param('id'));
+  const f = await c.req.formData();
+  const round = await one<GrantRound>(db, 'SELECT * FROM grant_rounds WHERE id = ?', Number(f.get('round_id')) || 0);
+  await run(db, 'UPDATE applications SET round_id = ? WHERE id = ?', round?.id ?? null, id);
+  if (round) await run(db, "UPDATE applications SET award_year = ?, award_round = ? WHERE id = ? AND decision = 'samthykkt'", round.year, ROUND_KINDS[round.kind]?.awardRound ?? 'serstok', id);
+  return c.redirect(`/stjorn/umsoknir/${id}?m=${encodeURIComponent(round ? `Umsóknin tilheyrir nú: ${round.title}.` : 'Umsóknin tilheyrir ekki lengur neinni úthlutun.')}`);
 });
 
 app.get('/umsoknir/:id{[0-9]+}/skra/:n{[0-9]+}', async (c) => {

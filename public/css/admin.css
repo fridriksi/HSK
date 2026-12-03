@@ -432,3 +432,21 @@ tr.dragging { opacity: .5; background: var(--tint); }
 /* Sama breidd á öllum síðum, hvort sem skrunstika er eða ekki */
 html { scrollbar-gutter: stable; }
 @supports not (scrollbar-gutter: stable) { html { overflow-y: scroll; } }
+
+/* Úthlutanir Verkefnasjóðs */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tbl th.num, .tbl td.num { text-align: right; white-space: nowrap; }
+.tbl td.over, .kpi.over strong { color: #a40000; }
+.kpi.over { border-color: #f5c2c2; background: #fdf6f6; }
+.kpi small { font-size: .82rem; }
+.round-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 18px 0; }
+.round-kind { display: grid; gap: 6px; padding: 18px 20px; background: #fff; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--muted); }
+.round-kind strong { color: var(--blue); font-size: 1.05rem; }
+.round-kind:hover { border-color: var(--blue); }
+.round-table select, .round-table input.amount { padding: 7px 9px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; background: #fff; }
+.round-table input.amount { width: 9.5rem; text-align: right; }
+.round-table tr.approved td { background: #f3faf6; }
+.round-table tr.rejected td { color: var(--muted); }
+.round-move { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; }
+.round-move select { padding: 6px 8px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; }
+.round-table input.amount[readonly] { background: var(--tint); color: var(--muted); }

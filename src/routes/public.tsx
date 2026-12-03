@@ -17,7 +17,7 @@ import { FilterField, YearFilter } from '../views/filters';
 import { RecordCatalogue } from '../views/record-catalogue';
 import { catalogueRows } from '../record-rows';
 import { athleteParts, fold, linkNames, nameKey } from '../result-entries';
-import { type GrantField, grantForm, saveGrant } from '../grant';
+import { type GrantField, type GrantRound, grantForm, openRounds, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
 import { parseBoard, RECORD_CATEGORIES, AREAS, type BoardMember } from '../content-types';
@@ -895,12 +895,23 @@ app.get('/media/*', async (c) => {
 
 // ---------- Umsókn í Verkefnasjóð ----------
 
-const GrantForm = ({ fields, intro, values = {}, error }: { fields: GrantField[]; intro?: string; values?: Record<string, string>; error?: string }) => (
+const shortDate = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d}. ${['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'][m - 1]}`; };
+const GrantForm = ({ fields, intro, values = {}, error, rounds = [] }: { fields: GrantField[]; intro?: string; values?: Record<string, string>; error?: string; rounds?: GrantRound[] }) => (
   <section class="grant" id="umsokn">
     <h2>Sækja um styrk</h2>
     <p class="muted">{intro || 'Reitir merktir * eru nauðsynlegir. Umsóknin berst skrifstofu HSK.'}</p>
     {error && <p class="form-error" role="alert">{error}</p>}
     <form method="post" action="/umsokn/verkefnasjodur" enctype="multipart/form-data" class="grant-form">
+      {rounds.length > 0 && (
+        <div class="gf">
+          <label for="g-uthlutun">Úthlutun sem sótt er um í *</label>
+          <select id="g-uthlutun" name="uthlutun" required>
+            {rounds.length > 1 && <option value="">Veldu úthlutun</option>}
+            {rounds.map((r) => <option value={String(r.id)} selected={values.uthlutun === String(r.id) || rounds.length === 1}>{r.title}{r.deadline ? ` – umsóknir berist fyrir ${shortDate(r.deadline)}` : ''}</option>)}
+          </select>
+          <small>Úthlutað er úr sjóðnum 1. maí og 1. nóvember. Umsóknir þurfa að berast fyrir 1. apríl vegna úthlutunar í maí og fyrir 1. október vegna úthlutunar í nóvember.</small>
+        </div>
+      )}
       {fields.map((f) => {
         const id = 'g-' + f.name;
         const label = <label for={id}>{f.label}{f.required && ' *'}</label>;
@@ -929,6 +940,14 @@ const GrantForm = ({ fields, intro, values = {}, error }: { fields: GrantField[]
           </div>
         );
       })}
+      <div class="gf">
+        <label for="g-formadur">Nafn formanns félagsins *</label>
+        <input id="g-formadur" name="formadur" value={values.formadur ?? ''} required autocomplete="name" />
+      </div>
+      <div class="gf">
+        <label class="gf-check"><input id="g-formadur-stadfest" name="formadur_stadfest" type="checkbox" value="1" checked={!!values.formadur_stadfest} required /> Formaður félagsins hefur samþykkt umsóknina og staðfestir hana fyrir hönd félagsins *</label>
+        <small>Umsóknir skulu vera undirritaðar af formanni viðkomandi umsækjenda (9. gr. reglugerðar Verkefnasjóðs HSK).</small>
+      </div>
       <div class="gf hp" aria-hidden="true"><label for="g-vefsida">Vefsíða</label><input id="g-vefsida" name="vefsida" tabindex={-1} autocomplete="off" /></div>
       <div class="gf half">
         <label for="g-daemi">Hver er summan af tveimur og þremur? *</label>
@@ -962,6 +981,15 @@ async function grantExtras(db: D1Database): Promise<ExtraAward[]> {
      FROM applications WHERE decision = 'samthykkt' AND award_published = 1 AND award_year IS NOT NULL`);
 }
 
+/** Er tekið við umsóknum? Opið í stillingum og, ef úthlutanir hafa verið stofnaðar, einhver úthlutun opin með ólokinn frest */
+async function grantAccepting(db: D1Database): Promise<{ open: boolean; rounds: GrantRound[] }> {
+  if ((await getSetting(db, 'grant_open', '1')) !== '1') return { open: false, rounds: [] };
+  const rounds = await openRounds(db);
+  if (rounds.length) return { open: true, rounds };
+  const any = await one<{ n: number }>(db, "SELECT count(*) AS n FROM grant_rounds WHERE kind IN ('fyrri', 'seinni')");
+  return { open: !any?.n, rounds };
+}
+
 const GrantClosed = ({ text }: { text: string }) => (
   <section class="grant" id="umsokn">
     <h2>Lokað fyrir umsóknir</h2>
@@ -970,14 +998,14 @@ const GrantClosed = ({ text }: { text: string }) => (
 );
 
 app.post('/umsokn/verkefnasjodur', async (c) => {
-  if ((await getSetting(c.env.DB, 'grant_open', '1')) !== '1') return c.redirect('/um-hsk/verkefnasjodur#umsokn', 303);
+  if (!(await grantAccepting(c.env.DB)).open) return c.redirect('/um-hsk/verkefnasjodur#umsokn', 303);
   const form = await c.req.formData();
   const r = await saveGrant(c.env, form);
   if (!r.error) return c.redirect('/um-hsk/verkefnasjodur?umsokn=send#umsokn', 303);
   return render(c, 'Umsókn í Verkefnasjóð', (
     <>
       <PageHead title="Umsókn í Verkefnasjóð" />
-      <div class="wrap block"><GrantForm fields={await grantForm(c.env.DB)} intro={await getSetting(c.env.DB, 'grant_form_intro', '')} values={r.values} error={r.error} /></div>
+      <div class="wrap block"><GrantForm fields={await grantForm(c.env.DB)} intro={await getSetting(c.env.DB, 'grant_form_intro', '')} values={r.values} error={r.error} rounds={await openRounds(c.env.DB)} /></div>
     </>
   ), { status: 400 });
 });
@@ -1153,10 +1181,10 @@ app.get('/*', async (c) => {
     }
     case 'grant': {
       // Opið eða lokað fyrir umsóknir er stillt í vefumsjón (Umsóknir í Verkefnasjóð)
-      const open = (await getSetting(c.env.DB, 'grant_open', '1')) === '1';
+      const { open, rounds } = await grantAccepting(c.env.DB);
       const application = c.req.query('umsokn') === 'send'
         ? <section class="grant" id="umsokn"><h2>Umsókn móttekin</h2><p class="form-ok" role="status">Takk fyrir. Umsóknin hefur borist skrifstofu HSK og verður tekin fyrir við næstu úthlutun.</p></section>
-        : open ? <GrantForm fields={await grantForm(c.env.DB)} intro={await getSetting(c.env.DB, 'grant_form_intro', '')} /> : <GrantClosed text={await getSetting(c.env.DB, 'grant_closed_text', '')} />;
+        : open ? <GrantForm fields={await grantForm(c.env.DB)} intro={await getSetting(c.env.DB, 'grant_form_intro', '')} rounds={rounds} /> : <GrantClosed text={await getSetting(c.env.DB, 'grant_closed_text', '')} />;
       moduleView = <><GrantAwards params={c.req.query()} script={asset('/js/grant-awards.js')} extra={await grantExtras(c.env.DB)} />{application}</>;
       break;
     }

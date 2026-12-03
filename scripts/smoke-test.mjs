@@ -113,11 +113,20 @@ try {
   await gp.goto(`${BASE}/um-hsk/verkefnasjodur`);
   const fill = async (vals) => { for (const [k, v] of Object.entries(vals)) await gp.fill(`#g-${k}`, v); };
   const grant = { felag: `Umf. Prufa ${stamp}`, kennitala: '470169-1234', banki: '0152-26-1234', heimili: 'Engjavegi 1', postnumer: '800 Selfoss',
-    abyrgdarmadur: 'Jón Jónsson', simi: '8991234', netfang: 'prufa@example.com', verkefni: `Leikjanámskeið ${stamp}`, lysing: 'Námskeið fyrir börn.', fjarhagsaaetlun: 'Kostnaður 200.000 kr.', upphaed: '150000' };
+    abyrgdarmadur: 'Jón Jónsson', simi: '8991234', netfang: 'prufa@example.com', verkefni: `Leikjanámskeið ${stamp}`, lysing: 'Námskeið fyrir börn.', fjarhagsaaetlun: 'Kostnaður 200.000 kr.', upphaed: '150000', formadur: 'Anna Formannsdóttir' };
   await fill({ ...grant, daemi: '4' });
+  await gp.check('#g-formadur-stadfest');
   await gp.click('button:has-text("Senda umsókn")');
   ok(await gp.locator('.form-error:has-text("reikningsdæminu")').count() > 0, 'Rangt svar við reikningsdæmi stöðvar umsókn og innsláttur helst');
   ok((await gp.inputValue('#g-felag')) === grant.felag, 'Útfylltir reitir haldast eftir villu');
+  await gp.fill('#g-daemi', '5');
+  // Án staðfestingar formanns (vafrinn myndi annars stöðva sendinguna) hafnar þjónninn umsókninni
+  await gp.uncheck('#g-formadur-stadfest');
+  await gp.evaluate(() => document.querySelector('#g-formadur-stadfest').removeAttribute('required'));
+  await gp.click('button:has-text("Senda umsókn")');
+  await gp.waitForSelector('.form-error:has-text("Formaður")', { timeout: 10000 }).catch(() => {});
+  ok(await gp.locator('.form-error:has-text("Formaður")').count() > 0, 'Umsókn án staðfestingar formanns er stöðvuð (9. gr.)');
+  await gp.check('#g-formadur-stadfest');
   await gp.fill('#g-daemi', '5');
   await gp.setInputFiles('#g-skjal1', { name: 'lysing.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 prufa') });
   await gp.click('button:has-text("Senda umsókn")');
@@ -168,6 +177,7 @@ try {
   ok(await newSel.count() > 0, 'Nýr reitur í umsóknarformi birtist á vefnum');
   await fill({ ...grant, felag: `Umf. Reitur ${stamp}`, daemi: '5' });
   await gp.selectOption(`#${await newSel.getAttribute('for')}`, '10–12 ára');
+  await gp.check('#g-formadur-stadfest');
   await gp.click('button:has-text("Senda umsókn")');
   await gp.waitForURL(/umsokn=send/);
   await admin.goto(`${BASE}/stjorn/umsoknir`);
@@ -179,6 +189,48 @@ try {
   await Promise.all([admin.waitForURL(/form\?m=/), admin.click('button[name=reset]')]);
   ok(!(await (await fetch(`${BASE}/um-hsk/verkefnasjodur`)).text()).includes(`Aldurshópur ${stamp}`), 'Endurstillt umsóknarform fjarlægir nýja reitinn');
   ok(await admin.locator(`text=Umf. Prufa ${stamp}`).count() === 0, 'Umsókn eytt');
+
+  // 3c-2. Úthlutun Verkefnasjóðs: stofnuð, félag sækir um í hana, stjórn samþykkir lægri upphæð og sér hvað er eftir
+  await admin.goto(`${BASE}/stjorn/umsoknir/uthlutun/ny?tegund=fyrri&ar=2099`);
+  ok((await admin.inputValue('#deadline')) === '2099-04-01' && (await admin.inputValue('#award_date')) === '2099-05-01', 'Ný fyrri úthlutun fær frest 1. apríl og úthlutun 1. maí');
+  await admin.fill('#title', `Fyrri úthlutun ${stamp}`);
+  await admin.fill('#budget', '1000000');
+  await Promise.all([admin.waitForURL(/uthlutun\/\d+\?m=/), admin.click('button:has-text("Stofna úthlutun")')]);
+  const roundUrl = admin.url().split('?')[0];
+  await gp.goto(`${BASE}/um-hsk/verkefnasjodur`);
+  await gp.selectOption('#g-uthlutun', { label: (await gp.locator('#g-uthlutun option', { hasText: stamp }).textContent()).trim() });
+  await fill({ ...grant, felag: `Dímon ${stamp}`, verkefni: `Æfingabúðir ${stamp}`, upphaed: '200000', daemi: '5' });
+  await gp.check('#g-formadur-stadfest');
+  await gp.click('button:has-text("Senda umsókn")');
+  await gp.waitForURL(/umsokn=send/);
+  await admin.goto(roundUrl);
+  const row = admin.locator('[data-round-row]', { hasText: `Dímon ${stamp}` });
+  ok(await row.count() === 1, 'Umsókn í úthlutun birtist í yfirliti úthlutunar');
+  await row.locator('[data-decision]').selectOption('samthykkt');
+  await row.locator('[data-amount]').fill('100000');
+  ok((await admin.locator('[data-left]').textContent()).includes('900.000'), 'Eftir til úthlutunar uppfærist um leið');
+  await admin.check('input[name=publish]');
+  await Promise.all([admin.waitForURL(/\?m=/), admin.click('button:has-text("Vista ákvarðanir")')]);
+  ok((await admin.locator('[data-left]').textContent()).includes('900.000') && (await admin.locator('[data-granted]').textContent()).includes('100.000'), 'Samþykkt 100.000 kr. af 200.000 kr. umsókn; 900.000 kr. eftir');
+  const roundAwards = await (await fetch(`${BASE}/um-hsk/verkefnasjodur?q=${encodeURIComponent('Dímon ' + stamp)}`)).text();
+  ok(roundAwards.includes(`Dímon ${stamp}`) && roundAwards.includes('100.000 kr.') && roundAwards.includes('2099'), 'Samþykktur styrkur úr úthlutun birtist í töflunni á vefnum');
+  await admin.fill('#s_recipient', `Afrekslið ${stamp}`);
+  await admin.fill('#s_amount', '50000');
+  await admin.fill('#s_project', 'Íslandsmeistarar');
+  await Promise.all([admin.waitForURL(/\?m=/), admin.click('button:has-text("Bæta við styrk")')]);
+  ok((await admin.locator('[data-left]').textContent()).includes('850.000'), 'Styrkur án umsóknar dregst frá upphæðinni');
+  await admin.goto(`${BASE}/stjorn/umsoknir/uthlutun/ny?tegund=landsmot&ar=2099`);
+  await admin.fill('#prev_income', '3000000');
+  await admin.fill('#budget', '1500000');
+  await Promise.all([admin.waitForURL(/villa=/), admin.click('button:has-text("Stofna úthlutun")')]);
+  ok(await admin.locator('.flash.err:has-text("1/3")').count() > 0, 'Landsmótsúthlutun má ekki fara yfir 1/3 af tekjum síðasta árs');
+  await admin.goto(roundUrl);
+  await admin.locator(`a:has-text("Dímon ${stamp}")`).click();
+  await admin.click('button:has-text("Eyða umsókn")');
+  await admin.waitForURL(/m=eytt/);
+  await admin.goto(roundUrl);
+  await Promise.all([admin.waitForURL(/umsoknir\?m=/), admin.click('button:has-text("Eyða úthlutun")')]);
+  ok(!(await (await fetch(`${BASE}/um-hsk/verkefnasjodur?q=${encodeURIComponent(stamp)}`)).text()).includes(`Afrekslið ${stamp}`), 'Eydd úthlutun fjarlægir styrki án umsóknar af vefnum');
 
   // 3d. Ný metaskrá fer á rétt spjald á HSK met eftir flokki og ári
   await admin.goto(`${BASE}/stjorn/met/nytt`);

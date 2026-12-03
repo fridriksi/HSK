@@ -51,19 +51,31 @@ const FILE_TYPES = /^(application\/pdf|application\/msword|application\/vnd\.ope
 const MAX_FILE = 10 * 1024 * 1024;
 
 /** Skilar villuboðum eða null ef umsóknin var vistuð */
+/** Reitir sem fylgja öllum umsóknum (utan stillanlega formsins): staðfesting formanns sbr. 9. gr. reglugerðar */
+export const GRANT_FIXED_LABELS: Record<string, string> = { formadur: 'Formaður félagsins', formadur_stadfest: 'Staðfesting formanns' };
+
 export async function saveGrant(env: Env, form: FormData): Promise<{ error?: string; values: Record<string, string> }> {
   const fields = await grantForm(env.DB);
+  const rounds = await openRounds(env.DB);
   const inputs = fields.filter((f) => f.type !== 'file');
   const values: Record<string, string> = {};
   for (const f of inputs) {
     const v = f.type === 'checkbox' ? (form.get(f.name) ? 'Já' : '') : String(form.get(f.name) ?? '').trim().slice(0, 5000);
     values[f.name] = f.type === 'select' && f.options?.length && v && !f.options.includes(v) ? '' : v;
   }
+  // Úthlutun sem sótt er um í (ef úthlutanir hafa verið stofnaðar) og staðfesting formanns
+  values.formadur = String(form.get('formadur') ?? '').trim().slice(0, 200);
+  values.formadur_stadfest = form.get('formadur_stadfest') ? 'Já' : '';
+  values.uthlutun = String(form.get('uthlutun') ?? '');
   // Ruslpóstvörn: falinn reitur sem fólk fyllir ekki út, og einfalt reikningsdæmi
   if (String(form.get('vefsida') ?? '')) return { error: 'Umsóknin var ekki send.', values };
   if (String(form.get('daemi') ?? '').trim() !== '5') return { error: 'Svarið við reikningsdæminu er ekki rétt.', values };
   const missing = inputs.filter((f) => f.required && !values[f.name]).map((f) => f.label);
+  if (!values.formadur) missing.push('Nafn formanns');
   if (missing.length) return { error: `Vinsamlegast fylltu út: ${missing.join(', ')}.`, values };
+  if (!values.formadur_stadfest) return { error: 'Formaður félagsins þarf að staðfesta umsóknina (sbr. 9. gr. reglugerðar Verkefnasjóðs).', values };
+  const round = rounds.find((r) => String(r.id) === values.uthlutun) ?? (rounds.length === 1 ? rounds[0] : undefined);
+  if (rounds.length && !round) return { error: 'Veldu úthlutun sem sótt er um í.', values };
   if ('kennitala' in values && values.kennitala) {
     values.kennitala = values.kennitala.replace(/\D/g, '');
     if (values.kennitala.length !== 10) return { error: 'Kennitala þarf að vera tíu tölustafir.', values };
@@ -84,8 +96,9 @@ export async function saveGrant(env: Env, form: FormData): Promise<{ error?: str
     files.push({ file: f, label: def.label });
   }
   const title = [values.felag, values.verkefni].filter(Boolean).join(' – ') || 'Umsókn í Verkefnasjóð';
-  const res = await env.DB.prepare('INSERT INTO applications (kind, title, data) VALUES (?, ?, ?) RETURNING id')
-    .bind('verkefnasjodur', title, JSON.stringify(values)).first<{ id: number }>();
+  const { uthlutun: _u, ...data } = values;
+  const res = await env.DB.prepare('INSERT INTO applications (kind, title, data, round_id) VALUES (?, ?, ?, ?) RETURNING id')
+    .bind('verkefnasjodur', title, JSON.stringify(data), round?.id ?? null).first<{ id: number }>();
   const id = res!.id;
   const stored: { key: string; name: string; type: string; label: string }[] = [];
   for (const [i, { file: f, label }] of files.entries()) {
@@ -97,6 +110,35 @@ export async function saveGrant(env: Env, form: FormData): Promise<{ error?: str
   }
   if (stored.length) await env.DB.prepare('UPDATE applications SET files = ? WHERE id = ?').bind(JSON.stringify(stored), id).run();
   await notifyAdmins(env, `Ný umsókn í Verkefnasjóð: ${title}`,
-    `Ný umsókn hefur borist í Verkefnasjóð HSK.\n\n${title}${values.upphaed ? `\nUpphæð: ${values.upphaed} kr.` : ''}\n\nSjá umsóknina: ${env.SITE_URL}/stjorn/umsoknir/${id}`);
+    `Ný umsókn hefur borist í Verkefnasjóð HSK${round ? ` (${round.title})` : ''}.\n\n${title}${values.upphaed ? `\nUpphæð: ${values.upphaed} kr.` : ''}\n\nSjá umsóknina: ${env.SITE_URL}/stjorn/umsoknir/${id}`);
   return { values };
+}
+
+// ---------- Úthlutanir (sbr. 9. gr. reglugerðar Verkefnasjóðs HSK) ----------
+
+export type GrantRound = {
+  id: number; year: number; kind: string; title: string; deadline: string | null; award_date: string | null;
+  budget: number; prev_income: number | null; status: string; note: string; created_at: string;
+};
+
+/** Tegundir úthlutana: sjálfgefinn umsóknarfrestur og úthlutunardagur, og hvar þær birtast í töflunni yfir úthlutanir á vefnum */
+export const ROUND_KINDS: Record<string, { label: string; deadline?: string; award?: string; awardRound: string; applications: boolean; help: string }> = {
+  fyrri: { label: 'Fyrri úthlutun', deadline: '04-01', award: '05-01', awardRound: 'fyrri', applications: true, help: 'Úthlutað 1. maí. Umsóknir þurfa að berast fyrir 1. apríl.' },
+  seinni: { label: 'Seinni úthlutun', deadline: '10-01', award: '11-01', awardRound: 'seinni', applications: true, help: 'Úthlutað 1. nóvember. Umsóknir þurfa að berast fyrir 1. október.' },
+  landsmot: { label: 'Undirbúningur Landsmótsliðs HSK', awardRound: 'serstok', applications: false, help: 'Á fyrri hluta landsmótsárs. Upphæðin má ekki vera hærri en 1/3 af heildartekjum sjóðsins síðastliðið ár.' },
+  serstok: { label: 'Styrkir vegna framúrskarandi árangurs', awardRound: 'serstok', applications: false, help: 'Styrkir til einstaklinga og liða án þess að umsókn hafi borist.' },
+};
+
+export const ROUND_STATUS: Record<string, string> = { opin: 'Opin fyrir umsóknir', lokud: 'Lokuð, í afgreiðslu', uthlutad: 'Úthlutað' };
+
+/** Hámark landsmótsúthlutunar: 1/3 af heildartekjum sjóðsins síðastliðið ár */
+export const landsmotCap = (r: Pick<GrantRound, 'kind' | 'prev_income'>) => r.kind === 'landsmot' && r.prev_income ? Math.floor(r.prev_income / 3) : null;
+
+/** Dagsetning í dag á Íslandi (UTC) sem YYYY-MM-DD */
+export const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Úthlutanir sem taka við umsóknum núna: opnar og fresturinn ekki liðinn */
+export async function openRounds(db: D1Database): Promise<GrantRound[]> {
+  const rows = (await db.prepare("SELECT * FROM grant_rounds WHERE status = 'opin' ORDER BY COALESCE(deadline, '9999') , id").all<GrantRound>()).results;
+  return rows.filter((r) => ROUND_KINDS[r.kind]?.applications && (!r.deadline || r.deadline > todayIso()));
 }
