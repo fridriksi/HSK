@@ -1,12 +1,20 @@
 // Valmynd á farsíma, sía á félögum og myndaskoðari
 (() => {
-  const toggle = document.querySelector('.menu-toggle');
+  // Táknastika í síma: opnast með » og sýnir þá heiti og undirsíður
+  const toggle = document.querySelector('.rail-toggle');
   const nav = document.getElementById('valmynd');
   if (toggle && nav) {
-    toggle.addEventListener('click', () => {
-      const open = nav.classList.toggle('open');
+    const set = (open) => {
+      nav.classList.toggle('open', open);
+      document.body.classList.toggle('rail-open', open);
       toggle.setAttribute('aria-expanded', String(open));
-    });
+      toggle.setAttribute('aria-label', open ? 'Loka valmynd' : 'Opna valmynd');
+      toggle.title = open ? 'Loka valmynd' : 'Opna valmynd';
+    };
+    toggle.addEventListener('click', () => set(!nav.classList.contains('open')));
+    nav.querySelector('.rail-search')?.addEventListener('click', () => { set(true); setTimeout(() => nav.querySelector('#leit-q')?.focus(), 220); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); toggle.focus(); } });
+    document.addEventListener('click', (e) => { if (nav.classList.contains('open') && !nav.contains(e.target)) set(false); });
   }
 
   document.querySelectorAll('[data-filter]').forEach((input) => {

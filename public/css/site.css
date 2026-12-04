@@ -62,8 +62,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .nav-search .filter-input { width: 230px; padding-inline-start: 34px; transition: width .2s; }
 .nav-search .filter-input:focus { width: 290px; }
 @media (max-width: 1180px) { .nav-search .filter-input { width: 190px; } .nav-search .filter-input:focus { width: 230px; } }
-.menu-toggle { display: none; background: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; cursor: pointer; align-items: center; gap: 6px; font: 600 .95rem var(--body); color: var(--blue); }
-.menu-toggle .icon { margin: 0; }
+.rail-top, .rail-only, .rail-icon, .rail-search { display: none; }
 
 .notice { background: var(--tint); border-bottom: 1px solid var(--line); }
 .notice .wrap { padding-block: 10px; font-weight: 600; }
@@ -330,14 +329,38 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 }
 
 @media (max-width: 960px) {
-  .menu-toggle { display: flex; }
-  .main-nav { display: none; position: absolute; left: 0; right: 0; top: 100%; background: #fff; border-bottom: 3px solid var(--blue); max-height: calc(100vh - 90px); overflow: auto; }
-  .main-nav.open { display: block; }
-  .main-nav > ul { flex-direction: column; align-items: stretch; gap: 0; padding: 8px 20px 16px; }
-  .main-nav > ul > li > a { padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .main-nav .sub { display: block; position: static; border: 0; box-shadow: none; padding: 0 0 6px 14px; min-width: 0; }
-  .main-nav .sub a { padding: 7px 0; font-size: .95rem; }
-  .nav-search { padding-top: 12px; }
+  /* Táknastika vinstra megin, eins og í vefumsjón */
+  body { padding-left: 64px; }
+  .brand img { display: none; }
+  .main-nav { position: fixed; inset: 0 auto 0 0; z-index: 60; width: 64px; height: 100dvh; display: flex; flex-direction: column; background: #fff;
+    border-right: 1px solid var(--line); overflow: hidden; transition: width .2s ease, box-shadow .2s; }
+  .main-nav.open { width: min(300px, 86vw); box-shadow: 8px 0 32px rgba(1, 39, 154, .18); }
+  .rail-top { display: grid; gap: 10px; justify-items: center; padding: 14px 10px 12px; border-bottom: 1px solid var(--line); }
+  .rail-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--blue); font: 800 1rem/1.15 var(--display); }
+  .rail-logo img { width: 34px; height: auto; flex: none; }
+  .rail-toggle { display: inline-grid; place-items: center; width: 44px; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; padding: 0; }
+  .rail-toggle .icon { margin: 0; color: var(--ink); }
+  .rail-toggle .i-close, .main-nav.open .rail-toggle .i-open { display: none; }
+  .main-nav.open .rail-toggle .i-close { display: block; }
+  .main-nav.open .rail-top { grid-template-columns: 1fr auto; justify-items: start; align-items: center; padding: 14px 12px 12px 14px; }
+  .main-nav:not(.open) .nav-label, .main-nav:not(.open) .sub, .main-nav:not(.open) .nav-search { display: none; }
+  .main-nav > ul { flex: 1; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+  .main-nav > ul::-webkit-scrollbar { display: none; }
+  .rail-only { display: block; }
+  .main-nav > ul > li > a { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 0; border: 0; border-radius: 12px; white-space: nowrap; }
+  .main-nav > ul > li > a:hover { background: var(--tint); }
+  .main-nav > ul > li > a .rail-icon { display: block; width: 22px; height: 22px; margin: 0; color: var(--ink); }
+  .main-nav > ul > li > a.on { background: var(--blue); color: #fff; border: 0; }
+  .main-nav > ul > li > a.on .rail-icon { color: #fff; }
+  .main-nav.open > ul > li > a { justify-content: flex-start; padding: 10px 12px; }
+  .main-nav .sub { position: static; border: 0; box-shadow: none; padding: 2px 0 8px 46px; min-width: 0; background: none; }
+  .main-nav.open .sub { display: block; }
+  .main-nav .sub a { padding: 7px 8px; font-size: .95rem; border-radius: 8px; white-space: nowrap; }
+  .search-li { margin-top: auto; }
+  .rail-search { display: grid; place-items: center; width: 44px; height: 42px; margin: 0 auto; border: 0; border-radius: 12px; background: none; cursor: pointer; padding: 0; }
+  .rail-search .icon { margin: 0; width: 22px; height: 22px; color: var(--ink); }
+  .main-nav.open .rail-search { display: none; }
+  .nav-search { padding: 8px 2px 6px; }
   .nav-search .filter-input { width: 100%; }
   
 }
