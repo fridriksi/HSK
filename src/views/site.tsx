@@ -3,7 +3,7 @@ import type { Child, FC } from 'hono/jsx';
 import { raw } from 'hono/html';
 import { Icon, type IconName } from './icons';
 
-/** Tákn fyrir efstu liði valmyndar í táknastikunni í síma */
+/** Tákn fyrir efstu liði valmyndar í fellivalmynd í síma */
 const RAIL_ICON: Record<string, IconName> = { frettir: 'news', mot: 'trophy', adildarfelog: 'users', 'um-hsk': 'info' };
 const railIcon = (path: string): IconName => RAIL_ICON[path.split('/')[0]] ?? 'file';
 import { dateLong, dayNum, monthShort, timeOf, plainText } from '../lib';
@@ -40,6 +40,7 @@ export const Layout: FC<{
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#ffffff" />
         <title>{fullTitle}</title>
         {description && <meta name="description" content={description} />}
         {/* Deiling á Facebook, Messenger o.fl.: alltaf mynd með fullri slóð */}
@@ -69,27 +70,25 @@ export const Layout: FC<{
               <img src="/img/hsk-merki.svg" alt="" width="40" height="66" />
               <span>Héraðssambandið<br />Skarphéðinn<small>Stofnað 1910</small></span>
             </a>
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="valmynd" aria-label="Opna valmynd">
+              <Icon name="menu" class="i-open" /><Icon name="close" class="i-close" /><span>Valmynd</span>
+            </button>
             <nav id="valmynd" class="main-nav" aria-label="Aðalvalmynd">
-              <div class="rail-top">
-                <a class="rail-logo" href="/" aria-label="Forsíða HSK"><img src="/img/hsk-merki.svg" alt="" width="34" height="56" /><span class="nav-label">Héraðssambandið Skarphéðinn</span></a>
-                <button class="rail-toggle" type="button" aria-expanded="false" aria-controls="valmynd" aria-label="Opna valmynd" title="Opna valmynd">
-                  <Icon name="expand" class="i-open" /><Icon name="collapse" class="i-close" />
-                </button>
-              </div>
               <ul>
-                <li class="rail-only"><a href="/" class={path === '/' ? 'on' : ''} title="Forsíða"><Icon name="home" class="rail-icon" /><span class="nav-label">Forsíða</span></a></li>
                 {chrome.menu.map((m) => (
                   <li class={m.children.length ? 'has-sub' : ''}>
-                    <a href={'/' + m.path} class={active(m.path) ? 'on' : ''} title={m.title} aria-current={path === '/' + m.path ? 'page' : undefined}><Icon name={railIcon(m.path)} class="rail-icon" /><span class="nav-label">{m.title}</span></a>
+                    <a href={'/' + m.path} class={active(m.path) ? 'on' : ''} aria-current={path === '/' + m.path ? 'page' : undefined}><Icon name={railIcon(m.path)} class="nav-icon" /><span>{m.title}</span></a>
                     {m.children.length > 0 && (
-                      <ul class="sub">
-                        {m.children.map((s) => <li><a href={'/' + s.path}>{s.title}</a></li>)}
-                      </ul>
+                      <>
+                        <button type="button" class="sub-toggle" aria-expanded="false" aria-label={`Undirsíður: ${m.title}`}><Icon name="chevronDown" /></button>
+                        <ul class="sub">
+                          {m.children.map((s) => <li><a href={'/' + s.path} class={path === '/' + s.path ? 'on' : ''}>{s.title}</a></li>)}
+                        </ul>
+                      </>
                     )}
                   </li>
                 ))}
                 <li class="search-li">
-                  <button type="button" class="rail-search" aria-label="Leita" title="Leita"><Icon name="search" /></button>
                   <form action="/leit" method="get" class="nav-search" role="search">
                     <label class="sr" for="leit-q">Leita</label>
                     <Icon name="search" />

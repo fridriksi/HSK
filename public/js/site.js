@@ -1,20 +1,25 @@
 // Valmynd á farsíma, sía á félögum og myndaskoðari
 (() => {
-  // Táknastika í síma: opnast með » og sýnir þá heiti og undirsíður
-  const toggle = document.querySelector('.rail-toggle');
+  // Fellivalmynd í síma: opnast með Valmynd-hnappi, undirsíður opnast með ör
+  const toggle = document.querySelector('.menu-toggle');
   const nav = document.getElementById('valmynd');
   if (toggle && nav) {
     const set = (open) => {
       nav.classList.toggle('open', open);
-      document.body.classList.toggle('rail-open', open);
+      toggle.classList.toggle('open', open);
       toggle.setAttribute('aria-expanded', String(open));
       toggle.setAttribute('aria-label', open ? 'Loka valmynd' : 'Opna valmynd');
-      toggle.title = open ? 'Loka valmynd' : 'Opna valmynd';
     };
     toggle.addEventListener('click', () => set(!nav.classList.contains('open')));
-    nav.querySelector('.rail-search')?.addEventListener('click', () => { set(true); setTimeout(() => nav.querySelector('#leit-q')?.focus(), 220); });
+    nav.querySelectorAll('.sub-toggle').forEach((b) => b.addEventListener('click', () => {
+      const li = b.closest('li');
+      const open = li.classList.toggle('sub-open');
+      b.setAttribute('aria-expanded', String(open));
+    }));
+    // Undirvalmynd þess hluta sem þú ert í er opin
+    nav.querySelector('li.has-sub > a.on')?.parentElement.querySelector('.sub-toggle')?.click();
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); toggle.focus(); } });
-    document.addEventListener('click', (e) => { if (nav.classList.contains('open') && !nav.contains(e.target)) set(false); });
+    document.addEventListener('click', (e) => { if (nav.classList.contains('open') && !nav.contains(e.target) && !toggle.contains(e.target)) set(false); });
   }
 
   document.querySelectorAll('[data-filter]').forEach((input) => {
