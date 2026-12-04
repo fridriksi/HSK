@@ -28,9 +28,10 @@ if (catalogue) {
   const agesOf = (row) => row.groups.map((group) => /\b(\d+–\d+|\d+\+|\d+ ára)(?=\s|$)/u.exec(group)?.[1]).filter(Boolean)
     .map((group) => group.endsWith(' ára') ? group : `${group} ára`);
 
-  function cell(tr, text, header = false) {
+  function cell(tr, text, header = false, cls = '') {
     const td = document.createElement(header ? 'th' : 'td');
     if (header) td.scope = 'row';
+    if (cls) td.className = cls;
     td.textContent = text || '—';
     tr.append(td);
     return td;
@@ -39,8 +40,8 @@ if (catalogue) {
   function resultRow(row) {
     const tr = document.createElement('tr');
     cell(tr, row.event, true);
-    cell(tr, row.result);
-    const athlete = cell(tr, row.athlete);
+    cell(tr, row.result, false, 'rc-result');
+    const athlete = cell(tr, row.athlete, false, 'rc-athlete');
     if (row.athlete) {
       athlete.textContent = '';
       for (const part of athleteParts(row.athlete)) {
@@ -57,15 +58,16 @@ if (catalogue) {
       team.textContent = row.teammates;
       athlete.append(team);
     }
-    const classes = cell(tr, row.categories.join(' · '));
+    const classes = cell(tr, row.categories.join(' · '), false, 'rc-cat');
     if (row.groups.length) {
       const group = document.createElement('small');
       group.textContent = row.groups.join(' · ');
       classes.append(group);
     }
-    cell(tr, row.date);
-    cell(tr, row.place);
+    cell(tr, row.date, false, 'rc-date');
+    cell(tr, row.place, false, 'rc-place');
     const source = document.createElement('td');
+    source.className = 'rc-src';
     const href = catalogueSource(row);
     if (catalogue.dataset.recordAdmin && row.entry) {
       const edit = document.createElement('a');

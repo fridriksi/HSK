@@ -91,10 +91,10 @@ export function RecordBookView({ book, sheetParam, query }: { book: RecordBook; 
           <section class="record-table-section" aria-label={label}>
             {table.title && <h3>{table.title}</h3>}
             {table.rows.length ? <div class="record-table-scroll" role="region" aria-label={label} tabindex={0}>
-              <table class="record-table" aria-label={label}>
+              <table class="record-table stack-table" aria-label={label}>
                 <thead><tr>{table.headers.map((header) => <th scope="col">{header}</th>)}</tr></thead>
-                <tbody>{table.rows.map((row) => <tr>{table.headers.map((_, j) =>
-                  j === 0 ? <th scope="row">{row[j] || ''}</th> : <td>{row[j] || ''}</td>)}</tr>)}</tbody>
+                <tbody>{table.rows.map((row) => <tr>{table.headers.map((header, j) =>
+                  j === 0 ? <th scope="row">{row[j] || ''}</th> : <td data-label={header} class={row[j] ? undefined : 'empty'}>{row[j] || ''}</td>)}</tr>)}</tbody>
               </table>
             </div> : <p>Engar færslur í þessum flokki.</p>}
           </section>

@@ -615,9 +615,9 @@ app.get('/mot/keppendur/:key', async (c) => {
                 <tr>
                   <td><a href={`/urslit/${r.result_id}`}>{r.title}</a><small>{dateLong(r.date)}</small></td>
                   <td>{r.heading}{r.partner && <small>með {r.partner}</small>}</td>
-                  <td><Place p={r.place} /></td>
-                  <td>{r.perf}</td>
-                  <td>{r.club_slug ? <a href={`/felag/${r.club_slug}`}>{r.club}</a> : r.club}</td>
+                  <td data-label="Sæti"><Place p={r.place} /></td>
+                  <td data-label="Árangur">{r.perf}</td>
+                  <td data-label="Félag">{r.club_slug ? <a href={`/felag/${r.club_slug}`}>{r.club}</a> : r.club}</td>
                 </tr>
               ))}</tbody>
             </table></div>
