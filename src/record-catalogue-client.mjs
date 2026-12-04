@@ -40,8 +40,8 @@ if (catalogue) {
   function resultRow(row) {
     const tr = document.createElement('tr');
     cell(tr, row.event, true);
-    cell(tr, row.result, false, 'rc-result');
-    const athlete = cell(tr, row.athlete, false, 'rc-athlete');
+    cell(tr, row.result);
+    const athlete = cell(tr, row.athlete);
     if (row.athlete) {
       athlete.textContent = '';
       for (const part of athleteParts(row.athlete)) {
@@ -58,16 +58,15 @@ if (catalogue) {
       team.textContent = row.teammates;
       athlete.append(team);
     }
-    const classes = cell(tr, row.categories.join(' · '), false, 'rc-cat');
+    const classes = cell(tr, row.categories.join(' · '));
     if (row.groups.length) {
       const group = document.createElement('small');
       group.textContent = row.groups.join(' · ');
       classes.append(group);
     }
-    cell(tr, row.date, false, 'rc-date');
-    cell(tr, row.place, false, 'rc-place');
+    cell(tr, row.date);
+    cell(tr, row.place);
     const source = document.createElement('td');
-    source.className = 'rc-src';
     const href = catalogueSource(row);
     if (catalogue.dataset.recordAdmin && row.entry) {
       const edit = document.createElement('a');

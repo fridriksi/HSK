@@ -125,7 +125,7 @@ export function samskiptiRoutes(page: PageFn) {
             ))}
           </div>
         ) : (
-          <table class="list">
+          <table class="tbl">
             <thead><tr><th>Efnislína</th><th>Sendandi</th><th>Staða</th><th>Viðtakendur</th><th>Afhent</th><th>Dags.</th></tr></thead>
             <tbody>{rows.slice(0, limit).map((k) => (
               <tr>
@@ -181,7 +181,7 @@ export function samskiptiRoutes(page: PageFn) {
           <button class="btn small">Leita</button>
         </form>
         <p class="muted">{fmtNum(total)} tengiliðir{total > rows.length && ` · fyrstu ${rows.length} sýndir`}</p>
-        <table class="list">
+        <table class="tbl">
           <thead><tr><th>Nafn</th><th>Netfang</th><th>Sími</th><th>Félag</th><th>Hlutverk</th><th>Staða</th><th></th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr>
@@ -722,7 +722,7 @@ export function samskiptiRoutes(page: PageFn) {
         </div>
         {links.length > 0 && (
           <section class="panel"><h2>Smellir á hlekki</h2>
-            <table class="list"><thead><tr><th>Hlekkur</th><th>Smellir</th><th>Fólk</th></tr></thead>
+            <table class="tbl"><thead><tr><th>Hlekkur</th><th>Smellir</th><th>Fólk</th></tr></thead>
               <tbody>{links.map((l) => <tr><td><a href={l.url} target="_blank" rel="noopener">{l.url}</a></td><td>{fmtNum(l.n)}</td><td>{fmtNum(l.people)}</td></tr>)}</tbody></table>
           </section>
         )}

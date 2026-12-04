@@ -189,10 +189,6 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 @media (max-width: 480px) {
   .filter-row > .filter-field { flex-basis: 100%; }
 }
-.grant-awards th a { display: inline-flex; align-items: baseline; gap: .2em; color: inherit; white-space: nowrap; }
-.grant-sort-mark::after { content: '\2195\FE0E'; color: var(--muted); font-family: var(--body); }
-.grant-awards th[aria-sort='ascending'] .grant-sort-mark::after { content: '\2191\FE0E'; color: var(--blue); }
-.grant-awards th[aria-sort='descending'] .grant-sort-mark::after { content: '\2193\FE0E'; color: var(--blue); }
 .grant-awards th:nth-child(n+3), .grant-awards td:nth-child(n+3) { width: 1%; white-space: nowrap; }
 .grant-awards th:last-child, .grant-awards td:last-child { text-align: right; }
 .grant-awards td:nth-child(-n+2) { overflow-wrap: anywhere; }
@@ -200,43 +196,6 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .grant-awards-pages a { text-decoration: none; }
 #grant-results { scroll-margin-top: 6rem; }
 .grant-awards summary { cursor: pointer; }
-@media (max-width: 560px) {
-  .grant-awards-table, .grant-awards-table thead, .grant-awards-table tbody { display: block; }
-  .grant-awards-table thead tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 0 0 12px;
-    background: none;
-    border-bottom: 1px solid var(--line);
-  }
-  .grant-awards-table thead tr::before { content: 'Raða eftir'; flex-basis: 100%; font-size: .85rem; font-weight: 600; color: var(--muted); }
-  .grant-awards .grant-awards-table thead tr th {
-    width: auto;
-    flex: none;
-    padding: 0;
-    border: 0;
-    background: none;
-    text-align: left;
-    font-size: .88rem;
-  }
-  .grant-awards-table thead th a { gap: .35em; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; text-decoration: none; font-weight: 600; }
-  .grant-awards-table thead th[aria-sort] a { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .grant-awards-table thead th[aria-sort] .grant-sort-mark::after { color: #fff; }
-  .grant-awards-table tbody tr {
-    display: grid;
-    grid-template-columns: max-content 1fr max-content;
-    gap: 2px 12px;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .grant-awards-table tbody tr:nth-child(even) { background: #fafbfe; }
-  .grant-awards-table tbody tr td { width: auto; padding: 0; border: 0; background: none; }
-  .grant-awards-table td:nth-child(-n+2) { grid-column: 1 / -1; min-width: 0; }
-  .grant-awards-table td:first-child, .grant-awards-table .num { font-weight: 600; }
-  .grant-awards-table td:nth-child(n+3) { margin-top: 4px; color: var(--muted); font-size: .88rem; }
-}
 
 .btn { display: inline-flex; align-items: center; gap: 0; background: var(--blue); color: #fff; border: 2px solid var(--blue); border-radius: var(--radius); padding: 10px 18px; font: 700 .95rem var(--body); text-decoration: none; cursor: pointer; }
 .btn:hover { background: var(--blue-dark); border-color: var(--blue-dark); color: #fff; }
@@ -485,24 +444,15 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .record-notes p { margin: 0 0 4px; white-space: pre-line; }
 .record-table-section { margin-block: 24px 32px; }
 .record-table-section h3 { margin: 0 0 10px; }
-.record-table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
-.record-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.record-table th, .record-table td { min-width: 72px; text-align: left; padding: 9px 12px; vertical-align: top; border-bottom: 1px solid var(--line); white-space: pre-line; }
+.record-table-scroll { overflow-x: auto; }
+.record-table th, .record-table td { min-width: 72px; white-space: pre-line; }
 .record-table th:first-child { min-width: 120px; }
-.record-table thead th, .record-table tbody tr:nth-child(even) { background: var(--tint); }
-.record-table tbody tr:last-child > * { border-bottom: 0; }
 
 .record-catalogue { margin-bottom: 32px; }
 .record-catalogue-form fieldset { padding: 0; margin: 0; border: 0; }
 .record-catalogue-pages { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-block: 16px 8px; }
 .record-catalogue-pages p { margin: 0; color: var(--muted); }
 .record-catalogue-pages button:disabled { opacity: .45; cursor: default; }
-.record-catalogue th button { border: 0; padding: 0; background: none; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
-.record-catalogue th button:not(:disabled):hover { text-decoration: underline; }
-.record-catalogue th button::after { content: ' \2195\FE0E'; color: var(--muted); }
-.record-catalogue th[aria-sort='ascending'] button::after { content: ' ↑'; color: var(--blue); }
-.record-catalogue th[aria-sort='descending'] button::after { content: ' ↓'; color: var(--blue); }
-.record-catalogue td small { display: block; color: var(--muted); }
 .record-catalogue td:nth-child(5) { white-space: nowrap; }
 .record-archive { margin-top: 16px; }
 
@@ -669,10 +619,6 @@ details.record[open] { padding-bottom: 12px; }
 .urslit a.athlete-link:hover, .urslit a.athlete-link:focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
 .help-line { color: var(--muted); font-size: .95rem; margin: .4em 0 1em; }
 .table-scroll { overflow-x: auto; margin: .4em 0 1.4em; }
-table.data { border-collapse: collapse; width: 100%; font-size: .95rem; }
-table.data th, table.data td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-table.data th { font: 700 .85rem var(--body); color: var(--muted); background: var(--tint); white-space: nowrap; }
-table.data td small { display: block; color: var(--muted); font-size: .85rem; }
 .place { display: inline-block; min-width: 2.1em; padding: 1px 6px; border-radius: 999px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .place.p1 { background: #f6e7a8; color: #5c4700; }
 .place.p2 { background: #e3e7ee; color: #39414f; }
@@ -684,9 +630,8 @@ table.data td small { display: block; color: var(--muted); font-size: .85rem; }
 .athlete-facts .medals { display: flex; flex-wrap: wrap; gap: 6px; }
 .athlete-facts .medals .place { font-size: .85rem; }
 /* Hógværir tenglar í töflum og upplýsingaboxum: dökkur texti, blár og undirstrikaður þegar bent er á */
-table.data a, .athlete-facts dd a, .record-table td a.athlete-link, .podium-list a { color: var(--ink); text-decoration: none; }
-table.data a:hover, table.data a:focus-visible, .athlete-facts dd a:hover, .athlete-facts dd a:focus-visible, .record-table td a.athlete-link:hover, .record-table td a.athlete-link:focus-visible, .podium-list a:hover, .podium-list a:focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
-table.data td:first-child > a { font-weight: 600; }
+.athlete-facts dd a, .podium-list a { color: var(--ink); text-decoration: none; }
+.athlete-facts dd a:hover, .athlete-facts dd a:focus-visible, .podium-list a:hover, .podium-list a:focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
 .athlete-year h3 { margin: 1.4em 0 .3em; font-size: 1.2rem; }
 .athlete-results td:nth-child(3), .athlete-results td:nth-child(4) { white-space: nowrap; }
 .athlete-list { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
@@ -706,52 +651,11 @@ table.data td:first-child > a { font-weight: 600; }
 .podium-list small { grid-column: 2; color: var(--muted); }
 .grant + .grant-awards { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
 
-/* Töflur í síma: breiðar töflur verða að spjöldum og töflur í efni úr gamla vefnum fá eigið skrunsvæði */
+/* Töflur í efni úr gamla vefnum fá eigið skrunsvæði í síma. Gagnatöflur (.tbl) eru í tables.css. */
 @media (max-width: 560px) {
   .prose table:not([class]) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .prose td > p { margin: 0; }
   .prose table:not([class]) { font-size: .86rem; }
   .prose table:not([class]) td, .prose table:not([class]) th { padding: 6px 8px; }
 
-  /* Úrslit keppanda */
-  .table-scroll:has(> .athlete-results) { overflow: visible; }
-  .athlete-results, .athlete-results tbody { display: block; width: 100%; }
-  .athlete-results thead { display: none; }
-  .athlete-results tbody tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 18px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
-  .athlete-results tbody tr td { display: block; padding: 0; border: 0; background: none !important; white-space: normal; }
-  .athlete-results td:nth-child(-n+2) { grid-column: 1 / -1; }
-  .athlete-results td:nth-child(1) a { font-weight: 700; }
-  .athlete-results td:nth-child(2) { color: var(--ink); }
-  .athlete-results td[data-label]::before { content: attr(data-label); display: block; font-size: .78rem; color: var(--muted); font-weight: 600; }
-  .athlete-results td:nth-child(4) { font-weight: 700; }
-
-  /* Metaskrár (vinnublöð) */
-  .record-table-scroll:has(> .stack-table) { overflow: visible; border: 0; border-radius: 0; }
-  .stack-table, .stack-table tbody { display: block; }
-  .stack-table thead { display: none; }
-  .stack-table tbody tr { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; background: #fff !important; }
-  .stack-table tbody tr > * { display: flex; gap: 12px; min-width: 0; padding: 2px 0; border: 0; background: none !important; }
-  .stack-table tbody th { display: block; font-size: 1.02rem; padding-bottom: 6px; }
-  .stack-table td::before { content: attr(data-label); flex: 0 0 38%; color: var(--muted); font-size: .88rem; }
-  .stack-table td.empty { display: none; }
-
-  /* HSK met: raða-hnappar og spjöld */
-  .record-table-scroll:has(> .record-catalogue-table) { overflow: visible; border: 0; border-radius: 0; }
-  .record-catalogue-table, .record-catalogue-table thead, .record-catalogue-table tbody { display: block; }
-  .record-catalogue-table thead tr { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
-  .record-catalogue-table thead tr::before { content: 'Raða eftir'; flex-basis: 100%; font-size: .85rem; font-weight: 600; color: var(--muted); }
-  .record-catalogue-table thead th, .record-catalogue-table thead th:first-child { min-width: 0; padding: 0; border: 0; background: none !important; }
-  .record-catalogue-table thead th:last-child { display: none; }
-  .record-catalogue-table thead th button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 600 .88rem var(--body); color: var(--ink); }
-  .record-catalogue-table thead th[aria-sort] button { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .record-catalogue .record-catalogue-table thead th[aria-sort] button::after { color: #fff; }
-  .record-catalogue-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; background: #fff !important; }
-  .record-catalogue-table tbody tr > * { min-width: 0; padding: 0; border: 0; background: none !important; white-space: normal; }
-  .record-catalogue-table tbody th { font-size: 1.02rem; }
-  .record-catalogue-table .rc-result { font-weight: 700; color: var(--blue); text-align: right; }
-  .record-catalogue-table .rc-athlete, .record-catalogue-table .rc-cat, .record-catalogue-table .rc-src { grid-column: 1 / -1; }
-  .record-catalogue-table .rc-cat, .record-catalogue-table .rc-date, .record-catalogue-table .rc-place { color: var(--muted); font-size: .9rem; }
-  .record-catalogue-table .rc-place { text-align: right; }
-  .record-catalogue-table .rc-src { font-size: .88rem; padding-top: 4px; }
-  .record-catalogue-table small { display: block; }
 }

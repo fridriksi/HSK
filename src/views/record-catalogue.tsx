@@ -23,16 +23,16 @@ export function RecordCatalogue({ rows, admin = false }: { rows: RecordResult[];
       <div><button type="button" class="btn ghost small" data-record-prev disabled>Fyrri síða</button> <button type="button" class="btn ghost small" data-record-next disabled>Næsta síða</button></div>
     </div>
     <div class="record-table-scroll" role="region" aria-label="Tafla yfir HSK met" tabindex={0}>
-      <table class="record-table record-catalogue-table" aria-label="HSK met">
+      <table class="tbl record-table record-catalogue-table" aria-label="HSK met">
         <thead><tr>{columns.map(([key, label]) => <th scope="col" aria-sort={key === 'date' ? 'descending' : undefined}>
-          <button type="button" data-record-sort={key} disabled>{label}</button>
+          <button type="button" class="t-sort" data-record-sort={key} disabled>{label}</button>
         </th>)}<th scope="col">Heimild</th></tr></thead>
         <tbody>{rows.slice(0, CATALOGUE_PAGE_SIZE).map((row) => <tr>
-          <th scope="row">{row.event}</th><td class="rc-result">{row.result}</td>
-          <td class="rc-athlete">{row.athlete ? athleteParts(row.athlete).map((p) => typeof p === 'string' ? p : <a class="athlete-link" href={`/mot/keppendur/${p.key}`}>{p.name}</a>) : '—'}{row.teammates && <small>{row.teammates}</small>}</td>
-          <td class="rc-cat">{row.categories.join(' · ')}{row.groups.length > 0 && <small>{row.groups.join(' · ')}</small>}</td>
-          <td class="rc-date">{row.date || '—'}</td><td class="rc-place">{row.place || '—'}</td>
-          <td class="rc-src">{admin && row.entry ? <a href={`/stjorn/ny-met/${row.entry}`}>Breyta</a> : catalogueSource(row) ? <a href={catalogueSource(row)} aria-label={`Heimild fyrir ${row.event}${row.athlete ? `, ${row.athlete}` : ''}`}>Heimild</a> : <span class="muted">Nýtt met</span>}</td>
+          <th scope="row">{row.event}</th><td>{row.result}</td>
+          <td>{row.athlete ? athleteParts(row.athlete).map((p) => typeof p === 'string' ? p : <a class="athlete-link" href={`/mot/keppendur/${p.key}`}>{p.name}</a>) : '—'}{row.teammates && <small>{row.teammates}</small>}</td>
+          <td>{row.categories.join(' · ')}{row.groups.length > 0 && <small>{row.groups.join(' · ')}</small>}</td>
+          <td>{row.date || '—'}</td><td>{row.place || '—'}</td>
+          <td>{admin && row.entry ? <a href={`/stjorn/ny-met/${row.entry}`}>Breyta</a> : catalogueSource(row) ? <a href={catalogueSource(row)} aria-label={`Heimild fyrir ${row.event}${row.athlete ? `, ${row.athlete}` : ''}`}>Heimild</a> : <span class="muted">Nýtt met</span>}</td>
         </tr>)}</tbody>
       </table>
     </div>

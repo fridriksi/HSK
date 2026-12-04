@@ -598,7 +598,7 @@ app.get('/mot/keppendur/:key', async (c) => {
         {records.length > 0 && (
           <section class="athlete-records">
             <h2>HSK met</h2>
-            <div class="table-scroll"><table class="data">
+            <div class="table-scroll"><table class="tbl">
               <thead><tr><th>Grein</th><th>Árangur</th><th>Flokkur</th><th>Dagsetning</th></tr></thead>
               <tbody>{records.map((r) => <tr><td>{r.event}</td><td><strong>{r.result}</strong></td><td>{[...r.categories, ...r.groups].join(', ')}</td><td>{r.date}</td></tr>)}</tbody>
             </table></div>
@@ -609,7 +609,7 @@ app.get('/mot/keppendur/:key', async (c) => {
         {years.map((y) => (
           <section class="athlete-year">
             <h3>{y}</h3>
-            <div class="table-scroll"><table class="data athlete-results">
+            <div class="table-scroll"><table class="tbl athlete-results">
               <thead><tr><th>Mót</th><th>Grein / flokkur</th><th>Sæti</th><th>Árangur</th><th>Félag</th></tr></thead>
               <tbody>{rows.filter((r) => r.date.startsWith(y)).map((r) => (
                 <tr>
@@ -651,7 +651,7 @@ app.get('/felag/:slug/urslit', async (c) => {
         {[...byResult].map(([id, list]) => (
           <section class="club-result">
             <h2><a href={`/urslit/${id}`}>{list[0].title}</a> <small>{dateLong(list[0].date)}</small></h2>
-            <div class="table-scroll"><table class="data">
+            <div class="table-scroll"><table class="tbl">
               <thead><tr><th>Grein / flokkur</th><th>Sæti</th><th>Keppandi / lið</th><th>Árangur</th></tr></thead>
               <tbody>{list.map((r) => (
                 <tr><td>{r.heading}</td><td><Place p={r.place} /></td>

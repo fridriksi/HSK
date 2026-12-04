@@ -102,12 +102,12 @@ export function GrantAwardResults({ params, extra = [] }: { params: Record<strin
       <p role="status">{matching.length
         ? `${start + 1}–${start + rows.length} af ${matching.length} styrkveitingum · Samtals ${formatAmount(total)} kr.`
         : 'Engar úthlutanir fundust.'}</p>
-      {rows.length > 0 && <table class="grant-awards-table" role="table" aria-labelledby="uthlutanir-title">
+      {rows.length > 0 && <table class="tbl grant-awards-table" role="table" aria-labelledby="uthlutanir-title">
         <thead role="rowgroup"><tr role="row">{columns.map(([key, label]) => {
           const active = key === sort;
           const nextDirection = active ? direction === 'asc' ? 'desc' : 'asc' : defaultDirection(key);
           return <th role="columnheader" id={`grant-column-${key}`} scope="col" aria-sort={active ? direction === 'asc' ? 'ascending' : 'descending' : undefined}>
-            <a href={link(1, key, nextDirection)}>{label}<span class="grant-sort-mark" aria-hidden="true"></span></a>
+            <a class="t-sort" href={link(1, key, nextDirection)}>{label}</a>
           </th>;
         })}</tr></thead>
         <tbody role="rowgroup">{rows.map(({ recipient, project, amount, year, round }) => (
