@@ -79,17 +79,37 @@
       table_default_attributes: {},
       table_default_styles: { width: '100%' },
       block_formats: 'Málsgrein=p; Fyrirsögn=h2; Undirfyrirsögn=h3; Smáfyrirsögn=h4',
-      // Listi af tenglum birtist sem snyrtilegur tenglalisti á vefnum (eins og á Lög og reglugerðir)
-      style_formats: [{ title: 'Tenglalisti', selector: 'ul', classes: 'link-list' }],
-      style_formats_autohide: true,
     };
     tinymce.init({
       ...base,
       selector: 'textarea.rte:not(.rte-small)',
       height: 520,
       plugins: 'lists link image table autolink media code wordcount',
-      toolbar: 'blocks styles | bold italic | bullist numlist | link hskathlete image media table | blockquote alignleft aligncenter | removeformat code',
+      toolbar: 'blocks | bold italic | bullist numlist hsklinklist | link hskathlete image media table | blockquote alignleft aligncenter | removeformat code',
       setup: (editor) => {
+        // Punktalisti af tenglum birtist sem snyrtilegur tenglalisti á vefnum (eins og á Lög og reglugerðir).
+        // Hnappurinn er virkur þegar bendillinn er í punktalista.
+        const listOf = () => editor.dom.getParent(editor.selection.getNode(), 'ul');
+        editor.ui.registry.addToggleButton('hsklinklist', {
+          text: 'Tenglalisti',
+          tooltip: 'Gera punktalista að tenglalista',
+          onAction: () => {
+            const ul = listOf();
+            if (!ul) return;
+            editor.undoManager.transact(() => editor.dom.toggleClass(ul, 'link-list'));
+            editor.nodeChanged();
+          },
+          onSetup: (api) => {
+            const update = () => {
+              const ul = listOf();
+              api.setEnabled(!!ul);
+              api.setActive(!!ul && editor.dom.hasClass(ul, 'link-list'));
+            };
+            update();
+            editor.on('NodeChange', update);
+            return () => editor.off('NodeChange', update);
+          },
+        });
         // Tengja nafn í texta við keppandasíðu (úrslit og HSK met keppandans)
         editor.ui.registry.addIcon('hskathlete', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.9-5.2 5.5-5.2 1.3 0 2.5.5 3.4 1.3"/><path d="M15.5 16.5l2-2a2.1 2.1 0 0 1 3 3l-2 2M18.5 18.5l-2 2a2.1 2.1 0 0 1-3-3l2-2M15.8 18.2l2.4-2.4"/></svg>');
         editor.ui.registry.addButton('hskathlete', {

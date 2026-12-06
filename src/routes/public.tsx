@@ -399,7 +399,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
   return render(c, e.title, (
     <article class="article">
       <PageHead title={e.title} crumbs={[{ title: 'Mót og úrslit', path: '/mot' }, { title: 'Mót og viðburðir', path: '/mot/dagskra' }]} />
-      <div class="wrap article-body">
+      <div class="wrap article-body wide">
         <dl class="facts-list">
           <div><dt>Hvenær</dt><dd>{when}</dd></div>
           {e.location && <div><dt>Hvar</dt><dd>{e.location}</dd></div>}
