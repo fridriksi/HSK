@@ -25,7 +25,7 @@ import { raw } from 'hono/html';
 import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../record-books';
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
-import { preToTables, refreshEntries, stripKennitolur } from '../result-entries';
+import { athleteParts, nameKey, preToTables, refreshEntries, stripKennitolur } from '../result-entries';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
 
@@ -956,6 +956,30 @@ const GRANT_ROUNDS: Record<string, string> = { fyrri: 'Fyrri úthlutun', seinni:
 const DECISION_TABS: [string, string][] = [['', 'Óafgreiddar'], ['samthykkt', 'Samþykktar'], ['hafnad', 'Hafnaðar'], ['allar', 'Allar']];
 const DecisionPill = ({ d }: { d: string }) => d === 'samthykkt' ? <span class="pill published">Samþykkt</span>
   : d === 'hafnad' ? <span class="pill rejected">Hafnað</span> : <span class="pill pending">Óafgreidd</span>;
+
+// Keppendur fyrir „Tengja keppanda“ í ritlinum: úr úrslitum og HSK metum
+app.get('/keppendur.json', async (c) => {
+  const q = (c.req.query('q') || '').trim().slice(0, 80);
+  const key = nameKey(q);
+  if (key.length < 2) return c.json([]);
+  const words = key.split('-').filter(Boolean);
+  const rows = await all<{ name: string; key: string; clubs: string | null; sports: string | null; last: string }>(c.env.DB,
+    `SELECT max(e.name) AS name, e.name_key AS key, group_concat(DISTINCT cl.name) AS clubs, group_concat(DISTINCT r.sport) AS sports, max(r.date) AS last
+     FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' LEFT JOIN clubs cl ON cl.id = e.club_id
+     WHERE e.kind = 'person' AND e.name_key LIKE ? GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, count(*) DESC LIMIT 12`,
+    `%${words.join('%')}%`, `${key}%`);
+  const seen = new Set(rows.map((r) => r.key));
+  const out = rows.map((r) => ({ name: r.name, key: r.key, info: [r.clubs?.split(',')[0], r.sports?.split(',').slice(0, 2).join(', '), r.last?.slice(0, 4)].filter(Boolean).join(' · ') }));
+  for (const rec of await catalogueRows(c.env)) {
+    if (out.length >= 15 || !rec.athlete) continue;
+    for (const p of athleteParts(rec.athlete)) {
+      if (typeof p === 'string' || seen.has(p.key) || !words.every((w) => p.key.includes(w))) continue;
+      seen.add(p.key);
+      out.push({ name: p.name, key: p.key, info: `HSK met · ${rec.event}` });
+    }
+  }
+  return c.json(out);
+});
 
 app.get('/umsoknir', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;

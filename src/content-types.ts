@@ -101,6 +101,7 @@ export const contentTypes: ContentType[] = [
       { name: 'body', label: 'Texti', type: 'richtext', wide: true },
       { name: 'author', label: 'Höfundur', type: 'text' },
       { name: 'club_id', label: 'Aðildarfélag', type: 'club', staffOnly: true },
+      { name: 'event_id', label: 'Tengt mót / viðburður', type: 'event', help: 'Fréttin birtist á síðu mótsins og tengill á mótið birtist með fréttinni.' },
       { name: 'album_id', label: 'Tengt myndaalbúm', type: 'album' },
     ],
     listColumns: [{ field: 'title', label: 'Fyrirsögn' }, { field: 'published_at', label: 'Birt', format: 'datetime' }, { field: 'status', label: 'Staða', format: 'status' }],

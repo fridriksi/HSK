@@ -371,6 +371,12 @@ tr.dragging { opacity: .5; background: var(--tint); }
 
 /* Velja úr myndasafni */
 .media-picker { width: min(960px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 0; border-radius: 8px; padding: 20px 22px; box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+.athlete-picker { width: min(560px, calc(100vw - 32px)); }
+.athlete-picker input[type=search] { width: 100%; padding: 10px 12px; border: 1px solid #cdd5e4; border-radius: 6px; font: inherit; }
+.ap-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 50vh; }
+.ap-list button { display: grid; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.ap-list button:hover, .ap-list button:focus-visible { background: var(--tint); }
+.ap-list span { color: var(--muted); font-size: .88rem; }
 .media-picker::backdrop { background: rgb(10 20 50 / .45); }
 .media-picker[open] { display: flex; flex-direction: column; gap: 12px; }
 .mp-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

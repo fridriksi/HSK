@@ -203,6 +203,13 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .btn.ghost { background: #fff; color: var(--blue); }
 .btn.ghost:hover { background: var(--tint); }
 .btn.small { padding: 6px 12px; font-size: .85rem; }
+.news-event { display: grid; gap: 2px; margin: 28px 0 8px; padding: 14px 18px; border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: var(--radius); background: var(--tint); color: var(--ink); text-decoration: none; }
+.news-event:hover, .news-event:focus-visible { border-color: var(--blue); }
+.news-event-label { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.news-event strong { color: var(--blue); font-size: 1.1rem; }
+.news-event span:last-child { color: var(--muted); font-size: .95rem; }
+.event-news { padding-left: 1.1em; }
+.event-news li { margin: 4px 0; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
 
 .facts-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 24px; }

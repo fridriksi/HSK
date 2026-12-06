@@ -88,9 +88,72 @@
       selector: 'textarea.rte:not(.rte-small)',
       height: 520,
       plugins: 'lists link image table autolink media code wordcount',
-      toolbar: 'blocks styles | bold italic | bullist numlist | link image media table | blockquote alignleft aligncenter | removeformat code',
+      toolbar: 'blocks styles | bold italic | bullist numlist | link hskathlete image media table | blockquote alignleft aligncenter | removeformat code',
+      setup: (editor) => {
+        // Tengja nafn í texta við keppandasíðu (úrslit og HSK met keppandans)
+        editor.ui.registry.addIcon('hskathlete', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.9-5.2 5.5-5.2 1.3 0 2.5.5 3.4 1.3"/><path d="M15.5 16.5l2-2a2.1 2.1 0 0 1 3 3l-2 2M18.5 18.5l-2 2a2.1 2.1 0 0 1-3-3l2-2M15.8 18.2l2.4-2.4"/></svg>');
+        editor.ui.registry.addButton('hskathlete', {
+          icon: 'hskathlete',
+          tooltip: 'Tengja keppanda',
+          onAction: () => pickAthlete(editor.selection.getContent({ format: 'text' }).trim(), (a) => {
+            const href = '/mot/keppendur/' + a.key;
+            if (editor.selection.isCollapsed()) editor.insertContent(`<a href="${href}">${editor.dom.encode(a.name)}</a>&nbsp;`);
+            else editor.execCommand('mceInsertLink', false, { href });
+            editor.focus();
+          }),
+        });
+      },
     });
     tinymce.init({ ...base, selector: 'textarea.rte-small', height: 160, plugins: 'link autolink', toolbar: 'bold italic link | removeformat' });
+  }
+
+  // Tengja keppanda: leitað í keppendum úr úrslitum og HSK metum
+  let athleteDlg = null;
+  function pickAthlete(initial, done) {
+    if (!athleteDlg) {
+      athleteDlg = document.createElement('dialog');
+      athleteDlg.className = 'media-picker athlete-picker';
+      athleteDlg.innerHTML = '<div class="mp-head"><h2>Tengja keppanda</h2><button type="button" class="btn small ghost" data-ap-close>Loka</button></div>'
+        + '<p class="muted small">Nafnið verður tengill á síðu keppandans með úrslitum og HSK metum. Merktu nafnið í textanum fyrst, eða veldu keppanda og nafnið bætist við.</p>'
+        + '<input type="search" placeholder="Nafn keppanda…" aria-label="Nafn keppanda" />'
+        + '<ul class="ap-list" aria-live="polite"></ul><p class="ap-status muted small" role="status"></p>';
+      document.body.appendChild(athleteDlg);
+      athleteDlg.querySelector('[data-ap-close]').addEventListener('click', () => athleteDlg.close());
+      athleteDlg.addEventListener('click', (e) => { if (e.target === athleteDlg) athleteDlg.close(); });
+    }
+    const input = athleteDlg.querySelector('input');
+    const list = athleteDlg.querySelector('.ap-list');
+    const status = athleteDlg.querySelector('.ap-status');
+    let timer = 0, seq = 0;
+    async function search() {
+      const q = input.value.trim();
+      const my = ++seq;
+      list.innerHTML = '';
+      if (q.length < 2) { status.textContent = 'Skrifaðu að minnsta kosti tvo stafi.'; return; }
+      status.textContent = 'Leita…';
+      try {
+        const res = await fetch('/stjorn/keppendur.json?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+        const rows = await res.json();
+        if (my !== seq) return;
+        for (const a of rows) {
+          const li = document.createElement('li');
+          const b = document.createElement('button');
+          b.type = 'button';
+          const n = document.createElement('strong'); n.textContent = a.name;
+          const i = document.createElement('span'); i.textContent = a.info || '';
+          b.append(n, i);
+          b.addEventListener('click', () => { athleteDlg.close(); done(a); });
+          li.appendChild(b); list.appendChild(li);
+        }
+        status.textContent = rows.length ? '' : 'Enginn keppandi fannst. Keppendur verða til úr úrslitum og HSK metum.';
+      } catch { status.textContent = 'Ekki tókst að leita. Reyndu aftur.'; }
+    }
+    input.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 200); };
+    input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); } };
+    input.value = initial || '';
+    athleteDlg.showModal();
+    input.focus();
+    search();
   }
 
   // Velja úr myndasafni: einn gluggi sem allir mynda- og skjalareitir (og ritillinn) nota

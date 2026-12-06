@@ -293,8 +293,9 @@ const AdBanner = ({ ad }: { ad: Ad }) => (
 // ---------- Fréttir ----------
 
 app.get('/frett/:slug', async (c) => {
-  const n = await one<NewsRow & { id: number; club_name: string | null; album_slug: string | null }>(c.env.DB,
-    `SELECT n.*, cl.name AS club_name, a.slug AS album_slug FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN albums a ON a.id = n.album_id
+  const n = await one<NewsRow & { id: number; club_name: string | null; album_slug: string | null; ev_id: number | null; ev_title: string | null; ev_start: string | null; ev_location: string | null; ev_kind: string | null }>(c.env.DB,
+    `SELECT n.*, cl.name AS club_name, a.slug AS album_slug, ev.id AS ev_id, ev.title AS ev_title, ev.starts_at AS ev_start, ev.location AS ev_location, ev.kind AS ev_kind
+     FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN albums a ON a.id = n.album_id LEFT JOIN events ev ON ev.id = n.event_id AND ev.status = 'published'
      WHERE n.slug = ? AND n.status = 'published'`, c.req.param('slug'));
   if (!n) return notFound(c);
   const crumb = n.kind === 'frett'
@@ -311,6 +312,11 @@ app.get('/frett/:slug', async (c) => {
         </p>
         {n.image && <figure class="lead-img"><img src={n.image} alt="" /></figure>}
         <Prose html={n.body} />
+        {n.ev_id && <a class="news-event" href={'/vidburdur/' + n.ev_id}>
+          <span class="news-event-label">{n.ev_kind === 'mot' ? 'Tengt mót' : 'Tengdur viðburður'}</span>
+          <strong>{n.ev_title}</strong>
+          <span>{dateLong(n.ev_start)}{n.ev_location && ` · ${n.ev_location}`}</span>
+        </a>}
         {n.album_slug && <p><a class="btn" href={'/album/' + n.album_slug}>Skoða myndir<Icon name="chevronRight" /></a></p>}
         <p><a href={(await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })).path}><Icon name="chevronLeft" />Allar fréttir</a></p>
       </div>
@@ -384,6 +390,8 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
   if (!e) return notFound(c);
   const results = await all<{ id: number; title: string; date: string; sport: string }>(c.env.DB, "SELECT id, title, date, sport FROM results WHERE event_id = ? AND status = 'published'", e.id);
   const albums = await all<{ slug: string; title: string }>(c.env.DB, 'SELECT slug, title FROM albums WHERE event_id = ?', e.id);
+  const news = await all<{ slug: string; title: string; published_at: string }>(c.env.DB,
+    "SELECT slug, title, published_at FROM news WHERE event_id = ? AND status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC LIMIT 20", e.id);
   const isMot = e.kind === 'mot';
   const when = e.ends_at && e.ends_at.slice(0, 10) !== e.starts_at.slice(0, 10)
     ? `${dateLong(e.starts_at)} – ${dateLong(e.ends_at)}`
@@ -408,6 +416,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
           <a class="btn ghost" href={`/vidburdur/${e.id}.ics`}><Icon name="calendar" />Bæta í dagatal</a>
         </p>
         {results.length > 0 && <><h2>Úrslit</h2><ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul></>}
+        {news.length > 0 && <><h2>Fréttir um mótið</h2><ul class="event-news">{news.map((n) => <li><a href={'/frett/' + n.slug}>{n.title}</a> <span class="muted">{dateLong(n.published_at)}</span></li>)}</ul></>}
         {albums.length > 0 && <><h2>Myndir</h2><ul>{albums.map((a) => <li><a href={'/album/' + a.slug}>{a.title}</a></li>)}</ul></>}
       </div>
     </article>
