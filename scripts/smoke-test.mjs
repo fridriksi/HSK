@@ -670,11 +670,13 @@ try {
   const photoEmail = `ljosmyndari.${stamp}@gmail.com`;
   await admin.fill('#email', photoEmail);
   await admin.fill('#name', 'Prófunar Ljósmyndari');
+  await admin.fill('#phone', '899 1234');
   await admin.selectOption('#role', { label: `Ljósmyndari ${stamp}` });
   await admin.fill('#expires_at', '2099-12-31');
   await admin.click('button:has-text("Stofna notanda")');
   await admin.waitForURL(/m=(stofnadur|bodid)/);
   ok((await admin.content()).includes('Gildir til 31. desember 2099'), 'Tímabundinn aðgangur sést í notendalista');
+  ok(await admin.locator('a[href="tel:8991234"]').count() === 1, 'Símanúmer notanda sést í notendalista');
   const photo = await newPage();
   photo.on('dialog', (d) => d.accept());
   await photo.goto(`${BASE}/stjorn/innskraning`);

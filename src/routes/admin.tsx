@@ -2301,8 +2301,8 @@ const USER_ERRORS: Record<string, string> = {
   lykilord: 'Settu lykilorð, því tölvupóstur er ekki tengdur og notandinn fær því ekki boðspóst.',
   club: 'Veldu félag fyrir félagsaðgang.',
 };
-type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number; access_role_id: number | null; role_name: string | null; expires_at: string | null };
-const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password, u.access_role_id, ar.name AS role_name, u.expires_at FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id LEFT JOIN access_roles ar ON ar.id = u.access_role_id AND u.role = 'editor'";
+type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number; phone: string; access_role_id: number | null; role_name: string | null; expires_at: string | null };
+const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password, u.phone, u.access_role_id, ar.name AS role_name, u.expires_at FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id LEFT JOIN access_roles ar ON ar.id = u.access_role_id AND u.role = 'editor'";
 type AccessRole = { id: number; name: string; areas: string; users: number };
 const accessRoles = (db: D1Database) => all<AccessRole>(db, "SELECT r.id, r.name, r.areas, (SELECT count(*) FROM users u WHERE u.access_role_id = r.id AND u.role = 'editor' AND u.active = 1) AS users FROM access_roles r ORDER BY r.name");
 /** Gildi í „Aðgangur“: admin, editor, club eða r:<id> fyrir hlutverk (ritstjóri sem sér aðeins svæði hlutverksins) */
@@ -2370,6 +2370,7 @@ app.get('/notendur', async (c) => {
         <form method="post" action="/stjorn/notendur/nytt" class="form-grid">
           <div class="field"><label for="email">Netfang</label><input id="email" name="email" type="email" required value={v('email')} /></div>
           <div class="field"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} /></div>
+          <div class="field"><label for="phone">Símanúmer</label><input id="phone" name="phone" type="tel" autocomplete="tel" value={v('phone')} placeholder="T.d. 899 1234" /></div>
           <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" list="job-titles" value={v('job_title')} placeholder="T.d. Formaður eða Ljósmyndari" /></div>
           <div class="field"><label for="role">Aðgangur</label><AccessSelect roles={roles} value={v('role') || 'club'} /></div>
           <ClubField clubs={clubs} value={v('club_id') ? Number(v('club_id')) : null} />
@@ -2401,7 +2402,7 @@ app.get('/notendur', async (c) => {
           const gone = !!u.expires_at && u.expires_at < today;
           return (
           <tr class={u.active && !gone ? '' : 'inactive'}>
-            <td><a href={`/stjorn/notendur/${u.id}`}><strong>{u.name || u.email}</strong></a>{u.job_title && <span class="muted"> · {u.job_title}</span>}<div class="muted small">{u.email}</div></td>
+            <td><a href={`/stjorn/notendur/${u.id}`}><strong>{u.name || u.email}</strong></a>{u.job_title && <span class="muted"> · {u.job_title}</span>}<div class="muted small">{u.email}{u.phone && <> · <a href={`tel:${u.phone.replace(/\s/g, '')}`}>{u.phone}</a></>}</div></td>
             <td>{!u.active ? <span class="muted">Lokaður</span> : <>{u.role_name ?? USER_ROLES[u.role] ?? u.role}{u.role === 'club' && u.club && <div class="muted small">{u.club}</div>}
               {u.expires_at && <div class={gone ? 'small err-text' : 'muted small'}>{gone ? 'Rann út' : 'Gildir til'} {dateLong(u.expires_at)}</div>}</>}</td>
             <td>{u.has_password ? 'Sett' : <span class="muted">Ekki sett</span>}</td>
@@ -2489,16 +2490,17 @@ app.post('/notendur/nytt', async (c) => {
   const email = String(f.get('email') || '').trim().toLowerCase();
   const name = String(f.get('name') || '').trim().slice(0, 120);
   const jobTitle = String(f.get('job_title') || '').trim().slice(0, 80);
+  const phone = String(f.get('phone') || '').trim().slice(0, 30);
   const { role, roleId } = await readAccess(c.env.DB, String(f.get('role') || ''));
   const clubId = role === 'club' && f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null;
   const expires = readExpiry(f);
-  const back = (villa: string) => c.redirect('/stjorn/notendur?' + new URLSearchParams({ villa, email, name, job_title: jobTitle, role: roleId ? `r:${roleId}` : role, club_id: clubId ? String(clubId) : '', expires_at: expires ?? '' }) + '#email');
+  const back = (villa: string) => c.redirect('/stjorn/notendur?' + new URLSearchParams({ villa, email, name, phone, job_title: jobTitle, role: roleId ? `r:${roleId}` : role, club_id: clubId ? String(clubId) : '', expires_at: expires ?? '' }) + '#email');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return back('netfang');
   if (role === 'club' && !clubId) return back('club');
   if (await one(c.env.DB, 'SELECT id FROM users WHERE email = ?', email)) return back('til');
   const send = !!f.get('send') && mailReady(c.env);
-  await run(c.env.DB, 'INSERT INTO users (email, name, job_title, role, club_id, access_role_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    email, name, jobTitle, role, clubId, roleId, expires);
+  await run(c.env.DB, 'INSERT INTO users (email, name, phone, job_title, role, club_id, access_role_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    email, name, phone, jobTitle, role, clubId, roleId, expires);
   if (send) {
     // Boðstengill gildir í 7 daga svo fólk nái að opna póstinn
     const token = await createLoginToken(c.env, email, 7 * 24 * 60);
@@ -2524,6 +2526,7 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
       <form method="post" class="edit-form">
         <div class="form-grid">
           <div class="field"><label for="name">Nafn</label><input id="name" name="name" value={u.name} required /></div>
+          <div class="field"><label for="phone">Símanúmer</label><input id="phone" name="phone" type="tel" autocomplete="tel" value={u.phone} /></div>
           <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" value={u.job_title} list="job-titles" placeholder="T.d. Formaður eða Gjaldkeri" /></div>
           <div class="field"><label for="role">Aðgangur</label>
             <AccessSelect roles={roles} value={accessValue(u)} disabled={self} />
@@ -2558,8 +2561,8 @@ app.post('/notendur/:id{[0-9]+}', async (c) => {
   const clubId = role === 'club' ? (self ? u.club_id : (f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null)) : null;
   if (role === 'club' && !clubId) return c.redirect(`/stjorn/notendur/${id}?villa=club`);
   const active = self ? 1 : f.get('active') === '0' ? 0 : 1;
-  await run(c.env.DB, 'UPDATE users SET name = ?, job_title = ?, role = ?, club_id = ?, active = ?, access_role_id = ?, expires_at = ? WHERE id = ?',
-    String(f.get('name') || '').trim().slice(0, 120), String(f.get('job_title') || '').trim().slice(0, 80), role, clubId, active, roleId, expires, id);
+  await run(c.env.DB, 'UPDATE users SET name = ?, phone = ?, job_title = ?, role = ?, club_id = ?, active = ?, access_role_id = ?, expires_at = ? WHERE id = ?',
+    String(f.get('name') || '').trim().slice(0, 120), String(f.get('phone') || '').trim().slice(0, 30), String(f.get('job_title') || '').trim().slice(0, 80), role, clubId, active, roleId, expires, id);
   if (pw) await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), id);
   // Lokaður notandi er skráður út strax
   if (!active) await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ?', id);

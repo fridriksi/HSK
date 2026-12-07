@@ -17,7 +17,7 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 .back, .pager a { display: inline-flex; align-items: center; text-decoration: none; font-weight: 600; }
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }
-.lead { color: var(--muted); max-width: 70ch; }
+.lead { color: var(--muted); }
 .inline { display: inline; }
 .linklike { background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; }
 
