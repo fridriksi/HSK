@@ -1,6 +1,6 @@
 -- Mótaskrá og Viðburðir sameinuð í eina síðu: Mót og úrslit → Dagskrá
 UPDATE pages SET slug = 'dagskra', path = 'mot/dagskra', title = 'Dagskrá', module = 'events', sort = 10,
-  body = '<p>Mót og viðburðir á vegum HSK og aðildarfélaganna. Mót eru merkt með bláu.</p>'
+  body = ''
   WHERE path = 'mot/vidburdir';
 DELETE FROM pages WHERE path = 'mot/motaskra';
 INSERT OR REPLACE INTO redirects (old_key, new_path) VALUES

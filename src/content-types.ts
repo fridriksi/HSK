@@ -113,7 +113,7 @@ export const contentTypes: ContentType[] = [
     publicUrl: (r) => `/vidburdur/${r.id}`,
     fields: [
       { name: 'title', label: 'Heiti', type: 'text', required: true, wide: true },
-      { name: 'kind', label: 'Tegund', type: 'select', options: { mot: 'Mót', vidburdur: 'Viðburður' }, help: 'Mót eru merkt með bláu í „Mót og viðburðir“ á vefnum.' },
+      { name: 'kind', label: 'Tegund', type: 'select', options: { mot: 'Mót', vidburdur: 'Viðburður' }, help: 'Mót fá bláan dagsetningarreit og merkið „Mót“ á vefnum.' },
       { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions } },
       { name: 'starts_at', label: 'Hefst', type: 'datetime', required: true },
       { name: 'ends_at', label: 'Lýkur', type: 'datetime' },

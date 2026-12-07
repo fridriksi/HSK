@@ -170,6 +170,9 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .filter-row > .filter-field { flex: 0 1 var(--filter-width); }
 /* Leitarreitur er breiðari en fellilistar svo leitarorð og leiðbeiningartexti sjáist í heild */
 .filter-row > .filter-field:has(input[type="search"]) { flex: 1 1 22rem; max-width: 34rem; }
+/* Með fellilistum er leitarreiturinn alltaf jafn breiður svo allar síur líti eins út (mót, úrslit, fréttir …) */
+.filter-row:has(select) > .filter-field:has(input[type="search"]) { flex: 0 1 22rem; }
+.filter-row .ics-link { margin-left: auto; }
 .filter-field { display: grid; gap: 4px; min-width: 0; }
 .filter-field > label { font-weight: 600; }
 .filter-input, .filter-field > :is(input[type="search"], select) {
