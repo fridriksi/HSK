@@ -292,7 +292,7 @@ const AdBanner = ({ ad }: { ad: Ad }) => (
 
 // ---------- Fréttir ----------
 
-// Deilihnappar (fréttir, viðburðir, albúm): Facebook, afrita hlekk og (í síma) deiliglugga tækisins
+// Deilihnappar (fréttir, viðburðir, albúm, úrslit): Facebook, afrita hlekk og (í síma) deiliglugga tækisins
 const ShareBar = ({ url, title }: { url: string; title: string }) => (
   <div class="share-bar" data-share-url={url} data-share-title={title}>
     <span class="share-label">Deila</span>
@@ -542,9 +542,10 @@ app.get('/urslit/:id{[0-9]+}', async (c) => {
         {names.length > 0 && <p class="help-line">Smelltu á nafn keppanda til að sjá öll úrslit hans á mótum HSK.</p>}
         <div class="table-wrap"><Prose html={body} /></div>
         {r.attachment && <p><a class="btn ghost" href={r.attachment}><Icon name="file" />{r.body.includes('class="urslit"') ? 'Upprunalega skjalið' : 'Úrslit í skjali'}</a></p>}
+        <ShareBar url={new URL('/urslit/' + r.id, c.req.url).href} title={r.title} />
       </div>
     </article>
-  ));
+  ), { description: `Úrslit: ${r.title}, ${dateLong(r.date)}${r.sport ? ` · ${r.sport}` : ''}` });
 });
 
 // ---------- Keppendur: öll úrslit eins keppanda ----------
