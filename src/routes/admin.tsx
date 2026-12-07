@@ -204,6 +204,49 @@ app.post('/utskra', async (c) => {
   return c.redirect('/stjorn/innskraning');
 });
 
+// Stjórnendaborði á vefnum: site.js spyr hvaða síðu í vefumsjón á að opna fyrir þá slóð sem verið er að skoða
+app.get('/stika', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const user = c.get('user');
+  if (!user) return c.json({ ok: false }, 401);
+  const db = c.env.DB;
+  let slod = c.req.query('slod') || '/';
+  try { slod = decodeURIComponent(slod); } catch { /* ógild slóð */ }
+  const path = slod.replace(/[?#].*$/, '').replace(/\/+$/, '') || '/';
+  let edit: { href: string; label: string; club_id?: number | null } | null = null;
+  let m: RegExpMatchArray | null;
+  if (path === '/') edit = { href: '/stjorn/stillingar', label: 'Breyta forsíðu' };
+  else if ((m = path.match(/^\/frett\/([^/]+)$/))) {
+    const r = await one<{ id: number; club_id: number | null }>(db, 'SELECT id, club_id FROM news WHERE slug = ?', m[1]);
+    if (r) edit = { href: `/stjorn/frettir/${r.id}`, label: 'Breyta frétt', club_id: r.club_id };
+  } else if ((m = path.match(/^\/vidburdur\/(\d+)$/))) {
+    const r = await one<{ id: number; club_id: number | null }>(db, 'SELECT id, club_id FROM events WHERE id = ?', Number(m[1]));
+    if (r) edit = { href: `/stjorn/vidburdir/${r.id}`, label: 'Breyta viðburði', club_id: r.club_id };
+  } else if ((m = path.match(/^\/urslit\/(\d+)$/))) {
+    edit = { href: `/stjorn/urslit/${m[1]}`, label: 'Breyta úrslitum' };
+  } else if ((m = path.match(/^\/album\/([^/]+)$/))) {
+    const r = await one<{ id: number }>(db, 'SELECT id FROM albums WHERE slug = ?', m[1]);
+    if (r) edit = { href: `/stjorn/myndasofn/${r.id}`, label: 'Breyta albúmi' };
+  } else if ((m = path.match(/^\/felag\/([^/]+)(\/urslit)?$/))) {
+    const r = await one<{ id: number }>(db, 'SELECT id FROM clubs WHERE slug = ?', m[1]);
+    if (r) edit = { href: `/stjorn/felog/${r.id}`, label: 'Breyta félagi', club_id: r.id };
+  } else if ((m = path.match(/^\/mot\/hsk-met\/skra\/innflutt-(\d+)$/))) {
+    edit = { href: `/stjorn/met/${m[1]}`, label: 'Breyta metaskrá' };
+  } else if ((m = path.match(/^\/mot\/keppendur\/([^/]+)$/))) {
+    edit = { href: `/stjorn/keppendur/${encodeURIComponent(m[1])}`, label: 'Laga keppandasíðu' };
+  } else {
+    const r = await one<{ id: number }>(db, 'SELECT id FROM pages WHERE path = ?', path.replace(/^\//, ''));
+    if (r) edit = { href: `/stjorn/sidur/${r.id}`, label: 'Breyta síðu' };
+  }
+  // Félagsaðgangur fær aðeins tengil á eigið efni
+  if (edit && user.role === 'club' && (edit.club_id == null || edit.club_id !== user.club_id)) edit = null;
+  const staff = isStaff(user);
+  const add = staff
+    ? [{ href: '/stjorn/frettir/nytt', label: 'Frétt' }, { href: '/stjorn/vidburdir/nytt', label: 'Mót eða viðburð' }, { href: '/stjorn/urslit/nytt', label: 'Úrslit' }, { href: '/stjorn/myndasofn/nytt', label: 'Albúm' }]
+    : [{ href: '/stjorn/frettir/nytt', label: 'Frétt' }, { href: '/stjorn/vidburdir/nytt', label: 'Viðburð' }];
+  return c.json({ ok: true, name: user.name || user.email, edit: edit && { href: edit.href, label: edit.label }, add });
+});
+
 // Allt hér fyrir neðan krefst innskráningar
 app.use('*', requireUser);
 

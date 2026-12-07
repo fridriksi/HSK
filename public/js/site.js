@@ -218,3 +218,50 @@ document.querySelectorAll('.share-bar').forEach((bar) => {
     nat.addEventListener('click', () => navigator.share({ title, url }).catch(() => {}));
   }
 });
+
+// Stjórnendaborði: birtist efst á vefnum þegar notandi er innskráður í vefumsjón (sbr. hsk_stika-vísbendinguna).
+// Síðurnar sjálfar eru eins fyrir alla (og má geyma í skyndiminni); borðinn er sóttur sér og heimildin athuguð á þjóninum.
+(() => {
+  if (!/(?:^|;\s*)hsk_stika=1/.test(document.cookie) || window.top !== window) return;
+  fetch('/stjorn/stika?slod=' + encodeURIComponent(location.pathname), { credentials: 'same-origin', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d?.ok) return;
+      const el = (tag, attrs = {}, ...kids) => {
+        const n = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        n.append(...kids);
+        return n;
+      };
+      const svg = (path) => {
+        const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+        s.innerHTML = path;
+        return s;
+      };
+      const ICON = {
+        home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+      };
+      const bar = el('div', { class: 'admin-bar', role: 'navigation', 'aria-label': 'Stjórnendaborði' });
+      const left = el('div', { class: 'admin-bar-l' });
+      left.append(el('a', { href: '/stjorn' }, svg(ICON.home), el('span', {}, 'Vefumsjón')));
+      if (d.add?.length) {
+        const menu = el('details', { class: 'admin-bar-new' },
+          el('summary', {}, svg(ICON.plus), el('span', {}, 'Nýtt')),
+          el('div', { class: 'admin-bar-menu' }, ...d.add.map((a) => el('a', { href: a.href }, a.label))));
+        document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.open = false; });
+        left.append(menu);
+      }
+      if (d.edit) left.append(el('a', { href: d.edit.href, class: 'admin-bar-edit' }, svg(ICON.edit), el('span', {}, d.edit.label)));
+      const right = el('div', { class: 'admin-bar-r' });
+      right.append(el('span', { class: 'admin-bar-user' }, 'Halló, ' + d.name));
+      const out = el('form', { method: 'post', action: '/stjorn/utskra' }, el('button', { type: 'submit' }, 'Útskrá'));
+      right.append(out);
+      bar.append(left, right);
+      document.body.prepend(bar);
+      document.documentElement.classList.add('has-admin-bar');
+    })
+    .catch(() => {});
+})();

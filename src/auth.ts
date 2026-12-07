@@ -70,12 +70,20 @@ export async function startSession(c: Context<AppEnv>, user: User) {
     httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_DAYS * 86400,
     secure: c.env.SITE_URL.startsWith('https'),
   });
+  setBarCookie(c);
+}
+
+/** Vísbending (ekki leyndarmál) fyrir site.js um að sýna stjórnendaborðann á vefnum. Raunveruleg heimild er alltaf athuguð í /stjorn/stika. */
+export const BAR_COOKIE = 'hsk_stika';
+function setBarCookie(c: Context<AppEnv>) {
+  setCookie(c, BAR_COOKIE, '1', { sameSite: 'Lax', path: '/', maxAge: SESSION_DAYS * 86400, secure: c.env.SITE_URL.startsWith('https') });
 }
 
 export async function endSession(c: Context<AppEnv>) {
   const id = getCookie(c, SESSION_COOKIE);
   if (id) await run(c.env.DB, 'DELETE FROM sessions WHERE id = ?', await sha256(id));
   deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  deleteCookie(c, BAR_COOKIE, { path: '/' });
 }
 
 /** Les notanda úr setu (ef einhver er) */
@@ -100,6 +108,10 @@ export const loadUser: MiddlewareHandler<AppEnv> = async (c, next) => {
     }
   }
   c.set('user', user);
+  // Halda vísbendingunni í takt við setuna (t.d. setur sem urðu til áður en borðinn kom)
+  const bar = getCookie(c, BAR_COOKIE);
+  if (user && !bar) setBarCookie(c);
+  else if (!user && bar) deleteCookie(c, BAR_COOKIE, { path: '/' });
   await next();
 };
 
