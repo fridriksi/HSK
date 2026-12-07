@@ -214,6 +214,8 @@ function lines(html: string): Line[] {
 }
 
 const NUMERIC = /\d/;
+// Aldursflokkur sem fyrirsögn: „U13 Tátur“, „20-40 Karlar“, „40+ konur“
+const AGE_HEAD = /^(U-?\d{1,2}\b|\d{1,2}\s*[-–]\s*\d{1,2}\s*(ára|kk|kvk|karl|kon)|\d{1,2}\s*\+)|^(karl|kon|hnokk|tátu|svein|meyj|dreng|telp|pilt|stúlk|snáð|snót|öldung|unglinga|senior|junior)\w*\s+(U-?\d|\d{1,2}\s*(\+|[-–]|ára|og))/i;
 const EVENT = /hlaup|stökk|kast|varp|metra|\d\s?m\b|grein|flokk|ára|bekk|\bkg\b|riðill|sund|boðsund|skrið|bringu|bak|flug|fjór/i;
 const PERF_RE = /^(?:[<>]?\d[\d.,:'"´]*\s*(?:stig|vinn\.?|vinningar|högg|sek\.?|m|cm|kg|%|pb|sb|nm|hm|ím|\+?-?\d[,.]\d)?(?:\s*\(af \d+\))?|dns|dnf|dq|nm|ógilt)$/i;
 const PLACE_PREFIX = /^(\d{1,3})\.\s*(?:sæti\s+)?/i;
@@ -264,7 +266,7 @@ export function extractEntries(html: string, sport: string, clubs: (ClubRef & { 
     const got = map ? fromMapped(row, map) : fromLoose(row, club);
     if (!got) {
       // Lína með einum reit og engu nafni er fyrirsögn (grein eða flokkur)
-      if (filled.length === 1 && filled[0].length < 90 && (!NUMERIC.test(filled[0].replace(/\d+\s*(m|km|ára|kg|g)\b/g, '').replace(/\b(19|20)\d\d\b/, '')) || EVENT.test(filled[0]))) {
+      if (filled.length === 1 && filled[0].length < 90 && (!NUMERIC.test(filled[0].replace(/\d+\s*(m|km|ára|kg|g)\b/g, '').replace(/\b(19|20)\d\d\b/, '')) || EVENT.test(filled[0]) || (filled[0].length <= 40 && !/\d{4}/.test(filled[0]) && AGE_HEAD.test(filled[0])))) {
         if (goodHeading(filled[0]) && !club(filled[0].replace(/\s+[A-Z0-9]$/, ''))) heading = filled[0].replace(/\s*[-–]\s*\d{1,2}\.\d{1,2}\.\d{2,4}$/, '');
       }
       else if (ln.pre && filled.length <= 3 && filled[0].length < 120 && /·|riðill|flokk|ára|karla|kvenna|drengja|stúlkna|pilta|telpna|sveina|meyja|m\b/i.test(filled[0]) && !/\d{1,2}[.,]\d{2}\b/.test(filled.slice(1).join(' ')) && goodHeading(filled[0])) heading = filled[0];
