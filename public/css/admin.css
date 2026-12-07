@@ -668,3 +668,17 @@ form.inline { display: inline; }
 .dupe-members li { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 14px; align-items: start; }
 .dupe-members .check { white-space: nowrap; margin-top: 2px; }
 .tbl.dupes td .pill + .pill { margin-top: 4px; }
+
+/* Ný síða: val á tegund síðu */
+.type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 18px; max-width: 1100px; }
+.type-card { display: grid; gap: 6px; align-content: start; padding: 16px 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.type-card:hover, .type-card:focus-visible { border-color: var(--blue-2); box-shadow: 0 2px 10px rgba(1, 39, 154, .08); }
+.type-card .icon { width: 1.6em; height: 1.6em; }
+.type-card strong { font-family: var(--display); font-size: 1.02rem; color: var(--blue); }
+.type-card span { color: var(--muted); font-size: .92rem; line-height: 1.4; }
+/* Skráningarform: tenglar á síðuformi og skráningalisti */
+.form-panel { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; background: var(--tint); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.form-panel > div { flex: 1 1 200px; }
+.tbl-scroll { overflow-x: auto; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.nowrap { white-space: nowrap; }

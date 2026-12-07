@@ -83,7 +83,7 @@ try {
   ok((await (await fetch(BASE + '/')).text()).includes(`Prófunarfrétt ${stamp}`), 'Frétt birtist á forsíðu');
 
   // 3. Ný undirsíða
-  await admin.goto(`${BASE}/stjorn/sidur/nytt`);
+  await admin.goto(`${BASE}/stjorn/sidur/nytt?gerd=sida`);
   await admin.fill('#title', `Prufusíða ${stamp}`);
   await admin.selectOption('#parent_id', { label: 'Um HSK (/um-hsk)' });
   await setRte(admin, '<p>Texti undirsíðu.</p>');
@@ -94,7 +94,7 @@ try {
   ok((await (await fetch(BASE + '/')).text()).includes(`Prufusíða ${stamp}`), 'Undirsíða birtist í valmynd');
 
   // 3b. Ný reglugerð birtist sjálfkrafa í flokkaða listanum á Lög og reglugerðir og hverfur þegar henni er eytt
-  await admin.goto(`${BASE}/stjorn/sidur/nytt`);
+  await admin.goto(`${BASE}/stjorn/sidur/nytt?gerd=sida`);
   await admin.fill('#title', `Reglugerð um prufumót ${stamp}`);
   await admin.selectOption('#parent_id', { label: 'Lög og reglugerðir (/um-hsk/log-og-reglugerdir)' });
   await admin.uncheck('input[name=in_menu]');
@@ -107,6 +107,46 @@ try {
   await admin.click('button:has-text("Eyða síðu")');
   await admin.waitForURL(/m=eytt/);
   ok(!(await (await fetch(`${BASE}/um-hsk/log-og-reglugerdir`)).text()).includes(`prufumót ${stamp}`), 'Eydd reglugerð hverfur af listanum');
+
+  // 3b2. Ný síða: valið um tegund síðu; skráningarform tekur við skráningu, lokar þegar fullt er, skráningar sjást og fást sem CSV
+  await admin.goto(`${BASE}/stjorn/sidur/nytt`);
+  ok(await admin.locator('.type-card:has-text("Skráningarform")').count() === 1, 'Ný síða býður upp á tegundir síðna, m.a. skráningarform');
+  await admin.click('.type-card:has-text("Skráningarform")');
+  ok(await admin.locator('#module').inputValue() === 'form', 'Skráningarform velur efnislistann Skráningarform');
+  await admin.fill('#title', `Skráning á prufunámskeið ${stamp}`);
+  await admin.click('button[value=published]');
+  await admin.waitForURL(/\/form\?ny=1/);
+  ok(await admin.locator('[data-ff-row]').count() >= 3, 'Nýtt skráningarform byrjar með sjálfgefnum reitum');
+  await admin.click('[data-ff-add]');
+  const pfRow = admin.locator("[data-ff-row]").last();
+  await pfRow.locator("input[name=field_label]").fill('Aldursflokkur');
+  await pfRow.locator("select[name=field_type]").selectOption('select');
+  await pfRow.locator("textarea[name=field_options]").fill('U12\nU14');
+  await admin.fill('#max_entries', '1');
+  await admin.click('button:has-text("Vista form")');
+  await admin.waitForURL(/m=/);
+  const formUrl = `${BASE}/um-hsk/skraning-a-prufunamskeid-${stamp}`.replace('/um-hsk', '');
+  const visitor = await newPage();
+  await visitor.goto(formUrl);
+  ok(await visitor.locator('#s-aldursflokkur option[value=U14]').count() === 1, 'Nýr fellilistareitur birtist í forminu á vefnum');
+  await visitor.fill('#s-nafn', 'Prufa Prufuson');
+  await visitor.fill('#s-netfang', 'prufa@example.com');
+  await visitor.selectOption('#s-aldursflokkur', 'U14');
+  await visitor.fill('#s-daemi', '5');
+  await visitor.click('button:has-text("Senda skráningu")');
+  await visitor.waitForURL(/skraning=send/);
+  ok(await visitor.locator('.form-ok').count() === 1, 'Skráning er móttekin á vefnum');
+  await visitor.goto(formUrl);
+  ok(await visitor.locator('#s-nafn').count() === 0 && (await visitor.content()).includes('orðið fullt'), 'Formið lokast þegar hámarksfjölda er náð');
+  await visitor.close();
+  const formPageId = admin.url().match(/sidur\/(\d+)\/form/)[1];
+  await admin.goto(`${BASE}/stjorn/sidur/${formPageId}/skraningar`);
+  ok((await admin.content()).includes('Prufa Prufuson') && (await admin.content()).includes('U14'), 'Skráningin sést í vefumsjón');
+  const csv = await admin.evaluate(async (u) => (await fetch(u)).text(), `${BASE}/stjorn/sidur/${formPageId}/skraningar.csv`);
+  ok(csv.includes('Aldursflokkur') && csv.includes('Prufa Prufuson'), 'Skráningar fást sem CSV');
+  await admin.goto(`${BASE}/stjorn/sidur/${formPageId}`);
+  await admin.click('button:has-text("Eyða síðu")');
+  await admin.waitForURL(/m=eytt/);
 
   // 3c. Umsókn í Verkefnasjóð: send af opinbera vefnum, berst í vefumsjón, fylgiskjal er ekki opinbert.
   // Formið birtist aðeins á meðan úthlutun er opin fyrir umsóknir.
@@ -179,10 +219,10 @@ try {
   // Umsóknarform stillt í vefumsjón: nýr fellilisti birtist á vefnum og svarið vistast með umsókninni
   await admin.goto(`${BASE}/stjorn/umsoknir/form`);
   await admin.click('[data-ff-add]');
-  const newRow = admin.locator('[data-ff-row]').last();
-  await newRow.locator('input[name=field_label]').fill(`Aldurshópur ${stamp}`);
-  await newRow.locator('select[name=field_type]').selectOption('select');
-  await newRow.locator('textarea[name=field_options]').fill('6–9 ára\n10–12 ára');
+  const newRow = admin.locator("[data-ff-row]").last();
+  await newRow.locator("input[name=field_label]").fill(`Aldurshópur ${stamp}`);
+  await newRow.locator("select[name=field_type]").selectOption('select');
+  await newRow.locator("textarea[name=field_options]").fill('6–9 ára\n10–12 ára');
   await newRow.locator('select[name=field_required]').selectOption('1');
   await Promise.all([admin.waitForURL(/form\?m=/), admin.click('.ff-form button:has-text("Vista form")')]);
   await gp.goto(`${BASE}/um-hsk/verkefnasjodur`);

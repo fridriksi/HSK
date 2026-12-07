@@ -30,6 +30,7 @@ import { type DupeKey, type DupeReason, DUPE_REASONS, findDupes, groupDupes, isS
 import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFrom, setDetails, setHidden, unmergeAthlete } from '../athletes';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
+import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
 
 const app = new Hono<AppEnv>();
 type Row = Record<string, unknown> & { id: number };
@@ -568,7 +569,7 @@ const MODULES: Record<string, string> = {
   '': 'Engin (venjuleg síða)', news: 'Fréttalisti', articles: 'Greinar (ásamt aðsendum greinum)', submitted: 'Aðsendar greinar (eingöngu)', events: 'Mót og viðburðir', competitions: 'Mótaskrá (eingöngu mót)',
   results: 'Úrslit', records: 'HSK met', clubs: 'Aðildarfélög', committees: 'Stjórn og nefndir', documents: 'Fundargerðir og skjöl', albums: 'Myndasöfn', sponsors: 'Styrktaraðilar',
   subpages: 'Listi yfir undirsíður', laws: 'Lög og reglugerðir (undirsíður í felligluggum, flokkaðar)',
-  sections: 'Undirsíður á einni síðu, hver í felliglugga', grant: 'Umsóknarform Verkefnasjóðs', assemblies: 'Héraðsþing (úr liðnum Héraðsþing í vefumsjón)', archive: 'Undirsíður á einni síðu, nýjasta opin og eldri í felligluggum', first: 'Vísa beint á fyrstu undirsíðu', office: 'Skrifstofa (tengiliðir, opnunartími og starfsfólk úr stillingum)',
+  sections: 'Undirsíður á einni síðu, hver í felliglugga', grant: 'Umsóknarform Verkefnasjóðs', assemblies: 'Héraðsþing (úr liðnum Héraðsþing í vefumsjón)', archive: 'Undirsíður á einni síðu, nýjasta opin og eldri í felligluggum', first: 'Vísa beint á fyrstu undirsíðu', form: 'Skráningarform', office: 'Skrifstofa (tengiliðir, opnunartími og starfsfólk úr stillingum)',
 };
 
 function staffOnly(c: Context<AppEnv>) {
@@ -597,7 +598,7 @@ app.get('/sidur', async (c) => {
             <button name="att" value="upp" class="icon-btn" title="Færa upp" aria-label="Færa upp" disabled={i === 0}><Icon name="chevronUp" /></button>
             <button name="att" value="nidur" class="icon-btn" title="Færa niður" aria-label="Færa niður" disabled={i === arr.length - 1}><Icon name="chevronDown" /></button>
           </form>
-          {!folded && <a class="btn small ghost" href={`/stjorn/sidur/nytt?foreldri=${p.id}`}>{FOLDED.includes(p.module) ? 'Bæta við kafla' : 'Bæta við undirsíðu'}</a>}
+          {!folded && <a class="btn small ghost" href={`/stjorn/sidur/nytt?foreldri=${p.id}${FOLDED.includes(p.module) ? '&gerd=sida' : ''}`}>{FOLDED.includes(p.module) ? 'Bæta við kafla' : 'Bæta við undirsíðu'}</a>}
         </td>
       </tr>,
       ...tree(p.id, depth + 1, folds),
@@ -624,6 +625,13 @@ async function pageForm(c: Context<AppEnv>, p: Partial<PageRow>, error?: string)
         <h1>{isNew ? 'Ný síða' : p.title}</h1>
         {!isNew && <a class="btn ghost" href={'/' + p.path} target="_blank">Skoða á vef</a>}
       </div>
+      {!isNew && p.module === 'form' && (
+        <div class="form-panel">
+          <div><strong>Skráningarform</strong><div class="muted small">{await entryCount(c.env.DB, p.id!)} skráningar hafa borist</div></div>
+          <a class="btn small" href={`/stjorn/sidur/${p.id}/form`}>Reitir og stillingar formsins</a>
+          <a class="btn small ghost" href={`/stjorn/sidur/${p.id}/skraningar`}>Skoða skráningar</a>
+        </div>
+      )}
       <form method="post" class="edit-form">
         <div class="form-grid">
           <div class="field wide"><label for="title">Titill <span class="req">*</span></label><input id="title" name="title" value={p.title ?? ''} required data-slug-source /></div>
@@ -659,7 +667,28 @@ async function pageForm(c: Context<AppEnv>, p: Partial<PageRow>, error?: string)
 
 app.get('/sidur/nytt', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
-  return pageForm(c, { parent_id: c.req.query('foreldri') ? parseInt(c.req.query('foreldri')!, 10) : null, in_menu: 1 });
+  const parentId = c.req.query('foreldri') ? parseInt(c.req.query('foreldri')!, 10) : null;
+  const type = PAGE_TYPES.find((t) => t.key === c.req.query('gerd'));
+  if (type) return pageForm(c, { parent_id: parentId, in_menu: 1, module: type.module, body: type.body });
+  // Fyrst er valið hvers konar síða þetta á að vera; síðan opnast venjulega síðuformið með réttum stillingum
+  const parent = parentId ? await one<PageRow>(c.env.DB, 'SELECT title FROM pages WHERE id = ?', parentId) : null;
+  const q = parentId ? `&foreldri=${parentId}` : '';
+  return page(c, 'Ný síða', 'sidur', (
+    <>
+      <p><a href="/stjorn/sidur" data-back>← Síður og valmynd</a></p>
+      <h1>Ný síða{parent ? ` undir „${parent.title}“` : ''}</h1>
+      <p class="lead">Hvers konar síðu viltu búa til? Þú getur alltaf breytt þessu síðar undir „Efnislisti á síðunni“.</p>
+      <div class="type-grid">
+        {PAGE_TYPES.map((t) => (
+          <a class="type-card" href={`/stjorn/sidur/nytt?gerd=${t.key}${q}`}>
+            <Icon name={t.icon} />
+            <strong>{t.title}</strong>
+            <span>{t.text}</span>
+          </a>
+        ))}
+      </div>
+    </>
+  ));
 });
 app.get('/sidur/:id{[0-9]+}', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
@@ -701,6 +730,8 @@ async function savePage(c: Context<AppEnv>, id: number | null) {
       data.title, data.slug, data.path, data.parent_id, data.module, data.in_menu, data.status, data.body, maxSort?.s ?? 10, user.id);
     id = Number(r.meta.last_row_id);
     await logRevision(db, 'pages', id, user.id, 'create', data);
+    // Nýtt skráningarform: beint í reitina
+    if (data.module === 'form') return c.redirect(`/stjorn/sidur/${id}/form?ny=1`);
   }
   return c.redirect(`/stjorn/sidur/${id}?m=vistad`);
 }
@@ -729,6 +760,156 @@ app.post('/sidur/:id{[0-9]+}/eyda', async (c) => {
   await run(c.env.DB, 'UPDATE pages SET parent_id = NULL WHERE parent_id = ?', id);
   await run(c.env.DB, 'DELETE FROM pages WHERE id = ?', id);
   return c.redirect('/stjorn/sidur?m=eytt');
+});
+
+// ---------- Skráningarform á síðum ----------
+
+async function formPage(c: Context<AppEnv>) {
+  const deny = staffOnly(c); if (deny) return { deny };
+  const p = await one<PageRow>(c.env.DB, 'SELECT id, title, path, module FROM pages WHERE id = ?', c.req.param('id'));
+  return { p };
+}
+
+app.get('/sidur/:id{[0-9]+}/form', async (c) => {
+  const { deny, p } = await formPage(c); if (deny) return deny;
+  if (!p) return c.notFound();
+  const f = await getPageForm(c.env.DB, p.id);
+  const state = await formState(c.env.DB, f);
+  const msg = c.req.query('m') || (c.req.query('ny') ? 'Síðan var búin til. Nú getur þú stillt reitina í forminu.' : '');
+  const Row = ({ f }: { f: FormField }) => (
+    <fieldset class="ff-row" data-ff-row>
+      <input type="hidden" name="field_name" value={f.name} />
+      <div class="ff-main">
+        <div class="field"><label>Heiti reits</label><input name="field_label" value={f.label} required /></div>
+        <div class="field"><label>Tegund</label>
+          <select name="field_type" data-ff-type>{Object.entries(FORM_FIELD_TYPES).map(([k, l]) => <option value={k} selected={(f.type ?? 'text') === k}>{l}</option>)}</select></div>
+        <div class="field"><label>Skylda</label><select name="field_required"><option value="1" selected={!!f.required}>Já</option><option value="0" selected={!f.required}>Nei</option></select></div>
+        <div class="field"><label>Breidd</label><select name="field_half"><option value="0" selected={!f.half}>Heil lína</option><option value="1" selected={!!f.half}>Hálf lína</option></select></div>
+        <div class="field wide"><label>Hjálpartexti (valfrjálst)</label><input name="field_help" value={f.help ?? ''} /></div>
+        <div class="field wide" data-ff-options hidden={f.type !== 'select'}><label>Valmöguleikar (einn í hverri línu)</label><textarea name="field_options" rows={3}>{(f.options ?? []).join('\n')}</textarea></div>
+      </div>
+      <div class="ff-tools">
+        <button type="button" class="btn small ghost" data-ff-up aria-label="Færa upp">↑</button>
+        <button type="button" class="btn small ghost" data-ff-down aria-label="Færa niður">↓</button>
+        <button type="button" class="btn small ghost danger" data-ff-remove>Eyða</button>
+      </div>
+    </fieldset>
+  );
+  return page(c, `Skráningarform: ${p.title}`, 'sidur', (
+    <>
+      <p><a href={`/stjorn/sidur/${p.id}`}>← {p.title}</a></p>
+      <div class="title-row"><h1>Skráningarform</h1><a class="btn ghost" href={`/stjorn/sidur/${p.id}/skraningar`}>Skráningar ({state.count})</a></div>
+      {msg && <div class="flash ok" role="status">{msg}</div>}
+      {p.module !== 'form' && <div class="flash err">Formið birtist ekki á vefnum því síðan er ekki stillt sem skráningarform. Veldu „Skráningarform“ undir „Efnislisti á síðunni“.</div>}
+      <p class="lead">Formið birtist fyrir neðan texta síðunnar <a href={'/' + p.path} target="_blank">/{p.path}</a>. Hver skráning berst í tölvupósti og vistast hér í vefumsjón. Ef formið er með netfangsreit fær sá sem skráir staðfestingu.</p>
+      <form method="post" class="ff-form">
+        <h2>Stillingar</h2>
+        <div class="form-grid">
+          <div class="field"><label class="check"><input type="checkbox" name="is_open" value="1" checked={!!f.is_open} /> Opið fyrir skráningu</label></div>
+          <div class="field"><label for="closes_at">Síðasti skráningardagur</label><input id="closes_at" name="closes_at" type="date" value={f.closes_at ?? ''} /><small class="help">Tómt = engin tímamörk</small></div>
+          <div class="field"><label for="max_entries">Hámarksfjöldi skráninga</label><input id="max_entries" name="max_entries" type="number" min="1" value={f.max_entries ?? ''} /><small class="help">Tómt = ótakmarkað</small></div>
+          <div class="field"><label for="notify_email">Tilkynning um skráningar berst til</label><input id="notify_email" name="notify_email" value={f.notify_email} placeholder="Stjórnenda vefsins" /><small class="help">Eitt eða fleiri netföng, aðskilin með kommu</small></div>
+          <div class="field wide"><label class="check"><input type="checkbox" name="confirm_email" value="1" checked={!!f.confirm_email} /> Senda staðfestingu í tölvupósti til þess sem skráir sig</label></div>
+          <div class="field wide"><label for="intro">Texti fyrir ofan formið</label><input id="intro" name="intro" value={f.intro} placeholder="Reitir merktir * eru nauðsynlegir." /></div>
+          <div class="field"><label for="button">Texti á hnappi</label><input id="button" name="button" value={f.button} placeholder="Senda skráningu" /></div>
+          <div class="field wide"><label for="thanks">Skilaboð eftir skráningu</label><textarea id="thanks" name="thanks" rows={2} placeholder="Takk fyrir. Skráningin hefur borist.">{f.thanks}</textarea></div>
+          <div class="field wide"><label for="closed_text">Skilaboð þegar lokað er fyrir skráningu</label><textarea id="closed_text" name="closed_text" rows={2} placeholder="Lokað hefur verið fyrir skráningu.">{f.closed_text}</textarea></div>
+        </div>
+        <h2>Reitir</h2>
+        <div class="ff-list" data-ff-list>{f.fields.map((x) => <Row f={x} />)}</div>
+        <template data-ff-template><Row f={{ name: '', label: '', type: 'text' }} /></template>
+        <p><button type="button" class="btn ghost" data-ff-add>+ Bæta við reit</button></p>
+        <div class="form-actions">
+          <button class="btn">Vista form</button>
+          <a class="btn ghost" href={'/' + p.path} target="_blank">Skoða á vef</a>
+          <a class="btn ghost cancel" href={`/stjorn/sidur/${p.id}`} data-back>Hætta við</a>
+        </div>
+      </form>
+    </>
+  ));
+});
+
+app.post('/sidur/:id{[0-9]+}/form', async (c) => {
+  const { deny, p } = await formPage(c); if (deny) return deny;
+  if (!p) return c.notFound();
+  const f = await c.req.formData();
+  const fields = fieldsFromForm(f);
+  const str = (k: string, n: number) => String(f.get(k) ?? '').trim().slice(0, n);
+  const closes = str('closes_at', 10);
+  const max = parseInt(str('max_entries', 6), 10);
+  const data = {
+    fields: JSON.stringify(fields), intro: str('intro', 500), button: str('button', 60), thanks: str('thanks', 1000), closed_text: str('closed_text', 1000),
+    is_open: f.get('is_open') ? 1 : 0, closes_at: /^\d{4}-\d{2}-\d{2}$/.test(closes) ? closes : null, max_entries: max > 0 ? max : null,
+    notify_email: str('notify_email', 300), confirm_email: f.get('confirm_email') ? 1 : 0,
+  };
+  await run(c.env.DB, `INSERT INTO page_forms (page_id, fields, intro, button, thanks, closed_text, is_open, closes_at, max_entries, notify_email, confirm_email, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?, datetime('now'))
+    ON CONFLICT(page_id) DO UPDATE SET fields=excluded.fields, intro=excluded.intro, button=excluded.button, thanks=excluded.thanks, closed_text=excluded.closed_text,
+      is_open=excluded.is_open, closes_at=excluded.closes_at, max_entries=excluded.max_entries, notify_email=excluded.notify_email, confirm_email=excluded.confirm_email, updated_at=excluded.updated_at`,
+    p.id, data.fields, data.intro, data.button, data.thanks, data.closed_text, data.is_open, data.closes_at, data.max_entries, data.notify_email, data.confirm_email);
+  await logRevision(c.env.DB, 'page_forms', p.id, c.get('user')!.id, 'update', { ...data, fields });
+  return c.redirect(`/stjorn/sidur/${p.id}/form?m=` + encodeURIComponent(fields.length ? 'Formið var vistað og birtist strax á vefnum.' : 'Formið var vistað en það hefur enga reiti.'));
+});
+
+/** Dálkar skráningalistans: reitir formsins í núverandi röð og reitir sem hafa verið fjarlægðir en eru í eldri skráningum */
+function entryColumns(fields: FormField[], entries: { data: Record<string, string> }[]) {
+  const cols = fields.map((f) => ({ name: f.name, label: f.label }));
+  for (const e of entries) for (const k of Object.keys(e.data)) if (!cols.some((x) => x.name === k)) cols.push({ name: k, label: k });
+  return cols;
+}
+
+app.get('/sidur/:id{[0-9]+}/skraningar', async (c) => {
+  const { deny, p } = await formPage(c); if (deny) return deny;
+  if (!p) return c.notFound();
+  const f = await getPageForm(c.env.DB, p.id);
+  const entries = await formEntries(c.env.DB, p.id);
+  const cols = entryColumns(f.fields, entries);
+  const msg = c.req.query('m');
+  return page(c, `Skráningar: ${p.title}`, 'sidur', (
+    <>
+      <p><a href={`/stjorn/sidur/${p.id}`}>← {p.title}</a></p>
+      <div class="title-row"><h1>Skráningar ({entries.length})</h1>
+        <div class="btn-row"><a class="btn ghost" href={`/stjorn/sidur/${p.id}/form`}>Reitir og stillingar</a>{entries.length > 0 && <a class="btn" href={`/stjorn/sidur/${p.id}/skraningar.csv`}>Sækja sem Excel (CSV)</a>}</div></div>
+      {msg && <div class="flash ok" role="status">{msg}</div>}
+      {entries.length === 0
+        ? <p class="lead">Engar skráningar hafa borist enn.</p>
+        : (
+          <div class="tbl-scroll"><table class="tbl">
+            <thead><tr><th>#</th><th>Skráð</th>{cols.map((x) => <th>{x.label}</th>)}<th></th></tr></thead>
+            <tbody>{entries.map((e, i) => (
+              <tr><td>{i + 1}</td><td class="nowrap">{dateTime(e.created_at)}</td>{cols.map((x) => <td>{e.data[x.name] ?? ''}</td>)}
+                <td><form method="post" action={`/stjorn/sidur/${p.id}/skraningar/${e.id}/eyda`} data-confirm="Eyða þessari skráningu?"><button class="btn small ghost danger">Eyða</button></form></td></tr>
+            ))}</tbody>
+          </table></div>
+        )}
+    </>
+  ));
+});
+
+app.get('/sidur/:id{[0-9]+}/skraningar.csv', async (c) => {
+  const { deny, p } = await formPage(c); if (deny) return deny;
+  if (!p) return c.notFound();
+  const f = await getPageForm(c.env.DB, p.id);
+  const entries = await formEntries(c.env.DB, p.id);
+  const cols = entryColumns(f.fields, entries);
+  // Semíkomma og BOM svo íslenskir stafir og dálkar opnist rétt í Excel
+  const cell = (v: string) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const lines = [['Skráð', ...cols.map((x) => x.label)], ...entries.map((e) => [e.created_at, ...cols.map((x) => e.data[x.name] ?? '')])].map((r) => r.map(cell).join(';'));
+  return c.body('﻿' + lines.join('\r\n'), 200, {
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': `attachment; filename="skraningar-${slugify(p.title) || p.id}.csv"`,
+  });
+});
+
+app.post('/sidur/:id{[0-9]+}/skraningar/:eid{[0-9]+}/eyda', async (c) => {
+  const { deny, p } = await formPage(c); if (deny) return deny;
+  if (!p) return c.notFound();
+  const e = await one<{ id: number; data: string }>(c.env.DB, 'SELECT id, data FROM form_entries WHERE id = ? AND page_id = ?', c.req.param('eid'), p.id);
+  if (e) {
+    await logRevision(c.env.DB, 'form_entries', e.id, c.get('user')!.id, 'delete', JSON.parse(e.data));
+    await run(c.env.DB, 'DELETE FROM form_entries WHERE id = ?', e.id);
+  }
+  return c.redirect(`/stjorn/sidur/${p.id}/skraningar?m=` + encodeURIComponent('Skráningu eytt.'));
 });
 
 // ---------- Stillingar ----------

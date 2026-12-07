@@ -21,6 +21,7 @@ import { HIDDEN_KEYS, getOverride, hiddenKeys, mergedFrom } from '../athletes';
 import { type GrantField, type GrantRound, grantForm, openRounds, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
+import { type FormField, type PageForm, formState, getPageForm, saveEntry } from '../page-forms';
 import { parseBoard, RECORD_CATEGORIES, AREAS, type BoardMember } from '../content-types';
 
 const app = new Hono<AppEnv>();
@@ -1040,6 +1041,70 @@ app.post('/umsokn/verkefnasjodur', async (c) => {
   ), { status: 400 });
 });
 
+// ---------- Skráningarform á síðum ----------
+
+const PageFormView = ({ pageId, f, values = {}, error }: { pageId: number; f: PageForm; values?: Record<string, string>; error?: string }) => (
+  <section class="grant" id="skraning">
+    <h2>Skráning</h2>
+    <p class="muted">{f.intro || 'Reitir merktir * eru nauðsynlegir.'}</p>
+    {error && <p class="form-error" role="alert">{error}</p>}
+    <form method="post" action={`/skraning/${pageId}`} class="grant-form">
+      {f.fields.map((x: FormField) => {
+        const id = 's-' + x.name;
+        if (x.type === 'checkbox') return (
+          <div class={'gf' + (x.half ? ' half' : '')}>
+            <label class="gf-check"><input id={id} name={x.name} type="checkbox" value="1" checked={!!values[x.name]} required={x.required} /> {x.label}{x.required && ' *'}</label>
+            {x.help && <small>{x.help}</small>}
+          </div>
+        );
+        const input = x.type === 'textarea' ? <textarea id={id} name={x.name} rows={5} required={x.required}>{values[x.name] ?? ''}</textarea>
+          : x.type === 'select' ? (
+            <select id={id} name={x.name} required={x.required}>
+              <option value="">Veldu</option>
+              {(x.options ?? []).map((o) => <option value={o} selected={values[x.name] === o}>{o}</option>)}
+            </select>
+          )
+          : <input id={id} name={x.name} type={x.type === 'number' ? 'text' : (x.type ?? 'text')} inputmode={x.type === 'number' ? 'numeric' : undefined}
+              autocomplete={x.type === 'email' ? 'email' : x.type === 'tel' ? 'tel' : x.name === 'nafn' ? 'name' : undefined} value={values[x.name] ?? ''} required={x.required} />;
+        return <div class={'gf' + (x.half ? ' half' : '')}><label for={id}>{x.label}{x.required && ' *'}</label>{input}{x.help && <small>{x.help}</small>}</div>;
+      })}
+      <div class="gf hp" aria-hidden="true"><label for="s-vefsida">Vefsíða</label><input id="s-vefsida" name="vefsida" tabindex={-1} autocomplete="off" /></div>
+      <div class="gf half">
+        <label for="s-daemi">Hver er summan af tveimur og þremur? *</label>
+        <input id="s-daemi" name="daemi" inputmode="numeric" required autocomplete="off" />
+        <small>Svaraðu með tölustöfum. Þetta ver formið gegn ruslpósti.</small>
+      </div>
+      <div class="gf"><button class="btn-hero solid">{f.button || 'Senda skráningu'}</button></div>
+    </form>
+  </section>
+);
+
+async function pageFormSection(c: Context<AppEnv>, pageId: number): Promise<Child> {
+  const f = await getPageForm(c.env.DB, pageId);
+  if (c.req.query('skraning') === 'send') {
+    return <section class="grant" id="skraning"><h2>Skráning móttekin</h2><p class="form-ok" role="status">{f.thanks || 'Takk fyrir. Skráningin hefur borist.'}</p></section>;
+  }
+  const st = await formState(c.env.DB, f);
+  if (!st.open) {
+    const text = f.closed_text || (st.reason === 'full' ? 'Því miður er orðið fullt og ekki tekið við fleiri skráningum.' : 'Lokað hefur verið fyrir skráningu.');
+    return <section class="grant" id="skraning"><h2>Skráningu lokið</h2><p>{text}</p></section>;
+  }
+  return <PageFormView pageId={pageId} f={f} />;
+}
+
+app.post('/skraning/:id{[0-9]+}', async (c) => {
+  const p = await one<PageRow>(c.env.DB, "SELECT id, title, path, module FROM pages WHERE id = ? AND status = 'published'", c.req.param('id'));
+  if (!p || p.module !== 'form') return notFound(c);
+  const r = await saveEntry(c.env, p, await c.req.formData());
+  if (!r.error) return c.redirect(`/${p.path}?skraning=send#skraning`, 303);
+  return render(c, p.title, (
+    <>
+      <PageHead title={p.title} />
+      <div class="wrap block"><PageFormView pageId={p.id} f={await getPageForm(c.env.DB, p.id)} values={r.values} error={r.error} /></div>
+    </>
+  ), { status: 400 });
+});
+
 // ---------- Gamlar slóðir af hsk.is ----------
 
 app.get('/web/*', async (c) => {
@@ -1218,6 +1283,7 @@ app.get('/*', async (c) => {
       moduleView = <>{application}<GrantAwards params={c.req.query()} script={asset('/js/grant-awards.js')} extra={await grantExtras(c.env.DB)} /></>;
       break;
     }
+    case 'form': moduleView = await pageFormSection(c, p.id); break;
     case 'assemblies': {
       // Héraðsþing úr vefumsjón (Héraðsþing): nýjasta þingið opið efst, eldri þing í felligluggum
       const list = await all<{ id: number; slug: string; title: string; date: string | null; location: string; intro: string }>(c.env.DB,
