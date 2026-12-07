@@ -214,8 +214,8 @@ function lines(html: string): Line[] {
 }
 
 const NUMERIC = /\d/;
-// Aldursflokkur sem fyrirsögn: „U13 Tátur“, „20-40 Karlar“, „40+ konur“
-const AGE_HEAD = /^(U-?\d{1,2}\b|\d{1,2}\s*[-–]\s*\d{1,2}\s*(ára|kk|kvk|karl|kon)|\d{1,2}\s*\+)|^(karl|kon|hnokk|tátu|svein|meyj|dreng|telp|pilt|stúlk|snáð|snót|öldung|unglinga|senior|junior)\w*\s+(U-?\d|\d{1,2}\s*(\+|[-–]|ára|og))/i;
+// Aldursflokkur sem fyrirsögn: „U13 Tátur“, „17 Drengir“, „20-40 Karlar“, „40+ konur“
+const AGE_HEAD = /^\d{1,2}\s*(ára\s+)?(karl|kon|hnokk|tátu|svein|meyj|dreng|telp|pilt|stúlk|strák|stelp|snáð|snót|öldung)|^(U-?\d{1,2}\b|\d{1,2}\s*[-–]\s*\d{1,2}\s*(ára|kk|kvk|karl|kon)|\d{1,2}\s*\+)|^(karl|kon|hnokk|tátu|svein|meyj|dreng|telp|pilt|stúlk|snáð|snót|öldung|unglinga|senior|junior)\w*\s+(U-?\d|\d{1,2}\s*(\+|[-–]|ára|og))/i;
 const EVENT = /hlaup|stökk|kast|varp|metra|\d\s?m\b|grein|flokk|ára|bekk|\bkg\b|riðill|sund|boðsund|skrið|bringu|bak|flug|fjór/i;
 const PERF_RE = /^(?:[<>]?\d[\d.,:'"´]*\s*(?:stig|vinn\.?|vinningar|högg|sek\.?|m|cm|kg|%|pb|sb|nm|hm|ím|\+?-?\d[,.]\d)?(?:\s*\(af \d+\))?|dns|dnf|dq|nm|ógilt)$/i;
 const PLACE_PREFIX = /^(\d{1,3})\.\s*(?:sæti\s+)?/i;
