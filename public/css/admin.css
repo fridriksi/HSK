@@ -641,3 +641,4 @@ form.camp-editor.busy { opacity: .6; pointer-events: none; }
 .when-at[hidden] { display: none; }
 .when-at label { font-weight: 600; font-size: .9rem; }
 @media (max-width: 520px) { .when-choice { grid-template-columns: 1fr; } }
+.field .other-input { margin-top: 6px; }

@@ -12,6 +12,8 @@ export type Field = {
   required?: boolean;
   help?: string;
   options?: Record<string, string>;
+  /** Fyrir 'select': gildið sem opnar textareit þar sem slá má inn annað heiti (t.d. 'Annað' í íþróttagrein) */
+  other?: string;
   /** Reitir sem aðeins starfsfólk HSK sér (ekki félagsaðgangur) */
   staffOnly?: boolean;
   wide?: boolean;
@@ -52,7 +54,7 @@ export type ContentType = {
   perPage?: number;
 };
 
-export const SPORTS = ['Almenningsíþróttir', 'Badminton', 'Blak', 'Boccia', 'Borðtennis', 'Bogfimi', 'Fimleikar', 'Frjálsíþróttir', 'Glíma', 'Golf', 'Handknattleikur', 'Hestaíþróttir', 'Júdó', 'Knattspyrna', 'Körfuknattleikur', 'Motocross', 'Pílukast', 'Skák', 'Skotíþróttir', 'Starfsíþróttir', 'Sund', 'Taekwondo', 'Annað'];
+export const SPORTS = ['Almenningsíþróttir', 'Badminton', 'Blak', 'Boccia', 'Borðtennis', 'Bogfimi', 'Fimleikar', 'Frjálsíþróttir', 'Glíma', 'Golf', 'Handknattleikur', 'Hestaíþróttir', 'Hjólreiðar', 'Júdó', 'Knattspyrna', 'Körfuknattleikur', 'Lyftingar', 'Motocross', 'Pílukast', 'Skák', 'Skotíþróttir', 'Starfsíþróttir', 'Sund', 'Taekwondo', 'Annað'];
 const sportOptions = Object.fromEntries(SPORTS.map((s) => [s, s]));
 
 /** Sveitarfélög á sambandssvæði HSK (Árnessýsla og Rangárvallasýsla) */
@@ -114,7 +116,7 @@ export const contentTypes: ContentType[] = [
     fields: [
       { name: 'title', label: 'Heiti', type: 'text', required: true, wide: true },
       { name: 'kind', label: 'Tegund', type: 'select', options: { mot: 'Mót', vidburdur: 'Viðburður' }, help: 'Mót fá bláan dagsetningarreit og merkið „Mót“ á vefnum.' },
-      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions } },
+      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions }, other: 'Annað' },
       { name: 'starts_at', label: 'Hefst', type: 'datetime', required: true },
       { name: 'ends_at', label: 'Lýkur', type: 'datetime' },
       { name: 'location', label: 'Staðsetning', type: 'text' },
@@ -137,7 +139,7 @@ export const contentTypes: ContentType[] = [
       { name: 'event_id', label: 'Mót úr „Mót og viðburðir“', type: 'event', wide: true, help: 'Veldu mótið og heiti, dagsetning og íþróttagrein fyllast út sjálfkrafa. Ef mótið var ekki skráð í Mót og viðburðir skaltu skilja þetta eftir autt og fylla reitina út sjálf/ur.' },
       { name: 'title', label: 'Heiti móts', type: 'text', required: true, wide: true },
       { name: 'date', label: 'Dagsetning', type: 'date', required: true },
-      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions } },
+      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions }, other: 'Annað' },
       { name: 'body', label: 'Úrslit', type: 'richtext', help: 'Hægt er að líma töflu beint úr Excel inn í ritilinn.', wide: true },
       { name: 'attachment', label: 'Úrslit sem PDF', type: 'file' },
     ],
@@ -151,7 +153,7 @@ export const contentTypes: ContentType[] = [
       { name: 'category', label: 'Flokkur', type: 'select', required: true, options: RECORD_CATEGORIES, help: 'Ræður á hvaða spjaldi skráin birtist á síðunni HSK met.' },
       { name: 'year', label: 'Ár', type: 'number', help: 'Nýjasta árið birtist efst á spjaldinu.' },
       { name: 'file', label: 'Metaskrá (skjal)', type: 'file', help: 'Hladdu upp .xlsx-skrá og vistaðu til að birta metin sem töflu á vefnum.' },
-      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions } },
+      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions }, other: 'Annað' },
       { name: 'body', label: 'Texti', type: 'richtext', help: 'Aðeins fyrir flokkinn „Reglur og skýringar“, eða ef metin eru sett inn sem tafla í stað skjals.', wide: true },
     ],
     listColumns: [{ field: 'title', label: 'Heiti' }, { field: 'category', label: 'Flokkur', format: 'option' }, { field: 'year', label: 'Ár' }],

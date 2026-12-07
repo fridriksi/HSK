@@ -701,7 +701,7 @@
   const SPORT_WORDS = [
     [/frjáls|langstökk|hástökk|kúluvarp|spjótkast|kringlukast|hlaup/i, 'Frjálsíþróttir'], [/\bsund/i, 'Sund'], [/glím/i, 'Glíma'],
     [/golf/i, 'Golf'], [/knattspyrn|fótbolt/i, 'Knattspyrna'], [/körfu/i, 'Körfuknattleikur'], [/handknatt|handbolt/i, 'Handknattleikur'],
-    [/badminton/i, 'Badminton'], [/blak/i, 'Blak'], [/boccia/i, 'Boccia'], [/borðtenn/i, 'Borðtennis'], [/bogfim/i, 'Bogfimi'], [/fimleik/i, 'Fimleikar'], [/hesta|reiðmennsk|tölt/i, 'Hestaíþróttir'],
+    [/badminton/i, 'Badminton'], [/hjólreið|hjólamót|götuhjól|fjallahjól/i, 'Hjólreiðar'], [/lyfting|kraftlyft|ólympískar lyft/i, 'Lyftingar'], [/blak/i, 'Blak'], [/boccia/i, 'Boccia'], [/borðtenn/i, 'Borðtennis'], [/bogfim/i, 'Bogfimi'], [/fimleik/i, 'Fimleikar'], [/hesta|reiðmennsk|tölt/i, 'Hestaíþróttir'],
     [/júdó/i, 'Júdó'], [/motocross/i, 'Motocross'], [/pílu/i, 'Pílukast'], [/\bskák/i, 'Skák'], [/skotfimi|skotíþrótt/i, 'Skotíþróttir'],
     [/starfsíþrótt/i, 'Starfsíþróttir'], [/taekwondo/i, 'Taekwondo'], [/almenningshlaup|almenningsíþrótt|hreyfivika/i, 'Almenningsíþróttir'],
   ];
@@ -879,6 +879,17 @@
       msg.textContent = n ? `${n} reitir fylltir út og merktir með gulu. Farðu yfir þá, lagaðu ef þarf og vistaðu.` : 'Engar upplýsingar fundust í textanum.';
     });
   }
+
+  // Fellilisti með „Annað“: textareitur fyrir eigið heiti birtist þegar „Annað“ er valið
+  document.querySelectorAll('select[data-other]').forEach((sel) => {
+    const box = document.getElementById(sel.id + '_other');
+    if (!box) return;
+    sel.addEventListener('change', () => {
+      const on = sel.value === sel.dataset.other;
+      box.hidden = !on;
+      if (on && sel.matches(':focus')) box.focus();
+    });
+  });
 
   // Síur í listum uppfærast strax þegar valið er
   document.querySelectorAll('select[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form.submit()));

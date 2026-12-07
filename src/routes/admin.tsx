@@ -2301,7 +2301,11 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
       case 'club': case 'event': case 'album': data[field.name] = v ? parseInt(v, 10) : null; break;
       case 'datetime': data[field.name] = v ? (v.length === 10 ? v : v.replace('T', ' ').slice(0, 16) + ':00') : null; break;
       case 'date': data[field.name] = v ? v.slice(0, 10) : null; break;
-      case 'select': data[field.name] = field.options && v in field.options ? v : Object.keys(field.options ?? { '': '' })[0]; break;
+      case 'select': {
+        const other = field.other && v === field.other ? String(f.get(field.name + '__other') ?? '').trim().slice(0, 60) : '';
+        data[field.name] = other || (field.options && v in field.options ? v : Object.keys(field.options ?? { '': '' })[0]);
+        break;
+      }
       case 'multiselect': data[field.name] = f.getAll(field.name).map((x) => String(x).trim()).filter(Boolean).join(', '); break;
       case 'url': data[field.name] = v && !/^(https?:|mailto:|\/)/.test(v) ? 'https://' + v : v; break;
       case 'board': data[field.name] = boardFromForm(f, field.roles ?? BOARD_ROLES); break;

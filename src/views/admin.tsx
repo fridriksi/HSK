@@ -165,13 +165,18 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
     case 'richtext':
       input = <textarea id={id} name={f.name} class="rte" rows={14}>{v}</textarea>;
       break;
-    case 'select':
+    case 'select': {
+      // Með „other“: ef „Annað“ er valið (eða vistað gildi er ekki í listanum) birtist reitur fyrir eigið heiti
+      const custom = !!f.other && !!v && !(String(v) in (f.options ?? {}));
+      const sel = custom ? f.other : v;
       input = (
-        <select id={id} name={f.name}>
-          {Object.entries(f.options ?? {}).map(([k, l]) => <option value={k} selected={k === v}>{l}</option>)}
+        <select id={id} name={f.name} data-other={f.other || undefined}>
+          {Object.entries(f.options ?? {}).map(([k, l]) => <option value={k} selected={k === sel}>{l}</option>)}
         </select>
       );
+      if (f.other) input = <>{input}<input type="text" class="other-input" id={id + '_other'} name={f.name + '__other'} value={custom ? String(v) : ''} placeholder="Skrifaðu heiti íþróttagreinar" aria-label={f.label + ': annað'} hidden={sel !== f.other} /></>;
       break;
+    }
     case 'multiselect': {
       // Fellilisti með gátreitum: hægt að velja margar greinar (geymt sem „Golf, Sund“)
       const picked = String(value ?? '').split(/\s*,\s*/).filter(Boolean);
