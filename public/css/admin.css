@@ -653,3 +653,13 @@ form.camp-editor.busy { opacity: .6; pointer-events: none; }
 .plain-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 form.inline { display: inline; }
 .pill.off { background: #fdecec; color: #a40000; }
+
+/* Keppendur › Mögulegar tvískráningar */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.chips a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); text-decoration: none; font-weight: 600; font-size: .92rem; }
+.chips a.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.dupe-side { display: flex; flex-direction: column; gap: 2px; }
+.dupe-side small { line-height: 1.3; }
+.dupe-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.dupe-actions form.inline { margin: 0; }
+.tbl.dupes td { vertical-align: top; }

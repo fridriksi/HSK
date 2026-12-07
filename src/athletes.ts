@@ -4,6 +4,7 @@
 // - félag og birtingarnafn: sýnt á keppandasíðunni í stað þess sem lesið var úr úrslitunum
 import { all, one, run } from './lib';
 import { nameKey } from './result-entries';
+import { keepKey } from './athlete-dupes';
 
 export type AthleteOverride = {
   name_key: string;
@@ -46,20 +47,36 @@ async function upsert(db: D1Database, key: string, fields: Partial<AthleteOverri
     key, ...cols.map((c) => (fields as Record<string, unknown>)[c]), by);
 }
 
-/** Sameinar keppandann `from` við `into`. Skilar villuboðum eða '' ef allt gekk. */
-export async function mergeAthlete(db: D1Database, from: string, into: string, by: string): Promise<string> {
-  if (!from || !into) return 'Veldu keppanda til að sameina við.';
-  if (from === into) return 'Ekki er hægt að sameina keppanda við sjálfan sig.';
+/** Sameinar keppandann `from` við `into`. Ef annað nafnið er stytt mynd hins heldur fulla nafnið sér (og slóðin með).
+ *  Skilar { error } eða { keep } = lykillinn sem heldur sér. */
+export async function mergeAthlete(db: D1Database, from: string, into: string, by: string): Promise<{ error: string; keep: string }> {
+  if (!from || !into) return { error: 'Veldu keppanda til að sameina við.', keep: '' };
+  if (from === into) return { error: 'Ekki er hægt að sameina keppanda við sjálfan sig.', keep: '' };
   // Ef `into` er sjálfur sameinaður öðrum er farið alla leið
   const merges = await mergeMap(db);
   let target = into;
   for (let i = 0; i < 10 && merges.has(target); i++) target = merges.get(target)!;
-  if (target === from) return 'Þessi keppandi er þegar sameinaður við þann sem er valinn.';
-  await upsert(db, from, { merge_into: target }, by);
-  // Nafnamyndir sem áður vísuðu á `from` vísa nú á nýja keppandann
-  await run(db, "UPDATE athlete_overrides SET merge_into = ?, updated_at = datetime('now'), updated_by = ? WHERE merge_into = ?", target, by, from);
-  await run(db, 'UPDATE result_entries SET name_key = ? WHERE name_key = ?', target, from);
-  return '';
+  if (target === from) return { error: 'Þessi keppandi er þegar sameinaður við þann sem er valinn.', keep: '' };
+  const keep = keepKey(from, target);
+  const lose = keep === target ? from : target;
+  await upsert(db, lose, { merge_into: keep }, by);
+  // Fulla nafnið var áður sameinað við stytta nafnið? Það vísar þá ekki lengur neitt
+  await run(db, "UPDATE athlete_overrides SET merge_into = NULL WHERE name_key = ?", keep);
+  // Nafnamyndir sem áður vísuðu á þann sem víkur vísa nú á þann sem heldur sér
+  await run(db, "UPDATE athlete_overrides SET merge_into = ?, updated_at = datetime('now'), updated_by = ? WHERE merge_into = ?", keep, by, lose);
+  await run(db, 'UPDATE result_entries SET name_key = ? WHERE name_key = ?', keep, lose);
+  // Leiðréttingar (falinn, félag, nafn, athugasemd) fylgja keppandanum ef sá sem heldur sér hefur engar
+  const lo = await getOverride(db, lose);
+  const ko = await getOverride(db, keep);
+  if (lo && (lo.hidden || lo.club_id || lo.display_name || lo.note)) {
+    await upsert(db, keep, {
+      hidden: ko?.hidden || lo.hidden, club_id: ko?.club_id ?? lo.club_id,
+      display_name: ko?.display_name || lo.display_name, note: [ko?.note, lo.note].filter(Boolean).join('\n'),
+    }, by);
+    await upsert(db, lose, { hidden: 0, club_id: null, display_name: '', note: '' }, by);
+  }
+  await cleanup(db, keep);
+  return { error: '', keep };
 }
 
 /** Tekur sameiningu til baka: línur sem bera nafnamyndina `from` fá aftur eigin lykil */
