@@ -26,6 +26,7 @@ import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../rec
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
 import { athleteParts, nameKey, preToTables, refreshEntries, stripKennitolur } from '../result-entries';
+import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFrom, setDetails, setHidden, unmergeAthlete } from '../athletes';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
 
@@ -958,6 +959,218 @@ const DecisionPill = ({ d }: { d: string }) => d === 'samthykkt' ? <span class="
   : d === 'hafnad' ? <span class="pill rejected">Hafnað</span> : <span class="pill pending">Óafgreidd</span>;
 
 // Keppendur fyrir „Tengja keppanda“ í ritlinum: úr úrslitum og HSK metum
+// ---------- Keppendur: leiðréttingar á keppandasíðum ----------
+
+type AthleteSummary = { name: string; key: string; n: number; meets: number; clubs: string | null; sports: string | null; last: string | null };
+const ATHLETE_SUMMARY = `SELECT max(e.name) AS name, e.name_key AS key, count(*) AS n, count(DISTINCT e.result_id) AS meets, group_concat(DISTINCT cl.name) AS clubs, group_concat(DISTINCT r.sport) AS sports, max(r.date) AS last
+  FROM result_entries e JOIN results r ON r.id = e.result_id LEFT JOIN clubs cl ON cl.id = e.club_id WHERE e.kind = 'person'`;
+
+const KEPP_MSG: Record<string, string> = {
+  sameinad: 'Keppendurnir hafa verið sameinaðir. Gamla slóðin vísar nú hingað.', adskilid: 'Sameiningin var tekin til baka.',
+  falinn: 'Keppandasíðan er falin á vefnum.', birtur: 'Keppandasíðan birtist aftur á vefnum.', vistad: 'Breytingarnar hafa verið vistaðar.',
+};
+
+app.get('/keppendur', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const q = (c.req.query('q') || '').trim().slice(0, 80);
+  const key = nameKey(q);
+  const rows = key.length >= 2
+    ? await all<AthleteSummary>(db, `${ATHLETE_SUMMARY} AND e.name_key LIKE ? GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, n DESC LIMIT 80`, `%${key.replace(/-/g, '%')}%`, `${key}%`)
+    : [];
+  const fixes = await all<AthleteOverride & { club: string | null; target: string | null }>(db,
+    `SELECT o.*, cl.name AS club, (SELECT max(name) FROM result_entries WHERE name_key = o.merge_into) AS target FROM athlete_overrides o LEFT JOIN clubs cl ON cl.id = o.club_id ORDER BY o.updated_at DESC LIMIT 200`);
+  const fixedKeys = new Map(fixes.map((f) => [f.name_key, f]));
+  const status = (k: string) => {
+    const o = fixedKeys.get(k);
+    if (!o) return null;
+    return <>{o.hidden ? <span class="pill off">Falinn</span> : null} {o.club_id || o.display_name ? <span class="pill">Leiðrétt</span> : null}</>;
+  };
+  return page(c, 'Keppendur', 'keppendur', (
+    <>
+      <h1>Keppendur</h1>
+      <p class="lead">Keppandasíður verða til sjálfkrafa úr úrslitum móta. Hér má sameina nafnamyndir sama keppanda, fela keppandasíðu og velja rétt félag eða nafn.
+        Rangan flokk, sæti eða árangur á að laga í úrslitum mótsins. Þá uppfærist keppandasíðan um leið.</p>
+      <form method="get" action="/stjorn/keppendur" class="filter-row" role="search">
+        <div class="filter-field"><label for="q">Leita að keppanda</label><input id="q" name="q" type="search" value={q} placeholder="Nafn keppanda" autofocus /></div>
+        <button class="btn">Leita</button>
+      </form>
+      {q && (rows.length === 0
+        ? <p class="muted">Enginn keppandi fannst.</p>
+        : <table class="tbl">
+          <thead><tr><th>Nafn</th><th class="num">Mót</th><th>Félag</th><th>Greinar</th><th>Síðast</th><th></th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr><td><a href={`/stjorn/keppendur/${r.key}`}>{r.name}</a></td><td class="num">{r.meets}</td><td>{(r.clubs ?? '').split(',').join(', ')}</td>
+              <td>{(r.sports ?? '').split(',').join(', ')}</td><td>{r.last?.slice(0, 4)}</td><td>{status(r.key)}</td></tr>
+          ))}</tbody>
+        </table>)}
+      <h2>Leiðréttingar</h2>
+      {fixes.length === 0
+        ? <p class="muted">Engar leiðréttingar hafa verið gerðar.</p>
+        : <table class="tbl">
+          <thead><tr><th>Keppandi</th><th>Leiðrétting</th><th>Breytt</th></tr></thead>
+          <tbody>{fixes.map((f) => (
+            <tr>
+              <td><a href={`/stjorn/keppendur/${f.name_key}`}>{f.display_name || f.name_key}</a></td>
+              <td>{[
+                f.merge_into && `Sameinaður við ${f.target ?? f.merge_into}`,
+                f.hidden && 'Falinn á vefnum',
+                f.club && `Félag: ${f.club}`,
+                f.display_name && `Nafn: ${f.display_name}`,
+                f.note && `Athugasemd: ${f.note}`,
+              ].filter(Boolean).join(' · ')}</td>
+              <td>{dateLong(f.updated_at)}{f.updated_by && <small>{f.updated_by}</small>}</td>
+            </tr>
+          ))}</tbody>
+        </table>}
+    </>
+  ));
+});
+
+app.get('/keppendur/:key', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const key = c.req.param('key');
+  const over = await getOverride(db, key);
+  const entries = await all<{ result_id: number; title: string; date: string; heading: string; place: number | null; perf: string; club: string; name: string; status: string }>(db,
+    `SELECT e.result_id, r.title, r.date, r.status, e.heading, e.place, e.perf, e.club, e.name FROM result_entries e JOIN results r ON r.id = e.result_id
+     WHERE e.name_key = ? AND e.kind = 'person' ORDER BY r.date DESC, e.result_id, e.sort`, key);
+  const merged = await mergedFrom(db, key);
+  const records = (await catalogueRows(c.env)).filter((r) => r.athlete && athleteParts(r.athlete).some((p) => typeof p !== 'string' && (p.key === key || merged.includes(p.key))));
+  // Sameinaður keppandi: lítil síða sem vísar á keppandann og býður að taka sameininguna til baka
+  const target = over?.merge_into ? await one<{ name: string }>(db, 'SELECT max(name) AS name FROM result_entries WHERE name_key = ?', over.merge_into) : null;
+  if (!entries.length && !records.length && !over) return page(c, 'Keppandi fannst ekki', 'keppendur', <><h1>Keppandi fannst ekki</h1><p><a href="/stjorn/keppendur">Til baka í Keppendur</a></p></>, { status: 404 });
+  const variants = [...new Map(entries.map((e) => [e.name, entries.filter((x) => x.name === e.name).length])).entries()];
+  const name = over?.display_name || entries[0]?.name || (records.length ? (athleteParts(records[0].athlete!).find((p) => typeof p !== 'string' && p.key === key) as { name: string } | undefined)?.name : '') || key;
+  const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
+  const readClubs = [...new Set(entries.map((e) => e.club).filter(Boolean))];
+  const mergedNames = await all<{ key: string; name: string | null }>(db,
+    `SELECT o.name_key AS key, (SELECT max(name) FROM result_entries e WHERE e.name_key = ? AND e.kind = 'person' AND lower(e.name) <> lower(?)) AS name FROM athlete_overrides o WHERE o.merge_into = ?`, key, name, key);
+  const msg = KEPP_MSG[c.req.query('m') ?? ''];
+  const err = c.req.query('villa');
+  const meets = new Set(entries.map((e) => e.result_id)).size;
+  return page(c, name, 'keppendur', (
+    <>
+      <p class="crumbs"><a href="/stjorn/keppendur">Keppendur</a></p>
+      <div class="title-row"><h1>{name}</h1>{!over?.merge_into && !over?.hidden && <a class="btn ghost" href={`/mot/keppendur/${key}`} target="_blank">Skoða á vef</a>}</div>
+      {msg && <p class="flash ok">{msg}</p>}
+      {err && <p class="flash err">{err}</p>}
+      {over?.merge_into ? (
+        <section class="panel">
+          <h2>Sameinaður öðrum keppanda</h2>
+          <p>Þessi nafnamynd er sameinuð <a href={`/stjorn/keppendur/${over.merge_into}`}>{target?.name ?? over.merge_into}</a>. Úrslitin birtast á síðu þess keppanda og gamla slóðin vísar þangað.</p>
+          <form method="post" action={`/stjorn/keppendur/${key}`}><input type="hidden" name="action" value="unmerge" /><button class="btn ghost">Taka sameiningu til baka</button></form>
+        </section>
+      ) : (
+        <>
+          <dl class="athlete-facts-admin">
+            <div><dt>Mót</dt><dd>{meets}</dd></div>
+            {records.length > 0 && <div><dt>HSK met</dt><dd>{records.length}</dd></div>}
+            <div><dt>Félag í úrslitum</dt><dd>{readClubs.join(', ') || '—'}</dd></div>
+            {variants.length > 1 && <div><dt>Nafnamyndir</dt><dd>{variants.map(([n, k]) => `${n} (${k})`).join(', ')}</dd></div>}
+            <div><dt>Á vefnum</dt><dd>{over?.hidden ? <span class="pill off">Falinn</span> : <span class="pill published">Birtur</span>}</dd></div>
+          </dl>
+
+          <section class="panel">
+            <h2>Sameina við annan keppanda</h2>
+            <p class="help">Ef sami keppandi er skráður á fleiri en einn veg, t.d. með millinafni, upphafsstaf eða innsláttarvillu, má sameina síðurnar. Úrslit og met þessa keppanda færast þá á síðu hins og gamla slóðin vísar þangað.</p>
+            <form method="post" action={`/stjorn/keppendur/${key}`} class="merge-form" data-merge-form data-self={key}>
+              <input type="hidden" name="action" value="merge" />
+              <input type="hidden" name="into" value="" data-merge-into />
+              <button type="button" class="btn ghost" data-merge-pick>Velja keppanda…</button>
+              <span class="merge-pick" data-merge-name></span>
+              <button class="btn" data-merge-submit disabled>Sameina</button>
+            </form>
+            {mergedNames.length > 0 && (
+              <>
+                <h3>Sameinaðar nafnamyndir</h3>
+                <ul class="plain-list">{mergedNames.map((m) => (
+                  <li><span>{m.key.replace(/-/g, ' ')}</span>
+                    <form method="post" action={`/stjorn/keppendur/${m.key}`} class="inline"><input type="hidden" name="action" value="unmerge" /><input type="hidden" name="back" value={key} /><button class="btn ghost small">Aðskilja</button></form></li>
+                ))}</ul>
+              </>
+            )}
+          </section>
+
+          <section class="panel">
+            <h2>Birting á vefnum</h2>
+            {over?.hidden
+              ? <p class="help">Keppandasíðan er falin. Nafnið er ekki tengt í úrslitum, HSK metum eða leit, en það stendur áfram í úrslitatöflunum sjálfum. Til að taka nafnið alveg út þarf að breyta úrslitum mótanna.</p>
+              : <p class="help">Ef keppandi eða forráðamaður biður um að nafnið birtist ekki má fela keppandasíðuna. Nafnið verður þá ekki tengt í úrslitum, HSK metum eða leit, en það stendur áfram í úrslitatöflunum sjálfum.</p>}
+            <form method="post" action={`/stjorn/keppendur/${key}`}>
+              <input type="hidden" name="action" value={over?.hidden ? 'show' : 'hide'} />
+              <button class={over?.hidden ? 'btn' : 'btn danger'}>{over?.hidden ? 'Birta keppandasíðu aftur' : 'Fela keppandasíðu'}</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <h2>Upplýsingar á keppandasíðunni</h2>
+            <form method="post" action={`/stjorn/keppendur/${key}`} class="form-grid">
+              <input type="hidden" name="action" value="details" />
+              <div class="field"><label for="display_name">Nafn á síðunni</label><input id="display_name" name="display_name" value={over?.display_name ?? ''} placeholder={entries[0]?.name ?? name} /><small class="help">Autt: nafnið eins og það stendur í úrslitunum.</small></div>
+              <div class="field"><label for="club_id">Félag</label>
+                <select id="club_id" name="club_id"><option value="">— Eins og í úrslitunum —</option>{clubs.map((cl) => <option value={cl.id} selected={cl.id === over?.club_id}>{cl.name}</option>)}</select>
+                <small class="help">Birtist sem félag keppandans efst á síðunni.</small></div>
+              <div class="field wide"><label for="note">Athugasemd (aðeins í vefumsjón)</label><textarea id="note" name="note" rows={2}>{over?.note ?? ''}</textarea><small class="help">T.d. hver bað um breytinguna og hvenær.</small></div>
+              <div class="form-actions wide"><button class="btn">Vista</button></div>
+            </form>
+          </section>
+
+          <h2>Mót keppandans</h2>
+          <p class="help">Rangan flokk, sæti eða árangur á að laga í úrslitum mótsins. Keppandasíðan uppfærist þegar úrslitin eru vistuð.</p>
+          {entries.length === 0 ? <p class="muted">Engin úrslit, aðeins HSK met.</p> : (
+            <table class="tbl">
+              <thead><tr><th>Mót</th><th>Grein / flokkur</th><th class="num">Sæti</th><th>Árangur</th><th>Félag</th><th></th></tr></thead>
+              <tbody>{entries.map((e) => (
+                <tr><td>{e.title}<small>{dateLong(e.date)}{e.status !== 'published' && ' · ekki birt'}</small></td><td>{e.heading}</td><td class="num">{e.place ?? '–'}</td><td>{e.perf}</td><td>{e.club}</td>
+                  <td><a href={`/stjorn/urslit/${e.result_id}`}>Laga í úrslitum</a></td></tr>
+              ))}</tbody>
+            </table>
+          )}
+          {records.length > 0 && <p class="help">HSK met keppandans ({records.length}) eru löguð í <a href="/stjorn/ny-met">HSK met</a>.</p>}
+        </>
+      )}
+    </>
+  ));
+});
+
+app.post('/keppendur/:key', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const key = c.req.param('key');
+  const user = c.get('user')!;
+  const by = user.name || user.email;
+  const f = await c.req.formData();
+  const action = String(f.get('action') || '');
+  const go = (k: string, m: string) => c.redirect(`/stjorn/keppendur/${k}?m=${m}`);
+  if (action === 'merge') {
+    const into = String(f.get('into') || '').trim();
+    const error = await mergeAthlete(db, key, into, by);
+    if (error) return c.redirect(`/stjorn/keppendur/${key}?villa=${encodeURIComponent(error)}`);
+    await logRevision(db, 'athlete', 0, user.id, 'sameina', { from: key, into });
+    const final = (await getOverride(db, key))?.merge_into ?? into;
+    return go(final, 'sameinad');
+  }
+  if (action === 'unmerge') {
+    const target = (await getOverride(db, key))?.merge_into;
+    await unmergeAthlete(db, key, by);
+    await logRevision(db, 'athlete', 0, user.id, 'adskilja', { from: key, into: target });
+    return go(String(f.get('back') || key), 'adskilid');
+  }
+  if (action === 'hide' || action === 'show') {
+    await setHidden(db, key, action === 'hide', by);
+    await logRevision(db, 'athlete', 0, user.id, action === 'hide' ? 'fela' : 'birta', { key });
+    return go(key, action === 'hide' ? 'falinn' : 'birtur');
+  }
+  if (action === 'details') {
+    const club = parseInt(String(f.get('club_id') || ''), 10);
+    await setDetails(db, key, { club_id: Number.isFinite(club) ? club : null, display_name: String(f.get('display_name') || '').trim(), note: String(f.get('note') || '').trim() }, by);
+    await logRevision(db, 'athlete', 0, user.id, 'breyta', { key });
+    return go(key, 'vistad');
+  }
+  return c.redirect(`/stjorn/keppendur/${key}`);
+});
+
 app.get('/keppendur.json', async (c) => {
   const q = (c.req.query('q') || '').trim().slice(0, 80);
   const key = nameKey(q);
@@ -966,7 +1179,7 @@ app.get('/keppendur.json', async (c) => {
   const rows = await all<{ name: string; key: string; clubs: string | null; sports: string | null; last: string }>(c.env.DB,
     `SELECT max(e.name) AS name, e.name_key AS key, group_concat(DISTINCT cl.name) AS clubs, group_concat(DISTINCT r.sport) AS sports, max(r.date) AS last
      FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' LEFT JOIN clubs cl ON cl.id = e.club_id
-     WHERE e.kind = 'person' AND e.name_key LIKE ? GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, count(*) DESC LIMIT 12`,
+     WHERE e.kind = 'person' AND e.name_key LIKE ? ${c.req.query('allir') ? '' : `AND e.name_key NOT IN ${HIDDEN_KEYS}`} GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, count(*) DESC LIMIT 12`,
     `%${words.join('%')}%`, `${key}%`);
   const seen = new Set(rows.map((r) => r.key));
   const out = rows.map((r) => ({ name: r.name, key: r.key, info: [r.clubs?.split(',')[0], r.sports?.split(',').slice(0, 2).join(', '), r.last?.slice(0, 4)].filter(Boolean).join(' · ') }));

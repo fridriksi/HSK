@@ -17,6 +17,7 @@ import { FilterField, YearFilter } from '../views/filters';
 import { RecordCatalogue } from '../views/record-catalogue';
 import { catalogueRows } from '../record-rows';
 import { athleteParts, fold, linkNames, nameKey } from '../result-entries';
+import { HIDDEN_KEYS, getOverride, hiddenKeys, mergedFrom } from '../athletes';
 import { type GrantField, type GrantRound, grantForm, openRounds, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
@@ -531,7 +532,7 @@ app.get('/urslit/:id{[0-9]+}', async (c) => {
   const r = await one<{ id: number; title: string; date: string; sport: string; body: string; attachment: string; event_id: number | null }>(c.env.DB,
     "SELECT * FROM results WHERE id = ? AND status = 'published'", c.req.param('id'));
   if (!r) return notFound(c);
-  const names = await all<{ name: string; name_key: string }>(c.env.DB, "SELECT DISTINCT name, name_key FROM result_entries WHERE result_id = ? AND kind = 'person'", r.id);
+  const names = await all<{ name: string; name_key: string }>(c.env.DB, `SELECT DISTINCT name, name_key FROM result_entries WHERE result_id = ? AND kind = 'person' AND name_key NOT IN ${HIDDEN_KEYS}`, r.id);
   const keyOf = new Map(names.map((n) => [n.name, n.name_key]));
   const body = linkNames(r.body, names.map((n) => n.name), (n) => `/mot/keppendur/${keyOf.get(n) ?? nameKey(n)}`);
   return render(c, r.title, (
@@ -561,14 +562,14 @@ app.get('/mot/keppendur', async (c) => {
   const key = nameKey(q);
   const rows = q.length >= 2
     ? await all<{ name: string; name_key: string; n: number; first: string; last: string; sports: string; clubs: string }>(c.env.DB,
-      `SELECT max(e.name) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, group_concat(DISTINCT cl.name) AS clubs
+      `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, group_concat(DISTINCT cl.name) AS clubs
        FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' LEFT JOIN clubs cl ON cl.id = e.club_id
-       WHERE e.kind = 'person' AND e.name_key LIKE ? GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, n DESC LIMIT 60`, `%${key.replace(/-/g, '%')}%`, `${key}%`)
+       WHERE e.kind = 'person' AND e.name_key LIKE ? AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, n DESC LIMIT 60`, `%${key.replace(/-/g, '%')}%`, `${key}%`)
     : await all<{ name: string; name_key: string; n: number; first: string; last: string; sports: string; clubs: string }>(c.env.DB,
-      `SELECT max(e.name) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, group_concat(DISTINCT cl.name) AS clubs
+      `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, group_concat(DISTINCT cl.name) AS clubs
        FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' LEFT JOIN clubs cl ON cl.id = e.club_id
-       WHERE e.kind = 'person' AND r.date >= date('now', '-1 year') GROUP BY e.name_key ORDER BY max(r.date) DESC, n DESC LIMIT 30`);
-  const total = (await one<{ n: number }>(c.env.DB, "SELECT count(DISTINCT name_key) AS n FROM result_entries WHERE kind = 'person'"))?.n ?? 0;
+       WHERE e.kind = 'person' AND r.date >= date('now', '-1 year') AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key ORDER BY max(r.date) DESC, n DESC LIMIT 30`);
+  const total = (await one<{ n: number }>(c.env.DB, `SELECT count(DISTINCT name_key) AS n FROM result_entries WHERE kind = 'person' AND name_key NOT IN ${HIDDEN_KEYS}`))?.n ?? 0;
   return render(c, 'Keppendur', (
     <>
       <PageHead title="Keppendur" crumbs={[{ title: 'Úrslit', path: '/mot/urslit' }]} lead={`Leitaðu að keppanda og sjáðu öll úrslit hans á mótum HSK. ${fmtNum(total)} keppendur eru skráðir í úrslitum.`} />
@@ -593,13 +594,19 @@ app.get('/mot/keppendur', async (c) => {
 
 app.get('/mot/keppendur/:key', async (c) => {
   const key = c.req.param('key');
+  // Leiðréttingar úr vefumsjón: sameinuð nafnamynd vísar á réttan keppanda, falinn keppandi hefur enga síðu
+  const over = await getOverride(c.env.DB, key);
+  if (over?.merge_into) return c.redirect(`/mot/keppendur/${over.merge_into}`, 301);
+  if (over?.hidden) return notFound(c);
+  const keys = new Set([key, ...(await mergedFrom(c.env.DB, key))]);
   const rows = await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE e.name_key = ? AND e.kind = 'person' ORDER BY r.date DESC, e.result_id, e.sort`, key);
   // HSK met keppandans (úr metaskrá): nafnið þarf að standa eitt og sér í reitnum um keppanda
-  const records = (await catalogueRows(c.env)).filter((r) => r.athlete && athleteParts(r.athlete).some((p) => typeof p !== 'string' && p.key === key));
+  const records = (await catalogueRows(c.env)).filter((r) => r.athlete && athleteParts(r.athlete).some((p) => typeof p !== 'string' && keys.has(p.key)));
   if (!rows.length && !records.length) return notFound(c);
-  const recordName = records.length ? (athleteParts(records[0].athlete!).find((p) => typeof p !== 'string' && p.key === key) as { name: string }).name : '';
-  const name = rows[0]?.name ?? recordName;
-  const clubs = [...new Map(rows.filter((r) => r.club_slug).map((r) => [r.club_slug!, r.club_name!])).entries()];
+  const recordName = records.length ? (athleteParts(records[0].athlete!).find((p) => typeof p !== 'string' && keys.has(p.key)) as { name: string }).name : '';
+  const name = over?.display_name || rows[0]?.name || recordName;
+  const fixedClub = over?.club_id ? await one<{ slug: string; name: string }>(c.env.DB, 'SELECT slug, name FROM clubs WHERE id = ?', over.club_id) : null;
+  const clubs = fixedClub ? [[fixedClub.slug, fixedClub.name] as [string, string]] : [...new Map(rows.filter((r) => r.club_slug).map((r) => [r.club_slug!, r.club_name!])).entries()];
   const born = [...new Set(rows.map((r) => r.born).filter((b): b is number => !!b))].sort();
   const sports = [...new Set(rows.map((r) => r.sport).filter(Boolean))];
   const medals = [1, 2, 3].map((p) => rows.filter((r) => r.place === p).length);
@@ -657,6 +664,7 @@ app.get('/felag/:slug/urslit', async (c) => {
   const sport = c.req.query('grein') || '';
   const rows = await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE (e.club_id = ? OR e.opp_club_id = ?)${sport ? ' AND r.sport = ?' : ''} ORDER BY r.date DESC, e.result_id, e.sort LIMIT 1500`, ...(sport ? [f.id, f.id, sport] : [f.id, f.id]));
   const sports = await all<{ sport: string; n: number }>(c.env.DB, "SELECT r.sport, count(*) AS n FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' WHERE (e.club_id = ? OR e.opp_club_id = ?) AND r.sport <> '' GROUP BY r.sport ORDER BY n DESC", f.id, f.id);
+  const hidden = await hiddenKeys(c.env.DB);
   const byResult = new Map<number, EntryRow[]>();
   for (const r of rows) byResult.set(r.result_id, [...(byResult.get(r.result_id) ?? []), r]);
   return render(c, `Úrslit – ${f.name}`, (
@@ -677,7 +685,7 @@ app.get('/felag/:slug/urslit', async (c) => {
               <thead><tr><th>Grein / flokkur</th><th>Sæti</th><th>Keppandi / lið</th><th>Árangur</th></tr></thead>
               <tbody>{list.map((r) => (
                 <tr><td>{r.heading}</td><td><Place p={r.place} /></td>
-                  <td>{r.kind === 'person' ? <a href={`/mot/keppendur/${r.name_key}`}>{r.name}</a> : r.name}</td><td>{r.perf}</td></tr>
+                  <td>{r.kind === 'person' && !hidden.has(r.name_key) ? <a href={`/mot/keppendur/${r.name_key}`}>{r.name}</a> : r.name}</td><td>{r.perf}</td></tr>
               ))}</tbody>
             </table></div>
           </section>
@@ -742,6 +750,7 @@ app.get('/felag/:slug', async (c) => {
   if (!f) return notFound(c);
   const news = await all<NewsRow>(c.env.DB, "SELECT slug, title, excerpt, body, image, published_at, kind, author FROM news WHERE club_id = ? AND status = 'published' ORDER BY published_at DESC LIMIT 6", f.id);
   const events = await all<EventRow>(c.env.DB, "SELECT id, kind, title, starts_at, ends_at, location, sport, image FROM events WHERE club_id = ? AND status = 'published' AND starts_at >= date('now') ORDER BY starts_at LIMIT 6", f.id);
+  const hidden = await hiddenKeys(c.env.DB);
   const podium = await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE e.club_id = ? AND e.place BETWEEN 1 AND 3 AND e.kind <> 'match' ORDER BY r.date DESC, e.result_id, e.place LIMIT 8`, f.id);
   const tally = await one<{ n: number; gold: number; meets: number }>(c.env.DB, "SELECT count(*) AS n, sum(e.place = 1) AS gold, count(DISTINCT e.result_id) AS meets FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' WHERE e.club_id = ? OR e.opp_club_id = ?", f.id, f.id);
   return render(c, f.name, (
@@ -778,7 +787,7 @@ app.get('/felag/:slug', async (c) => {
               <h2 id="urslit-h">Árangur á mótum HSK</h2>
               <p>{f.name.replace(/^(Ungmennafélag(ið)?|Íþróttafélag(ið)?)\s+/, '')} kemur fyrir í úrslitum <strong>{tally!.meets}</strong> móta, þar af <strong>{tally!.gold ?? 0}</strong> sinnum í 1. sæti.</p>
               {podium.length > 0 && <ul class="podium-list">{podium.map((r) => (
-                <li><Place p={r.place} /> <span>{r.kind === 'person' ? <a href={`/mot/keppendur/${r.name_key}`}>{r.name}</a> : r.name}{r.heading && <> · {r.heading}</>}{r.perf && <> · {r.perf}</>}</span>
+                <li><Place p={r.place} /> <span>{r.kind === 'person' && !hidden.has(r.name_key) ? <a href={`/mot/keppendur/${r.name_key}`}>{r.name}</a> : r.name}{r.heading && <> · {r.heading}</>}{r.perf && <> · {r.perf}</>}</span>
                   <small><a href={`/urslit/${r.result_id}`}>{r.title}</a></small></li>
               ))}</ul>}
               <p><a class="btn ghost" href={`/felag/${c.req.param('slug')}/urslit`}>Öll úrslit félagsins</a></p>
@@ -837,8 +846,8 @@ app.get('/leit', async (c) => {
       all<{ id: number; title: string; date: string; file: string; body: string }>(db, `SELECT id, title, date, file, body FROM documents WHERE title LIKE ? OR body LIKE ? ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, like, like),
     ]);
     const athletes = await all<{ name: string; name_key: string; n: number; sports: string }>(db,
-      `SELECT max(e.name) AS name, e.name_key, count(*) AS n, group_concat(DISTINCT r.sport) AS sports FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published'
-       WHERE e.kind = 'person' AND e.name_key LIKE ? GROUP BY e.name_key ORDER BY n DESC LIMIT ${lim('keppandi', 10)}`, `%${nameKey(q).replace(/-/g, '%')}%`);
+      `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, group_concat(DISTINCT r.sport) AS sports FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published'
+       WHERE e.kind = 'person' AND e.name_key LIKE ? AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key ORDER BY n DESC LIMIT ${lim('keppandi', 10)}`, `%${nameKey(q).replace(/-/g, '%')}%`);
     hits = [
       ...p.map((x) => ({ type: 'Síða', title: x.title, url: '/' + x.path, date: '', snippet: plainText(x.body, 160) })),
       ...f.map((x) => ({ type: 'Félag', title: x.name, url: '/felag/' + x.slug, date: '', snippet: x.sports })),
@@ -1167,7 +1176,7 @@ app.get('/*', async (c) => {
       const rules = rows.filter((r) => r.category === 'reglur' || (!r.file && r.body));
       moduleView = (
         <>
-          <RecordCatalogue rows={await catalogueRows(c.env)} />
+          <RecordCatalogue rows={await catalogueRows(c.env)} hidden={await hiddenKeys(c.env.DB)} />
           {rules.length > 0 && <div class="accordion">{rules.map((r) => <details class="acc"><summary>{r.title}<Icon name="chevronDown" /></summary><div class="acc-body"><Prose html={r.body} /></div></details>)}</div>}
           <details class="acc record-archive">
             <summary>Frumskrár og eldri útgáfur<Icon name="chevronDown" /></summary>

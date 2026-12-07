@@ -642,3 +642,14 @@ form.camp-editor.busy { opacity: .6; pointer-events: none; }
 .when-at label { font-weight: 600; font-size: .9rem; }
 @media (max-width: 520px) { .when-choice { grid-template-columns: 1fr; } }
 .field .other-input { margin-top: 6px; }
+
+/* Keppendur */
+.athlete-facts-admin { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0 0 20px; padding: 14px 18px; background: var(--tint); border-radius: 8px; }
+.athlete-facts-admin dt { font-size: .85rem; color: var(--muted); }
+.athlete-facts-admin dd { margin: 2px 0 0; font-weight: 600; }
+.merge-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.merge-pick { font-weight: 600; }
+.plain-list { list-style: none; padding: 0; margin: 0; }
+.plain-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+form.inline { display: inline; }
+.pill.off { background: #fdecec; color: #a40000; }

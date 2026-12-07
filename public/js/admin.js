@@ -129,7 +129,7 @@
 
   // Tengja keppanda: leitað í keppendum úr úrslitum og HSK metum
   let athleteDlg = null;
-  function pickAthlete(initial, done) {
+  function pickAthlete(initial, done, opts = {}) {
     if (!athleteDlg) {
       athleteDlg = document.createElement('dialog');
       athleteDlg.className = 'media-picker athlete-picker';
@@ -141,6 +141,8 @@
       athleteDlg.querySelector('[data-ap-close]').addEventListener('click', () => athleteDlg.close());
       athleteDlg.addEventListener('click', (e) => { if (e.target === athleteDlg) athleteDlg.close(); });
     }
+    athleteDlg.querySelector('h2').textContent = opts.title || 'Tengja keppanda';
+    athleteDlg.querySelector('p.muted').textContent = opts.intro || 'Nafnið verður tengill á síðu keppandans með úrslitum og HSK metum. Merktu nafnið í textanum fyrst, eða veldu keppanda og nafnið bætist við.';
     const input = athleteDlg.querySelector('input');
     const list = athleteDlg.querySelector('.ap-list');
     const status = athleteDlg.querySelector('.ap-status');
@@ -152,8 +154,8 @@
       if (q.length < 2) { status.textContent = 'Skrifaðu að minnsta kosti tvo stafi.'; return; }
       status.textContent = 'Leita…';
       try {
-        const res = await fetch('/stjorn/keppendur.json?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
-        const rows = await res.json();
+        const res = await fetch('/stjorn/keppendur.json?q=' + encodeURIComponent(q) + (opts.all ? '&allir=1' : ''), { credentials: 'same-origin' });
+        const rows = (await res.json()).filter((a) => a.key !== opts.exclude);
         if (my !== seq) return;
         for (const a of rows) {
           const li = document.createElement('li');
@@ -175,6 +177,21 @@
     input.focus();
     search();
   }
+
+  // Keppendur í vefumsjón: velja keppanda til að sameina við
+  document.querySelectorAll('[data-merge-form]').forEach((form) => {
+    const into = form.querySelector('[data-merge-into]');
+    const label = form.querySelector('[data-merge-name]');
+    const submit = form.querySelector('[data-merge-submit]');
+    form.querySelector('[data-merge-pick]').addEventListener('click', () => pickAthlete('', (a) => {
+      into.value = a.key;
+      label.textContent = a.name + (a.info ? ' (' + a.info + ')' : '');
+      submit.disabled = false;
+    }, { title: 'Sameina við keppanda', intro: 'Veldu keppandann sem þessi nafnamynd á að sameinast. Úrslitin færast á síðu hans.', all: true, exclude: form.dataset.self }));
+    form.addEventListener('submit', (e) => {
+      if (!into.value || !confirm(`Sameina við ${label.textContent}? Það má taka til baka síðar.`)) e.preventDefault();
+    });
+  });
 
   // Velja úr myndasafni: einn gluggi sem allir mynda- og skjalareitir (og ritillinn) nota
   let picker = null;

@@ -2,6 +2,8 @@ import { athleteParts } from './result-entries';
 import { CATALOGUE_PAGE_SIZE, catalogueSearch, catalogueSource, compareRecords, currentRecords, formatRecordCount } from './record-catalogue';
 
 const catalogue = document.querySelector('[data-record-catalogue]');
+// Keppendur sem eru faldir í vefumsjón fá ekki tengil á keppandasíðu
+const hiddenAthletes = new Set((catalogue?.dataset.hiddenAthletes || '').split(',').filter(Boolean));
 if (catalogue) {
   const controls = catalogue.querySelector('form');
   const search = controls.elements.namedItem('leit');
@@ -46,6 +48,7 @@ if (catalogue) {
       athlete.textContent = '';
       for (const part of athleteParts(row.athlete)) {
         if (typeof part === 'string') { athlete.append(part); continue; }
+        if (hiddenAthletes.has(part.key)) { athlete.append(part.name); continue; }
         const link = document.createElement('a');
         link.className = 'athlete-link';
         link.href = `/mot/keppendur/${part.key}`;

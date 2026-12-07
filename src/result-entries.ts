@@ -426,13 +426,16 @@ export async function refreshEntries(db: D1Database, resultId: number): Promise<
   if (!r) { await del.run(); return 0; }
   const clubs = (await db.prepare('SELECT id, slug, name FROM clubs').all<ClubRef & { slug: string }>()).results;
   const entries = extractEntries(r.body, r.sport, clubs);
-  await db.batch([del, ...entryInserts(db, resultId, entries)]);
+  // Nafnamyndir sem hafa verið sameinaðar öðrum keppanda (vefumsjón › Keppendur) fá lykil hans
+  const merges = new Map((await db.prepare("SELECT name_key, merge_into FROM athlete_overrides WHERE merge_into IS NOT NULL AND merge_into <> ''").all<{ name_key: string; merge_into: string }>()).results.map((m) => [m.name_key, m.merge_into]));
+  await db.batch([del, ...entryInserts(db, resultId, entries, merges)]);
   return entries.length;
 }
 
-export function entryInserts(db: D1Database, resultId: number, entries: ResultEntry[]) {
+export function entryInserts(db: D1Database, resultId: number, entries: ResultEntry[], merges: ReadonlyMap<string, string> = new globalThis.Map()) {
+  const key = (name: string) => { const k = nameKey(name); return merges.get(k) ?? k; };
   const sql = 'INSERT INTO result_entries (result_id, sort, kind, heading, place, name, name_key, partner, club, club_id, opp_club_id, perf, born) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
-  return entries.map((e, i) => db.prepare(sql).bind(resultId, i, e.kind, e.heading, e.place, e.name, e.kind === 'person' ? nameKey(e.name) : '',
+  return entries.map((e, i) => db.prepare(sql).bind(resultId, i, e.kind, e.heading, e.place, e.name, e.kind === 'person' ? key(e.name) : '',
     e.partner, e.club, e.clubId, e.opponentId ?? null, e.perf, e.born));
 }
 
