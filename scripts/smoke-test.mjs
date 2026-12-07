@@ -371,6 +371,13 @@ try {
   const recs = await (await fetch(`${BASE}/mot/hsk-met/gogn`)).json();
   const mine = recs.find((r) => r.athlete === `Prufa Metsdóttir ${stamp}`);
   ok(mine && mine.result === '6,99' && mine.categories.includes('Innanhúss') && mine.date === '20.11.2026', 'Nýja metið birtist í töflunni á HSK met');
+  // Saga héraðsmeta (síða með töflum merktum heradsmet) er lesin inn í töfluna með tengli á síðuna sem heimild
+  const sagaRows = recs.filter((r) => r.historic);
+  const sagaMetHtml = await (await fetch(`${BASE}/mot/hsk-met`)).text();
+  ok(sagaRows.length === 0 ? !sagaMetHtml.includes('record-history-note')
+    : sagaRows.every((r) => r.source && r.dateKey > 0 && r.categories.includes('Utanhúss')) && sagaMetHtml.includes('record-history-note')
+      && (await (await fetch(`${BASE}${sagaRows[0].source}`)).text()).includes('class="history-link"'),
+    'Saga héraðsmeta er hluti af töflunni HSK met og síðurnar vísa hvor á aðra');
   const entryUrl = admin.url().split('?')[0];
   await admin.goto(`${BASE}/stjorn/ny-met`);
   await admin.waitForSelector('[data-record-catalogue] fieldset:not([disabled])');

@@ -16,6 +16,13 @@ import { archivedRecords } from '../record-catalogue-data';
 import { FilterField, YearFilter } from '../views/filters';
 import { RecordCatalogue } from '../views/record-catalogue';
 import { catalogueRows } from '../record-rows';
+import { HISTORY_MARK } from '../record-history';
+
+/** Síða með sögu héraðsmeta: vísa á leitarbæru töfluna á HSK met þar sem sömu met eru */
+function withRecordLink(html: string) {
+  if (!html.includes(`saga-tafla ${HISTORY_MARK}`)) return html;
+  return `<p class="history-link">Öll metin í þessari samantekt eru líka í leitarbærri töflu á síðunni <a href="${RECORDS_PATH}">HSK met</a>, þar sem hægt er að sía eftir grein, ári og nafni.</p>` + html;
+}
 import { athleteParts, fold, linkNames, nameKey } from '../result-entries';
 import { HIDDEN_KEYS, getOverride, hiddenKeys, mergedFrom } from '../athletes';
 import { type GrantField, type GrantRound, grantForm, openRounds, saveGrant } from '../grant';
@@ -1240,9 +1247,11 @@ app.get('/*', async (c) => {
           return [label, [...fromDb, ...archive].sort((a, b) => (b.year ?? 0) - (a.year ?? 0))] as const;
         }).filter(([, l]) => l.length);
       const rules = rows.filter((r) => r.category === 'reglur' || (!r.file && r.body));
+      const historyPage = await one<{ path: string; title: string }>(c.env.DB, "SELECT path, title FROM pages WHERE status = 'published' AND instr(body, ?) > 0 LIMIT 1", `saga-tafla ${HISTORY_MARK}`);
       moduleView = (
         <>
           <RecordCatalogue rows={await catalogueRows(c.env)} hidden={await hiddenKeys(c.env.DB)} />
+          {historyPage && <p class="muted small record-history-note">Taflan nær líka yfir eldri héraðsmet karla og kvenna utanhúss, allt aftur til 1914, úr samantektinni <a href={'/' + historyPage.path}>{historyPage.title}</a>. Merkið „Aðeins gild met“ sýnir núgildandi met.</p>}
           {rules.length > 0 && <div class="accordion">{rules.map((r) => <details class="acc"><summary>{r.title}<Icon name="chevronDown" /></summary><div class="acc-body"><Prose html={r.body} /></div></details>)}</div>}
           <details class="acc record-archive">
             <summary>Frumskrár og eldri útgáfur<Icon name="chevronDown" /></summary>
@@ -1318,7 +1327,7 @@ app.get('/*', async (c) => {
         // Hver kafli opnast í felliglugga þegar smellt er á hann
         moduleView = (
           <div class="accordion">
-            {children.map((ch) => <details class="acc" id={ch.slug}><summary>{ch.title}<Icon name="chevronDown" /></summary><div class="acc-body"><Prose html={ch.body} /></div></details>)}
+            {children.map((ch) => <details class="acc" id={ch.slug}><summary>{ch.title}<Icon name="chevronDown" /></summary><div class="acc-body"><Prose html={withRecordLink(ch.body)} /></div></details>)}
           </div>
         );
       } else {
@@ -1543,7 +1552,7 @@ app.get('/*', async (c) => {
   const linked = new Set([...p.body.matchAll(/href="\/?([^"#?]+)/g)].map((m) => m[1].replace(/\/$/, '')));
   const inNav = new Set(section.map((x) => x.path));
   const extra = p.module ? [] : children.filter((ch) => !linked.has(ch.path) && !inNav.has(ch.path));
-  const body = await inlineSections(c.env.DB, p.module === 'grant' ? grantPageIntro(p.body) : p.body);
+  const body = withRecordLink(await inlineSections(c.env.DB, p.module === 'grant' ? grantPageIntro(p.body) : p.body));
   return render(c, p.title, (
     <>
       <PageHead title={p.title} crumbs={crumbs} />

@@ -16,11 +16,15 @@ export type RecordResult = {
   teammates?: string;
   /** Auðkenni mets sem skráð var í vefumsjón (record_entries) */
   entry?: number;
+  /** Slóð á heimild sem er ekki metaskrá (t.d. síðan Saga héraðsmeta) */
+  source?: string;
+  /** Lína úr metasögunni: telst aðeins gildandi met ef metaskrárnar hafa ekkert met í greininni */
+  historic?: boolean;
 };
 
 export const CATALOGUE_PAGE_SIZE = 50;
 // Met skráð beint í vefumsjón eiga enga metaskrá að baki (book er tómt)
-export const catalogueSource = ({ book, sheet }: RecordResult) => book ? `${RECORDS_PATH}/skra/${encodeURIComponent(book)}?blad=${sheet}` : '';
+export const catalogueSource = ({ book, sheet, source }: RecordResult) => source || (book ? `${RECORDS_PATH}/skra/${encodeURIComponent(book)}?blad=${sheet}` : '');
 export const formatRecordCount = (count: number) => String(count).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
 const ICELANDIC = new Intl.Collator('is', { numeric: true, sensitivity: 'base' });
@@ -31,13 +35,13 @@ export function catalogueSearch(value: string) {
   return lower(value).normalize('NFD').replace(/\p{M}/gu, '');
 }
 
-function eventLabel(value: string) {
+export function eventLabel(value: string) {
   return clean(value).replace(/\b(\d{1,2})\.(\d{3})\s*(?=[mk]m?\b)/gi, '$1$2 ')
     .replace(/\b(\d+)\s*[×x]\s*(\d+)/gi, '$1×$2').replace(/(\d)\s*(km|m)\b/gi, '$1 $2')
     .replace(/(\d)\s*(kg|gr)\b/gi, '$1 $2').replace(/\s*\*+$/, '');
 }
 
-function eventKey(event: string) {
+export function eventKey(event: string) {
   return lower(event).replace(/\b(\d+)(?:\.(\d+))?(?=\s*kg\b)/g, (_, a, b) => a + (b ? ',' + b : ''))
     .replace(/\bgrindahl\.(?=\s|$)/g, 'grindahlaup')
     .replace(/\b(\d+×\d+ m) (?:hlaup|boðhlaup)\b/g, '$1 boðhlaup')
@@ -45,7 +49,7 @@ function eventKey(event: string) {
 }
 
 function resultKey(value: string) {
-  const compact = lower(value).replace(/[\s*]+/g, '').replace(/;/g, ':').replace(/\.$/, '');
+  const compact = lower(value).replace(/[\s*]+/g, '').replace(/;/g, ':').replace(/\.$/, '').replace(/(\d)(?:mín|min|klst|stig)$/, '$1');
   const parts = compact.split(':');
   if (parts.length > 1 && parts.length <= 3 && parts.every((part, i) => i === parts.length - 1 ? /^\d+(?:[.,]\d+)?$/.test(part) : /^\d+$/.test(part))) {
     const seconds = parts.reduce((n, part) => n * 60 + Number(part.replace(',', '.')), 0);
@@ -55,7 +59,7 @@ function resultKey(value: string) {
   return number ? String(Number(number[1].replace(',', '.'))) : compact;
 }
 
-function dateInfo(value: string) {
+export function dateInfo(value: string) {
   const day = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})\.?$/.exec(value);
   const iso = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value);
   const latestYear = new Date().getUTCFullYear() + 1;
@@ -68,6 +72,12 @@ function dateInfo(value: string) {
   if (year < 1850 || year > latestYear || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== rawDay) return { date: value, dateKey: 0 };
   const pad = (n: number) => String(n).padStart(2, '0');
   return { date: `${pad(rawDay)}.${pad(month)}.${year}`, dateKey: year * 10000 + month * 100 + rawDay };
+}
+
+/** Auðkenni mets: sama met úr mörgum skrám (eða úr metasögunni) sameinast í eina línu */
+export function recordKey(setting: string, event: string, result: string, athlete: string, recorded: { date: string; dateKey: number }, place: string) {
+  const date = recorded.dateKey || lower(recorded.date);
+  return JSON.stringify([setting, eventKey(event), resultKey(result), lower(athlete).replace(/[.*]/g, ''), date, date ? '' : lower(place)]);
 }
 
 function groupLabel(value: string) {
@@ -119,9 +129,7 @@ function extractBook(book: CatalogueBook) {
         let fallbackGroup = '';
         if (!group && /\d/.test(sheet.name) && /ára|^\d+\s*-\s*\d+$/.test(sheet.name)) fallbackGroup = groupLabel(sheet.name);
         const groups = [...new Set([group || fallbackGroup, extraGroup].filter(Boolean))];
-        const name = lower(athlete).replace(/[.*]/g, '');
-        const date = recordedDate.dateKey || lower(recordedDate.date);
-        const key = JSON.stringify([setting, eventKey(discipline), resultKey(result), name, date, date ? '' : lower(place)]);
+        const key = recordKey(setting, discipline, result, athlete, recordedDate, place);
         previous = { key, event: displayedEvent, result, athlete, place, ...recordedDate, categories: [book.category], groups, book: book.id, sheet: sheetIndex };
         rows.push(previous);
       }
@@ -176,9 +184,13 @@ export function compareRecords(a: RecordResult, b: RecordResult, field: RecordSo
  * Gildandi met: í hverri grein, flokki og aldursflokki er nýjasta metið (eftir dagsetningu) það sem gildir.
  * Met sem deila nýjustu dagsetningu teljast öll gildandi. Ef engin dagsetning er til í hópnum gilda öll metin þar.
  */
-export function currentRecords<T extends Pick<RecordResult, 'event' | 'categories' | 'groups' | 'dateKey'>>(rows: T[]): Set<T> {
+export function currentRecords<T extends Pick<RecordResult, 'event' | 'categories' | 'groups' | 'dateKey' | 'historic'>>(rows: T[]): Set<T> {
   const combos = (row: T) => row.categories.flatMap((cat) => (row.groups.length ? row.groups : ['']).map((g) => `${lower(row.event)}|${cat}|${lower(g)}`));
+  // Metaskrárnar ráða: lína úr metasögunni gildir aðeins þar sem engin metaskrá hefur met í greininni
+  const fromBooks = new Set<string>();
+  for (const row of rows) if (!row.historic) for (const k of combos(row)) fromBooks.add(k);
+  const counts = (row: T, k: string) => !row.historic || !fromBooks.has(k);
   const latest = new Map<string, number>();
-  for (const row of rows) for (const k of combos(row)) latest.set(k, Math.max(latest.get(k) ?? 0, row.dateKey || 0));
-  return new Set(rows.filter((row) => combos(row).some((k) => (row.dateKey || 0) === latest.get(k))));
+  for (const row of rows) for (const k of combos(row)) if (counts(row, k)) latest.set(k, Math.max(latest.get(k) ?? 0, row.dateKey || 0));
+  return new Set(rows.filter((row) => combos(row).some((k) => counts(row, k) && (row.dateKey || 0) === latest.get(k))));
 }

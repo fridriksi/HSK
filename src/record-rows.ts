@@ -4,6 +4,7 @@ import { RECORD_CATEGORIES } from './content-types';
 import { uploadedRecordKey, type RecordSheet } from './record-books';
 import { buildCatalogue, mergeCatalogue, type RecordResult } from './record-catalogue';
 import { archivedRecords } from './record-catalogue-data';
+import { HISTORY_MARK, looseKeys, parseHistory } from './record-history';
 
 export async function catalogueRows(env: Env): Promise<RecordResult[]> {
   const rows = await all<{ id: number; category: string; year: number | null; file: string }>(env.DB,
@@ -29,6 +30,23 @@ export async function catalogueRows(env: Env): Promise<RecordResult[]> {
     };
   });
   const base = available.length ? mergeCatalogue([...buildCatalogue(available).rows, ...archivedRecords]) : archivedRecords;
-  return added.length ? mergeCatalogue([...added, ...base]) : base;
+  const history = await historyRows(env, base);
+  return added.length || history.length ? mergeCatalogue([...added, ...base, ...history]) : base;
+}
+
+// Saga héraðsmeta (síða með töflum merktum „heradsmet“); lesin einu sinni á hverja útgáfu síðunnar
+let historyCache: { stamp: string; rows: RecordResult[] } | null = null;
+async function historyRows(env: Env, base: RecordResult[]): Promise<RecordResult[]> {
+  const pages = await all<{ path: string; body: string; updated_at: string }>(env.DB,
+    `SELECT path, body, updated_at FROM pages WHERE status = 'published' AND instr(body, ?) > 0 ORDER BY id`, `saga-tafla ${HISTORY_MARK}`);
+  const stamp = pages.map((p) => p.path + p.updated_at).join('|') + '#' + base.length;
+  if (historyCache?.stamp === stamp) return historyCache.rows;
+  const events = new Map<string, Set<string>>();
+  for (const r of base) if (r.categories.includes('Utanhúss')) for (const g of r.groups) (events.get(g) ?? events.set(g, new Set()).get(g)!).add(r.event);
+  const seen = new Set(base.filter((r) => r.categories.includes('Utanhúss') && r.dateKey).flatMap(looseKeys));
+  const rows = pages.flatMap((p) => parseHistory(p.body, '/' + p.path, (g) => events.get(g) ?? new Set()))
+    .filter((r) => !r.dateKey || !looseKeys(r).some((k) => seen.has(k)));
+  historyCache = { stamp, rows };
+  return rows;
 }
 

@@ -738,3 +738,7 @@ details.record[open] { padding-bottom: 12px; }
   .prose .saga-tafla.heidur td:nth-child(6)::before { content: "ÍSÍ: "; font-weight: 600; }
   .prose .saga-tafla.heidur td:nth-child(4) { margin-top: 4px; }
 }
+
+/* Saga héraðsmeta: tengill á leitarbæru töfluna HSK met */
+.history-link { background: var(--tint); border-left: 4px solid var(--brand, currentColor); padding: 10px 14px; border-radius: 6px; }
+.record-history-note { margin-top: 10px; }
