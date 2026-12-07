@@ -13,3 +13,7 @@ Hver opinber síða verður að sýna mynd þegar henni er deilt. Gættu þess a
 ## Tímaskráning
 
 Vinnustundir eru skráðar í https://claude.ai/artifact/7A9p43iC6jBcpgngCAci98 (safnið `timar`). Í lok hverrar vinnulotu: bæta við færslu með ArtifactData (`dags`, `klst`, `tegund: "forritun"`, `lysing`, `heimild: "aaetlad"`, `t`), tíminn áætlaður út frá commitum dagsins. Ekki tvískrá dag sem þegar er skráður; uppfæra þá færsluna.
+
+## Opnun á hsk.is
+
+Áður en vefurinn er tengdur léninu hsk.is: fara eftir `docs/opnun-dns.md`. Þar stendur hvaða DNS-færslur breytast og hverjar má aldrei snerta, því pósturinn er hjá Microsoft 365.
