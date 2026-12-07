@@ -423,7 +423,8 @@ app.post('/upload', async (c) => {
   const safe = slugify(file.name.replace(/\.[^.]+$/, '')) + (file.name.match(/\.[a-zA-Z0-9]+$/)?.[0].toLowerCase() ?? '');
   const key = `uploads/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${randomId(6)}-${safe}`;
   await c.env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType: mime } });
-  await run(c.env.DB, 'INSERT INTO media (key, filename, content_type, size, uploaded_by) VALUES (?, ?, ?, ?, ?)', key, file.name, mime, file.size, c.get('user')!.id);
+  const uploader = c.get('user')!;
+  await run(c.env.DB, 'INSERT INTO media (key, filename, content_type, size, uploaded_by, club_id) VALUES (?, ?, ?, ?, ?, ?)', key, file.name, mime, file.size, uploader.id, uploader.role === 'club' ? uploader.club_id : null);
   return c.json({ location: '/media/' + key });
 });
 
@@ -454,6 +455,15 @@ async function mediaUses(db: D1Database, key: string): Promise<string[]> {
   return out;
 }
 
+// Félagsaðgangur sér skrár síns félags; aðgangur án félags aðeins eigin skrár. Stjórnendur og ritstjórar sjá allt.
+function ownMediaWhere(user: User): [string, number] {
+  return user.role === 'club' && user.club_id ? ['club_id = ?', user.club_id] : ['uploaded_by = ?', user.id];
+}
+function ownsMedia(user: User, m: { uploaded_by: number | null; club_id: number | null }) {
+  if (isStaff(user)) return true;
+  return user.role === 'club' && user.club_id ? m.club_id === user.club_id : m.uploaded_by === user.id;
+}
+
 // Eyða skrám: ein eða fleiri í einu. Félagsaðgangur getur aðeins eytt eigin skrám.
 app.post('/skrar/eyda', async (c) => {
   const user = c.get('user')!;
@@ -462,8 +472,8 @@ app.post('/skrar/eyda', async (c) => {
   let deleted = 0;
   const kept: string[] = [];
   for (const key of keys) {
-    const m = await one<{ id: number; uploaded_by: number | null }>(c.env.DB, 'SELECT id, uploaded_by FROM media WHERE key = ?', key);
-    if (!m || (!isStaff(user) && m.uploaded_by !== user.id)) continue;
+    const m = await one<{ id: number; uploaded_by: number | null; club_id: number | null }>(c.env.DB, 'SELECT id, uploaded_by, club_id FROM media WHERE key = ?', key);
+    if (!m || !ownsMedia(user, m)) continue;
     if ((await mediaUses(c.env.DB, key)).length) { kept.push(key); continue; }
     await c.env.MEDIA.delete(key);
     await run(c.env.DB, 'DELETE FROM media WHERE id = ?', m.id);
@@ -485,7 +495,7 @@ app.get('/skrar/json', async (c) => {
   const PER = 48;
   const where = ['filename LIKE ?'];
   const params: unknown[] = [`%${q}%`];
-  if (!isStaff(user)) { where.push('uploaded_by = ?'); params.push(user.id); }
+  if (!isStaff(user)) { const [w, v] = ownMediaWhere(user); where.push(w); params.push(v); }
   if (c.req.query('tegund') === 'myndir') where.push("content_type LIKE 'image/%'");
   const rows = await all<{ key: string; filename: string; content_type: string }>(c.env.DB,
     `SELECT key, filename, content_type FROM media WHERE ${where.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, ...params, PER + 1, (pageNo - 1) * PER);
@@ -504,7 +514,7 @@ app.get('/skrar', async (c) => {
   const PER = 120;
   const where = ['filename LIKE ?'];
   const params: unknown[] = [`%${q}%`];
-  if (!isStaff(user)) { where.push('uploaded_by = ?'); params.push(user.id); }
+  if (!isStaff(user)) { const [w, v] = ownMediaWhere(user); where.push(w); params.push(v); }
   if (kind === 'myndir') where.push("content_type LIKE 'image/%'");
   if (kind === 'skjol') where.push("content_type NOT LIKE 'image/%'");
   // Skrár af gamla vefnum eru geymdar undir old/

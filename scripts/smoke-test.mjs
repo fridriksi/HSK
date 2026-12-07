@@ -650,6 +650,21 @@ try {
   ok(gone && (await admin.textContent('.flash')).includes(`Albúm ${stamp}`) && (await fetch(`${BASE}${usedSrc}`)).status === 200,
     'Myndir og skjöl: ónotaðri skrá eytt en skrá í myndasafni haldið');
 
+  // 5c. Félagsaðgangur sér aðeins skrár síns félags; stjórnandi sér allt
+  await admin.goto(`${BASE}/stjorn`);
+  const synClub = await admin.$eval('#syn optgroup option', (o) => o.value);
+  await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.selectOption('#syn', synClub)]);
+  await admin.waitForSelector('.view-banner');
+  await admin.goto(`${BASE}/stjorn/skrar`);
+  const adminFileHidden = await admin.locator(`.media-grid img[src="${usedSrc}"], input[name=keys][value="${usedKey}"]`).count() === 0;
+  await Promise.all([admin.waitForEvent('load'), admin.setInputFiles('.upload-drop input[type=file]', ['seed/media/sjalfbodalidar.png'])]);
+  const clubKey = await admin.getAttribute('.media-grid figure:first-child button[name=key]', 'value');
+  await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.click('.view-banner button')]);
+  await admin.goto(`${BASE}/stjorn/skrar?uppruni=nyjar`);
+  ok(adminFileHidden && !!clubKey && await admin.locator(`input[name=keys][value="${clubKey}"]`).count() === 1,
+    'Félagsaðgangur sér aðeins skrár síns félags en stjórnandi sér þær allar');
+  await Promise.all([admin.waitForURL(/eytt=1/), admin.click(`.media-grid figure:has(input[value="${clubKey}"]) button[name=key]`)]);
+
   // 6. Bjóða formanni
   await admin.goto(`${BASE}/stjorn/notendur`);
   const clubEmail = `formadur.${stamp}@gmail.com`;
