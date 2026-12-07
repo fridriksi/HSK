@@ -702,3 +702,4 @@ details.record[open] { padding-bottom: 12px; }
   .admin-bar-l a:first-child span { display: none; }
 }
 @media print { .admin-bar { display: none; } }
+.athlete > .share-bar { margin: 4px 0 24px; padding-top: 0; border-top: 0; }

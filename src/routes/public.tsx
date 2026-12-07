@@ -624,6 +624,7 @@ app.get('/mot/keppendur/:key', async (c) => {
           {medals.some(Boolean) && <div><dt>Verðlaunasæti</dt><dd class="medals">{medals.map((m, i) => m > 0 && <span class={`place p${i + 1}`} title={`${i + 1}. sæti`}>{i + 1}. sæti × {m}</span>)}</dd></div>}
         </dl>
         {born.length > 1 && <p class="help-line">Fleiri en einn keppandi kann að bera þetta nafn. Fæðingarárin hér að ofan sjást í úrslitunum.</p>}
+        <ShareBar url={new URL(new URL(c.req.url).pathname, c.req.url).href} title={name} />
         {records.length > 0 && (
           <section class="athlete-records">
             <h2>HSK met</h2>
