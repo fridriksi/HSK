@@ -701,7 +701,7 @@
   const SPORT_WORDS = [
     [/frjáls|langstökk|hástökk|kúluvarp|spjótkast|kringlukast|hlaup/i, 'Frjálsíþróttir'], [/\bsund/i, 'Sund'], [/glím/i, 'Glíma'],
     [/golf/i, 'Golf'], [/knattspyrn|fótbolt/i, 'Knattspyrna'], [/körfu/i, 'Körfuknattleikur'], [/handknatt|handbolt/i, 'Handknattleikur'],
-    [/blak/i, 'Blak'], [/borðtenn/i, 'Borðtennis'], [/bogfim/i, 'Bogfimi'], [/fimleik/i, 'Fimleikar'], [/hesta|reiðmennsk|tölt/i, 'Hestaíþróttir'],
+    [/blak/i, 'Blak'], [/boccia/i, 'Boccia'], [/borðtenn/i, 'Borðtennis'], [/bogfim/i, 'Bogfimi'], [/fimleik/i, 'Fimleikar'], [/hesta|reiðmennsk|tölt/i, 'Hestaíþróttir'],
     [/júdó/i, 'Júdó'], [/motocross/i, 'Motocross'], [/pílu/i, 'Pílukast'], [/\bskák/i, 'Skák'], [/skotfimi|skotíþrótt/i, 'Skotíþróttir'],
     [/starfsíþrótt/i, 'Starfsíþróttir'], [/taekwondo/i, 'Taekwondo'], [/almenningshlaup|almenningsíþrótt|hreyfivika/i, 'Almenningsíþróttir'],
   ];
@@ -727,7 +727,14 @@
         out.push({ day: +m[1], end: 0, month: +m[2], year: m[3] ? +m[3] : 0, at: m.index });
       }
     }
-    return out.sort((a, b) => a.at - b.at);
+    out.sort((a, b) => a.at - b.at);
+    // „30. október – 1. nóvember 2026“: dagsetning án árs fær ár næstu dagsetningar í sömu línu
+    out.forEach((d, i) => {
+      if (d.year) return;
+      const next = out.slice(i + 1).find((x) => x.year);
+      if (next) d.year = next.month < d.month ? next.year - 1 : next.year;
+    });
+    return out;
   }
   function isoDate(d, today) {
     let y = d.year || today.getFullYear();
@@ -748,9 +755,23 @@
     const f = {};
     const label = (re) => { for (const l of lines) { const m = l.match(new RegExp('^(?:' + re + ')\\s*[:–-]\\s*(.+)$', 'i')); if (m) return m[1].trim(); } return ''; };
 
-    // Heiti: fyrsta lína ef hún er stutt, annars fyrsta setning
+    // Heiti: stutt fyrirsögn í fyrstu línu; annars heiti mótsins úr textanum („Íslandsmót í boccia“); annars fyrsta setning
     const first = lines[0] || '';
-    let title = first.length <= 90 ? first : sentences(first)[0];
+    const named = (() => {
+      const W = '[A-Za-zÁÐÉÍÓÚÝÞÆÖáðéíóúýþæö0-9-]';
+      const re = new RegExp('(?:^|[^\\wáðéíóúýþæö])((?:[A-ZÁÐÉÍÓÚÝÞÆÖ]|[a-záðéíóúýþæö])' + W + '{2,}?(?:mót|leikar|leikarnir|meistaramót|bikarkeppni|hlaup|þing)(?:ið|inu|sins|in)?)(?![\\wáðéíóúýþæö])'
+        + '((?:\\s+(?:HSK|UMFÍ|ÍSÍ|\\d{4}|U-?\\d{2}))*(?:\\s+(?:í|fyrir)\\s+(?!dag\\b)[a-záðéíóúýþæö0-9]' + W + '*(?:\\s+(?:og|\\d{1,2}[–-]\\d{1,2})\\s*' + W + '*)?)*)');
+      for (const part of parts) {
+        const m = part.match(re);
+        if (!m || /^(?:starfs|af)/i.test(m[1])) continue;
+        const head = m[1].replace(/(mót|leikar|hlaup|þing)(?:ið|inu|sins|in)$/i, '$1');
+        const t = (head + m[2]).replace(/\s+(?:og)$/, '');
+        return t.charAt(0).toUpperCase() + t.slice(1);
+      }
+      return '';
+    })();
+    const heading = first.length <= 60 && !/[.!?]$/.test(first) && !/\s(verður|fer fram|mun)\s/i.test(first);
+    let title = heading ? first : named || (first.length <= 90 ? first : sentences(first)[0]);
     // Löng setning: heitið er það sem kemur á undan „verður haldið“, „fer fram“ o.þ.h.
     if (title.length > 60) { const cut = title.split(/\s(?:verður|verða|fer fram|fara fram|er haldið|er haldin|hefst|var haldið)\s/i)[0]; if (cut.length >= 8) title = cut; }
     f.title = title.replace(/[.:]$/, '').slice(0, 120);
@@ -786,7 +807,10 @@
     // Tegund og íþróttagrein
     f.kind = /námskeið|fundur|fundi|þing\b|ársþing|héraðsþing|ráðstefn|hátíð|fyrirlest|vinnustof|æfingabúð/i.test(f.title)
       ? 'vidburdur' : /mót|keppni|leikar|meistara|bikar|hlaup|deild/i.test(text) ? 'mot' : 'vidburdur';
-    const sport = SPORT_WORDS.find(([re]) => re.test(f.title)) || SPORT_WORDS.find(([re]) => re.test(text));
+    // Grein: úr heitinu, annars sú sem er nefnd fyrst í textanum
+    const firstAt = (re) => { const m = text.match(re); return m ? m.index : Infinity; };
+    const sport = SPORT_WORDS.find(([re]) => re.test(f.title))
+      || SPORT_WORDS.filter(([re]) => re.test(text)).sort((a, b) => firstAt(a[0]) - firstAt(b[0]))[0];
     f.sport = sport ? sport[1] : '';
 
     // Staður: merktur reitur, annars „í/á <Staður>“ eða þekkt staðarheiti
@@ -800,7 +824,7 @@
     // Aldursflokkar
     f.age_groups = label('aldur|aldursflokk\\w*|keppnisflokk\\w*|flokkar');
     if (!f.age_groups) {
-      const ages = [...text.matchAll(/\b\d{1,2}\s*(?:[–-]\s*\d{1,2}\s*)?ára(?:\s+og\s+(?:eldri|yngri))?|\bU-?\d{2}\b|fullorðn\w*|öldung\w*|\d{1,2}\.\s*flokk\w*/gi)].map((m) => m[0].replace(/\s+/g, ' '));
+      const ages = [...text.matchAll(/\b\d{1,2}\s*(?:[–-]\s*\d{1,2}\s*)?ára(?!\s*(?:starfs)?afmæl|\s*gaml|\s*reynsl|\s*sögu)(?:\s+og\s+(?:eldri|yngri))?|\bU-?\d{2}\b|fullorðn\w*|öldung\w*|\d{1,2}\.\s*flokk\w*/gi)].map((m) => m[0].replace(/\s+/g, ' '));
       f.age_groups = [...new Set(ages.map((a) => a.toLowerCase()))].slice(0, 6).join(', ');
     }
 
