@@ -208,9 +208,9 @@ document.querySelectorAll('.share-bar').forEach((bar) => {
   });
   const copy = bar.querySelector('[data-share-copy]');
   copy?.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(url); } catch { window.prompt('Afritaðu tengilinn:', url); return; }
+    try { await navigator.clipboard.writeText(url); } catch { window.prompt('Afritaðu hlekkinn:', url); return; }
     const label = copy.querySelector('span'); const old = label.textContent;
-    label.textContent = 'Tengill afritaður'; setTimeout(() => { label.textContent = old; }, 2000);
+    label.textContent = 'Hlekkur afritaður'; setTimeout(() => { label.textContent = old; }, 2000);
   });
   const nat = bar.querySelector('[data-share-native]');
   if (nat && navigator.share && matchMedia('(pointer: coarse)').matches) {

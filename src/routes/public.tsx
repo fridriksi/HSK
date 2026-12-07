@@ -292,12 +292,12 @@ const AdBanner = ({ ad }: { ad: Ad }) => (
 
 // ---------- Fréttir ----------
 
-// Deilihnappar: Facebook, afrita tengil og (í síma) deiliglugga tækisins
+// Deilihnappar: Facebook, afrita hlekk og (í síma) deiliglugga tækisins
 const ShareBar = ({ url, title }: { url: string; title: string }) => (
   <div class="share-bar" data-share-url={url} data-share-title={title}>
     <span class="share-label">Deila</span>
     <a class="btn ghost small" href={'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)} target="_blank" rel="noopener" data-share-fb><Icon name="facebook" />Facebook</a>
-    <button type="button" class="btn ghost small" data-share-copy><Icon name="link" /><span>Afrita tengil</span></button>
+    <button type="button" class="btn ghost small" data-share-copy><Icon name="link" /><span>Afrita hlekk</span></button>
     <button type="button" class="btn ghost small" data-share-native hidden><Icon name="share" />Deila…</button>
   </div>
 );
