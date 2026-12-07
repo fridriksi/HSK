@@ -292,7 +292,7 @@ const AdBanner = ({ ad }: { ad: Ad }) => (
 
 // ---------- Fréttir ----------
 
-// Deilihnappar: Facebook, afrita hlekk og (í síma) deiliglugga tækisins
+// Deilihnappar (fréttir, viðburðir, albúm): Facebook, afrita hlekk og (í síma) deiliglugga tækisins
 const ShareBar = ({ url, title }: { url: string; title: string }) => (
   <div class="share-bar" data-share-url={url} data-share-title={title}>
     <span class="share-label">Deila</span>
@@ -429,9 +429,10 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
         {results.length > 0 && <><h2>Úrslit</h2><ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul></>}
         {news.length > 0 && <><h2>Fréttir um mótið</h2><ul class="event-news">{news.map((n) => <li><a href={'/frett/' + n.slug}>{n.title}</a> <span class="muted">{dateLong(n.published_at)}</span></li>)}</ul></>}
         {albums.length > 0 && <><h2>Myndir</h2><ul>{albums.map((a) => <li><a href={'/album/' + a.slug}>{a.title}</a></li>)}</ul></>}
+        <ShareBar url={new URL('/vidburdur/' + e.id, c.req.url).href} title={e.title} />
       </div>
     </article>
-  ), { description: plainText(e.description, 160) || `${e.title}, ${when}` });
+  ), { description: plainText(e.description, 160) || `${e.title}, ${when}`, image: e.image || undefined });
 });
 
 function icsDate(d: string) {
@@ -806,6 +807,7 @@ app.get('/album/:slug', async (c) => {
           ))}
         </div>
         {photos.length === 0 && <p class="muted">Engar myndir í þessu albúmi enn.</p>}
+        <ShareBar url={new URL('/album/' + c.req.param('slug'), c.req.url).href} title={a.title} />
       </div>
     </>
   ), { image: photos[0]?.src });

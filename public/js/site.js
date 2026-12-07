@@ -199,7 +199,7 @@ const fmtKr = (el) => {
 document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('input[data-kr]')) fmtKr(e.target); }, true);
 document.querySelectorAll('input[data-kr]').forEach(fmtKr);
 
-// Deilihnappar á fréttum
+// Deilihnappar á fréttum, viðburðum og albúmum
 document.querySelectorAll('.share-bar').forEach((bar) => {
   const url = bar.dataset.shareUrl, title = bar.dataset.shareTitle;
   bar.querySelector('[data-share-fb]')?.addEventListener('click', (e) => {
