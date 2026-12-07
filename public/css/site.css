@@ -716,3 +716,12 @@ details.record[open] { padding-bottom: 12px; }
   .prose table.saga-tafla { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; font-size: .88rem; }
   .prose .saga-tafla td, .prose .saga-tafla th { padding: 6px 8px; }
 }
+.prose .saga-tafla.heradsmet td:last-child, .prose .saga-tafla.thing td:nth-child(-n+3) { white-space: nowrap; }
+.prose .saga-tafla.thing td:nth-child(n+5), .prose .saga-tafla.thing th:nth-child(n+5) { text-align: right; font-variant-numeric: tabular-nums; }
+.prose .saga-tafla.heidur { font-size: .85rem; }
+.prose .saga-tafla.heidur th { font-size: .78rem; vertical-align: bottom; }
+.prose .saga-tafla.heidur thead tr:first-child th { text-align: center; border-bottom: 0; }
+.prose .saga-tafla.heidur td:nth-child(n+3) { text-align: center; font-variant-numeric: tabular-nums; }
+.prose h4 + .saga-tafla, .prose h4 + p.small { margin-top: 4px; }
+@media (min-width: 701px) { .prose table.saga-tafla.heidur { display: block; max-width: 100%; overflow-x: auto; } }
+.prose .saga-tafla.heidur td, .prose .saga-tafla.heidur th { padding: 6px 7px; }
