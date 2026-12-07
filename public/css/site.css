@@ -703,3 +703,16 @@ details.record[open] { padding-bottom: 12px; }
 }
 @media print { .admin-bar { display: none; } }
 .athlete > .share-bar { margin: 4px 0 24px; padding-top: 0; border-top: 0; }
+
+/* Töflur á söguundirsíðum (Íþróttamenn HSK, skjaldarhafar o.fl.) */
+.prose table.saga-tafla { font-size: .97rem; }
+.prose .saga-tafla td:first-child, .prose .saga-tafla th:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }
+.prose .saga-tafla.skjaldarhafar td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; color: var(--ink); }
+.prose .saga-tafla.skjaldarhafar td:first-child { color: var(--muted); }
+.prose .saga-tafla tbody tr:nth-child(even) { background: #f8fafd; }
+.prose .saga-tafla td[colspan] { color: var(--muted); }
+.prose .saga-tafla td a { font-weight: 600; }
+@media (max-width: 700px) {
+  .prose table.saga-tafla { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; font-size: .88rem; }
+  .prose .saga-tafla td, .prose .saga-tafla th { padding: 6px 8px; }
+}
