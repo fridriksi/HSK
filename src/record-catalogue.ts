@@ -180,17 +180,37 @@ export function compareRecords(a: RecordResult, b: RecordResult, field: RecordSo
   return delta * direction || ICELANDIC.compare(a.event, b.event) || ICELANDIC.compare(a.athlete, b.athlete);
 }
 
+/** Lægri tala er betri í hlaupum, göngu, sundi og boðhlaupum; annars (stökk, köst, stig) er hærri betri */
+export function lowerIsBetter(event: string, result = '') {
+  if (/þraut|þr\.|stig/i.test(event)) return false;
+  return /boðhl|hlaup|grind|ganga|göngu|sund|skrið|bringu|bak|flug|fjór|skokk|maraþon|laugaveg|míl|hindrun/i.test(event) || /\d[:;]\d/.test(result);
+}
+
 /**
  * Gildandi met: í hverri grein, flokki og aldursflokki er nýjasta metið (eftir dagsetningu) það sem gildir.
- * Met sem deila nýjustu dagsetningu teljast öll gildandi. Ef engin dagsetning er til í hópnum gilda öll metin þar.
+ * Ef fleiri met eru sett sama dag (t.d. tvö köst á sama móti) gildir það besta. Ef engin dagsetning er til í hópnum gilda öll metin þar.
+ * Metaskrárnar ráða: lína úr metasögunni gildir aðeins þar sem engin metaskrá hefur met í greininni.
  */
-export function currentRecords<T extends Pick<RecordResult, 'event' | 'categories' | 'groups' | 'dateKey' | 'historic'>>(rows: T[]): Set<T> {
+export function currentRecords<T extends Pick<RecordResult, 'event' | 'result' | 'categories' | 'groups' | 'dateKey' | 'historic'>>(rows: T[]): Set<T> {
   const combos = (row: T) => row.categories.flatMap((cat) => (row.groups.length ? row.groups : ['']).map((g) => `${lower(row.event)}|${cat}|${lower(g)}`));
-  // Metaskrárnar ráða: lína úr metasögunni gildir aðeins þar sem engin metaskrá hefur met í greininni
   const fromBooks = new Set<string>();
   for (const row of rows) if (!row.historic) for (const k of combos(row)) fromBooks.add(k);
   const counts = (row: T, k: string) => !row.historic || !fromBooks.has(k);
   const latest = new Map<string, number>();
   for (const row of rows) for (const k of combos(row)) if (counts(row, k)) latest.set(k, Math.max(latest.get(k) ?? 0, row.dateKey || 0));
-  return new Set(rows.filter((row) => combos(row).some((k) => counts(row, k) && (row.dateKey || 0) === latest.get(k))));
+  // Besti árangur meðal meta á nýjustu dagsetningunni (aðeins þar sem dagsetning er þekkt)
+  const value = (row: T) => { const n = Number(resultKey(row.result)); return Number.isFinite(n) ? n : NaN; };
+  const best = new Map<string, number>();
+  for (const row of rows) for (const k of combos(row)) {
+    if (!counts(row, k) || !row.dateKey || row.dateKey !== latest.get(k)) continue;
+    const v = value(row); if (Number.isNaN(v)) continue;
+    const low = lowerIsBetter(row.event, row.result);
+    const prev = best.get(k);
+    if (prev === undefined || (low ? v < prev : v > prev)) best.set(k, v);
+  }
+  return new Set(rows.filter((row) => combos(row).some((k) => {
+    if (!counts(row, k) || (row.dateKey || 0) !== latest.get(k)) return false;
+    const b = best.get(k);
+    return b === undefined || Number.isNaN(value(row)) || value(row) === b;
+  })));
 }
