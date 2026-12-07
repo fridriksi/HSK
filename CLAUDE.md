@@ -9,3 +9,7 @@ Hver opinber síða verður að sýna mynd þegar henni er deilt. Gættu þess a
 - Ekki fjarlægja `og:url`, `og:site_name`, `og:description` eða `twitter:card` úr `Layout` í `src/views/site.tsx`.
 - Ef ný síða er búin til utan `render()` þarf hún sömu merki.
 - Eftir breytingar: skoða `og:image` í HTML-kóða síðunnar og að myndin svari 200. Facebook geymir gamlar upplýsingar; „Scrape Again“ í Sharing Debugger (developers.facebook.com/tools/debug) sækir þær upp á nýtt.
+
+## Tímaskráning
+
+Vinnustundir eru skráðar í https://claude.ai/artifact/7A9p43iC6jBcpgngCAci98 (safnið `timar`). Í lok hverrar vinnulotu: bæta við færslu með ArtifactData (`dags`, `klst`, `tegund: "forritun"`, `lysing`, `heimild: "aaetlad"`, `t`), tíminn áætlaður út frá commitum dagsins. Ekki tvískrá dag sem þegar er skráður; uppfæra þá færsluna.
