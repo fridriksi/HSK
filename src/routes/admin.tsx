@@ -30,6 +30,7 @@ import { type DupeKey, type DupeReason, DUPE_REASONS, findDupes, groupDupes, isS
 import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFrom, setDetails, setHidden, unmergeAthlete } from '../athletes';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
+import { registerHreinsun } from './hreinsun';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
 
@@ -283,6 +284,7 @@ app.route('/samskipti', samskiptiRoutes(page));
 app.route('/skil', skilRoutes(page));
 registerClubSkil(app, page);
 registerThing(app, page);
+registerHreinsun(app, page, mediaUses);
 
 // „Sýn“: stjórnandi skoðar vefumsjónina sem ritstjóri eða félagsaðgangur tiltekins félags
 app.post('/syn', async (c) => {
@@ -951,6 +953,7 @@ app.get('/stillingar', async (c) => {
   return page(c, 'Forsíða og stillingar', 'stillingar', (
     <>
       <h1>Forsíða og stillingar</h1>
+      {c.get('user')?.role === 'admin' && <p class="muted small"><a href="/stjorn/hreinsun">Hreinsun prufugagna fyrir opnun</a></p>}
       <form method="post" class="edit-form">
         <div class="form-grid">
           <div class="field wide"><h2 class="sub-h">Stóra myndin efst á forsíðu</h2><small class="help">Skildu fyrirsögn eftir tóma til að sýna nýjustu fréttina sjálfkrafa.</small></div>

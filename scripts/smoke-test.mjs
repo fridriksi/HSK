@@ -775,6 +775,22 @@ try {
   await Promise.all([admin.waitForURL(/fulltruar\?m=vistad/), admin.click('button:has-text("Vista mætingu")')]);
   const listi2 = await (await admin.request.get(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar/listi`)).text();
   ok(listi2.includes(`<td>Óvæntur Varamaður ${stamp}</td>`) && !listi2.includes(`<td>Varamaður ${stamp}</td>`), 'Varamaður utan kjörbréfs skráður í stað aðalfulltrúa');
+
+  // Hreinsun prufugagna: listi, staðfesting krafist, eyðir aðeins völdu
+  await admin.goto(`${BASE}/stjorn/hreinsun`);
+  const subRow = admin.locator(`tr:has-text("Óvæntur Varamaður ${stamp}")`);
+  ok(await subRow.count() === 1 && await admin.locator('h2:has-text("Þingfulltrúar og mæting")').count() === 1, 'Hreinsun sýnir prufugögn flokkuð');
+  const clubFetch = await club.request.get(`${BASE}/stjorn/hreinsun`);
+  ok(clubFetch.status() === 403, 'Hreinsun er aðeins fyrir stjórnendur');
+  await admin.evaluate(() => document.querySelectorAll('input[name=x]').forEach((b) => { b.checked = false; }));
+  await subRow.locator('input[name=x]').check();
+  await admin.fill('#hr-ok', 'EYÐA');
+  await Promise.all([admin.waitForURL(/hreinsun\?.*m=/), admin.click('button:has-text("Eyða völdum atriðum")')]);
+  ok((await admin.locator('.flash.ok').textContent()).includes('1 þingfulltrúum'), 'Hreinsun eyðir völdu atriði og segir frá');
+  const listi3 = await (await admin.request.get(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar/listi`)).text();
+  ok(!listi3.includes(`Óvæntur Varamaður ${stamp}`) && listi3.includes(`Fulltrúi Eitt`), 'Hreinsun eyddi aðeins völdum fulltrúa');
+  const noConfirm = await admin.request.post(`${BASE}/stjorn/hreinsun`, { form: { x: 'notendur:1', stadfesta: 'nei' }, maxRedirects: 0 });
+  ok(noConfirm.status() === 302 && (noConfirm.headers().location ?? '').includes('villa='), 'Hreinsun án staðfestingar er hafnað');
   await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}`);
   await admin.click('form.danger-zone button');
 

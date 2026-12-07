@@ -710,3 +710,11 @@ form.inline { display: inline; }
 .serrad-tbl input { width: 100%; padding: 8px 10px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; }
 .serrad-tbl td { min-width: 160px; }
 .serrad-tbl th, .serrad-tbl td { vertical-align: middle; }
+
+/* Hreinsun prufugagna */
+.cleanup-group { margin-bottom: 1rem; }
+.cleanup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.cleanup-head h2 { margin: 0; }
+.cleanup-tbl td { vertical-align: top; }
+.cleanup-tbl .cleanup-check { width: 2rem; }
+.cleanup-tbl input[type=checkbox] { width: 1.15rem; height: 1.15rem; }
