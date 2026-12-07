@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { type AppEnv, type Env, type User, type Role, one, run, nowIso } from './lib';
+import { parseAreas } from './access';
 
 const SESSION_COOKIE = 'hsk_sess';
 const SESSION_DAYS = 30;
@@ -24,14 +25,17 @@ function isoIn(minutes: number): string {
  * - Netföng á léni starfsfólks (@hsk.is) fá ritstjóraaðgang sjálfkrafa.
  * - Aðrir (t.d. Gmail hjá formönnum) aðeins ef stjórnandi hefur boðið þeim.
  */
+/** Tímabundinn aðgangur: gildir til og með expires_at (YYYY-MM-DD) */
+const expired = (d: string | null | undefined) => !!d && d < new Date().toISOString().slice(0, 10);
+
 export async function resolveLoginUser(env: Env, rawEmail: string, create = true): Promise<User | null> {
   const email = rawEmail.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
-  const existing = await one<User & { active: number }>(env.DB, 'SELECT id, email, name, role, club_id, active FROM users WHERE email = ?', email);
+  const existing = await one<User & { active: number; expires_at: string | null }>(env.DB, 'SELECT id, email, name, role, club_id, active, expires_at FROM users WHERE email = ?', email);
   const admins = (env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   const isStaff = !!env.STAFF_DOMAIN && email.endsWith('@' + env.STAFF_DOMAIN.toLowerCase());
   if (existing) {
-    if (!existing.active) return null;
+    if (!existing.active || expired(existing.expires_at)) return null;
     if (create && admins.includes(email) && existing.role !== 'admin') {
       await run(env.DB, "UPDATE users SET role = 'admin' WHERE id = ?", existing.id);
       existing.role = 'admin';
@@ -93,9 +97,14 @@ export const loadUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   const id = getCookie(c, SESSION_COOKIE);
   let user: User | null = null;
   if (id) {
-    user = await one<User>(c.env.DB,
-      `SELECT u.id, u.email, u.name, u.role, u.club_id FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.id = ? AND s.expires_at > datetime('now') AND u.active = 1`, await sha256(id));
+    const row = await one<User & { role_areas: string | null; role_name: string | null }>(c.env.DB,
+      `SELECT u.id, u.email, u.name, u.role, u.club_id, r.areas AS role_areas, r.name AS role_name FROM sessions s JOIN users u ON u.id = s.user_id
+       LEFT JOIN access_roles r ON r.id = u.access_role_id AND u.role = 'editor'
+       WHERE s.id = ? AND s.expires_at > datetime('now') AND u.active = 1 AND (u.expires_at IS NULL OR u.expires_at >= date('now'))`, await sha256(id));
+    if (row) {
+      const { role_areas, role_name, ...u } = row;
+      user = role_name != null ? { ...u, areas: parseAreas(role_areas), roleName: role_name } : u;
+    }
   }
   // „Sýn“: stjórnandi getur skoðað vefumsjónina sem ritstjóri eða félagsaðgangur. Réttindi minnka aðeins;
   // notandinn er sá sami svo allar aðgerðir eru áfram skráðar á stjórnandann.
@@ -202,10 +211,10 @@ const DUMMY_HASH = ['pbkdf2', PBKDF2_ITER, 'AAAAAAAAAAAAAAAAAAAAAA==', 'AAAAAAAA
 /** Skilar notanda ef netfang og lykilorð passa. Fimm rangar tilraunir í röð læsa aðganginum í 15 mínútur. */
 export async function passwordLogin(env: Env, rawEmail: string, password: string): Promise<{ user?: User; locked?: boolean }> {
   const email = rawEmail.trim().toLowerCase();
-  const u = await one<User & { active: number; password_hash: string | null; failed_logins: number; locked_until: string | null }>(env.DB,
-    'SELECT id, email, name, role, club_id, active, password_hash, failed_logins, locked_until FROM users WHERE email = ?', email);
+  const u = await one<User & { active: number; password_hash: string | null; failed_logins: number; locked_until: string | null; expires_at: string | null }>(env.DB,
+    'SELECT id, email, name, role, club_id, active, password_hash, failed_logins, locked_until, expires_at FROM users WHERE email = ?', email);
   // Sama vinna hvort sem notandinn er til eða ekki, svo tíminn komi ekki upp um netföng
-  if (!u || !u.active || !u.password_hash) { await verifyPassword(password, DUMMY_HASH); return {}; }
+  if (!u || !u.active || !u.password_hash || expired(u.expires_at)) { await verifyPassword(password, DUMMY_HASH); return {}; }
   if (u.locked_until && u.locked_until > nowIso()) return { locked: true };
   if (!(await verifyPassword(password, u.password_hash))) {
     const fails = u.failed_logins + 1;

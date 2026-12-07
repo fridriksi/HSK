@@ -30,6 +30,7 @@ import { type DupeKey, type DupeReason, DUPE_REASONS, findDupes, groupDupes, isS
 import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFrom, setDetails, setHidden, unmergeAthlete } from '../athletes';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
+import { AREAS, areaAllows, parseAreas } from '../access';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
 
 const app = new Hono<AppEnv>();
@@ -242,15 +243,30 @@ app.get('/stika', async (c) => {
   }
   // Félagsaðgangur fær aðeins tengil á eigið efni
   if (edit && user.role === 'club' && (edit.club_id == null || edit.club_id !== user.club_id)) edit = null;
+  if (edit && user.areas && !areaAllows(user.areas, edit.href.replace(/^\/stjorn/, ''))) edit = null;
   const staff = isStaff(user);
   const add = staff
     ? [{ href: '/stjorn/frettir/nytt', label: 'Frétt' }, { href: '/stjorn/vidburdir/nytt', label: 'Mót eða viðburð' }, { href: '/stjorn/urslit/nytt', label: 'Úrslit' }, { href: '/stjorn/myndasofn/nytt', label: 'Albúm' }]
     : [{ href: '/stjorn/frettir/nytt', label: 'Frétt' }, { href: '/stjorn/vidburdir/nytt', label: 'Viðburð' }];
-  return c.json({ ok: true, name: user.name || user.email, edit: edit && { href: edit.href, label: edit.label }, add });
+  const allowed = user.areas ? add.filter((a) => areaAllows(user.areas!, a.href.replace(/^\/stjorn/, ''))) : add;
+  return c.json({ ok: true, name: user.name || user.email, edit: edit && { href: edit.href, label: edit.label }, add: allowed });
 });
 
 // Allt hér fyrir neðan krefst innskráningar
 app.use('*', requireUser);
+
+// Notandi með hlutverk (t.d. Ljósmyndari) sér aðeins svæði hlutverksins; yfirlitið vísar á fyrsta svæðið
+app.use('*', async (c, next) => {
+  const u = c.get('user');
+  if (!u?.areas) return next();
+  const path = new URL(c.req.url).pathname.replace(/^\/stjorn/, '') || '/';
+  if (path === '/') {
+    const first = AREAS.find((a) => u.areas!.includes(a.key));
+    return first ? c.redirect(first.href) : page(c, 'Enginn aðgangur', 'home', <p class="lead">Hlutverkið þitt nær ekki yfir neitt svæði í vefumsjón. Hafðu samband við skrifstofu HSK.</p>);
+  }
+  if (!areaAllows(u.areas, path)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
+  return next();
+});
 
 // Samskipti: fjöldapóstur (útsendingar, tengiliðir, niðurstöður). Viðbót sem sést aðeins þeim sem hafa aðgang (sjá samskiptiAccess).
 const samskiptiGuard: MiddlewareHandler<AppEnv> = async (c, next) => (await samskiptiAccess(c.env, c.get('user') ?? null)) ? next() : c.notFound();
@@ -2285,8 +2301,31 @@ const USER_ERRORS: Record<string, string> = {
   lykilord: 'Settu lykilorð, því tölvupóstur er ekki tengdur og notandinn fær því ekki boðspóst.',
   club: 'Veldu félag fyrir félagsaðgang.',
 };
-type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number };
-const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id";
+type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number; access_role_id: number | null; role_name: string | null; expires_at: string | null };
+const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password, u.access_role_id, ar.name AS role_name, u.expires_at FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id LEFT JOIN access_roles ar ON ar.id = u.access_role_id AND u.role = 'editor'";
+type AccessRole = { id: number; name: string; areas: string; users: number };
+const accessRoles = (db: D1Database) => all<AccessRole>(db, "SELECT r.id, r.name, r.areas, (SELECT count(*) FROM users u WHERE u.access_role_id = r.id AND u.role = 'editor' AND u.active = 1) AS users FROM access_roles r ORDER BY r.name");
+/** Gildi í „Aðgangur“: admin, editor, club eða r:<id> fyrir hlutverk (ritstjóri sem sér aðeins svæði hlutverksins) */
+const accessValue = (u: { role: string; access_role_id: number | null }) => u.role === 'editor' && u.access_role_id ? `r:${u.access_role_id}` : u.role;
+async function readAccess(db: D1Database, v: string): Promise<{ role: string; roleId: number | null }> {
+  const m = v.match(/^r:(\d+)$/);
+  if (m && await one(db, 'SELECT id FROM access_roles WHERE id = ?', m[1])) return { role: 'editor', roleId: Number(m[1]) };
+  return { role: ['admin', 'editor', 'club'].includes(v) ? v : 'club', roleId: null };
+}
+const AccessSelect = ({ roles, value, disabled }: { roles: AccessRole[]; value: string; disabled?: boolean }) => (
+  <select id="role" name="role" disabled={disabled}>
+    {Object.entries(USER_ROLES).map(([k, l]) => <option value={k} selected={k === value}>{l}</option>)}
+    {roles.length > 0 && <optgroup label="Hlutverk (takmarkaður aðgangur)">{roles.map((r) => <option value={`r:${r.id}`} selected={value === `r:${r.id}`}>{r.name}</option>)}</optgroup>}
+  </select>
+);
+const ExpiryField = ({ value }: { value?: string | null }) => (
+  <div class="field"><label for="expires_at">Aðgangur gildir til</label><input id="expires_at" name="expires_at" type="date" value={value ?? ''} />
+    <small class="help">Fyrir tímabundinn aðgang, t.d. sjálfboðaliða á móti. Tómt = ótímabundið.</small></div>
+);
+const readExpiry = (f: FormData) => { const d = String(f.get('expires_at') || ''); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; };
+const RoleChips = ({ areas }: { areas: string[] }) => (
+  <div class="chips">{AREAS.filter((a) => areas.includes(a.key)).map((a) => <span class="chip">{a.label}</span>)}{!areas.length && <span class="muted small">Engin svæði</span>}</div>
+);
 const mailReady = (env: AppEnv['Bindings']) => !!((env.RESEND_API_KEY && env.EMAIL_FROM) || env.POSTMARK_SERVER_TOKEN);
 
 /** Lykilorð úr formi: tómt = ekki breytt; annars a.m.k. 10 stafir og eins í báðum reitum */
@@ -2318,41 +2357,130 @@ app.get('/notendur', async (c) => {
   const deny = adminOnly(c); if (deny) return deny;
   const users = await all<StaffRow>(c.env.DB, STAFF_SQL + ' ORDER BY u.active DESC, u.role, u.name, u.email');
   const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
+  const roles = await accessRoles(c.env.DB);
   const mail = mailReady(c.env);
   const v = (k: string) => c.req.query(k) ?? '';
+  const today = new Date().toISOString().slice(0, 10);
   return page(c, 'Notendur', 'notendur', (
     <>
       <h1>Notendur</h1>
-      <p class="lead">Starfsfólk og stjórnarfólk HSK sem hefur aðgang að vefumsjón. <strong>Stjórnendur</strong> hafa fullan aðgang, þar á meðal að notendum. <strong>Ritstjórar</strong> sjá um allt efni vefsins. <strong>Félagsaðgangur</strong>: formenn og tengiliðir aðildarfélaga uppfæra sitt félag og senda inn fréttir og viðburði til samþykktar. Allir með @{c.env.STAFF_DOMAIN}-netfang geta skráð sig inn sem ritstjórar án boðs.</p>
+      <p class="lead">Starfsfólk og stjórnarfólk HSK sem hefur aðgang að vefumsjón. <strong>Stjórnendur</strong> hafa fullan aðgang, þar á meðal að notendum. <strong>Ritstjórar</strong> sjá um allt efni vefsins. <strong>Félagsaðgangur</strong>: formenn og tengiliðir aðildarfélaga uppfæra sitt félag og senda inn fréttir og viðburði til samþykktar. <strong>Hlutverk</strong> gefa aðgang að völdum svæðum, t.d. ljósmyndara sem setur myndir beint inn. Allir með @{c.env.STAFF_DOMAIN}-netfang geta skráð sig inn sem ritstjórar án boðs.</p>
       <section class="panel">
         <h2>Nýr notandi</h2>
         <form method="post" action="/stjorn/notendur/nytt" class="form-grid">
           <div class="field"><label for="email">Netfang</label><input id="email" name="email" type="email" required value={v('email')} /></div>
           <div class="field"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} /></div>
-          <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" list="job-titles" value={v('job_title')} placeholder="T.d. Formaður eða Gjaldkeri" /></div>
-          <div class="field"><label for="role">Aðgangur</label><select id="role" name="role">{Object.entries(USER_ROLES).map(([k, l]) => <option value={k} selected={k === (v('role') || 'club')}>{l}</option>)}</select></div>
+          <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" list="job-titles" value={v('job_title')} placeholder="T.d. Formaður eða Ljósmyndari" /></div>
+          <div class="field"><label for="role">Aðgangur</label><AccessSelect roles={roles} value={v('role') || 'club'} /></div>
           <ClubField clubs={clubs} value={v('club_id') ? Number(v('club_id')) : null} />
-          <PasswordFields required />
-          {mail && <div class="field wide"><label class="check"><input type="checkbox" name="send" value="1" /> Senda líka boð í tölvupósti</label></div>}
+          <ExpiryField value={v('expires_at')} />
+          {mail
+            ? <div class="field wide"><label class="check"><input type="checkbox" name="send" value="1" checked /> Senda boð í tölvupósti</label><small class="help">Notandinn fær tengil til að skrá sig inn. Eftir það skráir hann sig inn með netfanginu (tengill í pósti eða Google) og getur sett sér lykilorð sjálfur.</small></div>
+            : <div class="field wide"><small class="help">Tölvupóstur er ekki tengdur, svo boð er ekki sent. Notandinn skráir sig inn með Google-aðgangi sínum á /stjorn.</small></div>}
           <div class="form-actions wide"><button class="btn">Stofna notanda</button></div>
         </form>
         <datalist id="job-titles">{JOB_TITLES.map((t) => <option value={t} />)}</datalist>
       </section>
+      <section class="panel roles" id="hlutverk">
+        <div class="title-row"><div><h2>Hlutverk</h2><p class="muted small">Hlutverk er safn aðgangssvæða sem þú gefur fólki. Breyttu hlutverki og allir sem hafa það fá breytinguna strax.</p></div>
+          <a class="btn ghost" href="/stjorn/notendur/hlutverk/nytt">Nýtt hlutverk</a></div>
+        {roles.length === 0 && <p class="muted">Engin hlutverk enn.</p>}
+        {roles.map((r) => (
+          <div class="role-row">
+            <div class="role-main"><strong>{r.name}</strong> <span class="muted small">{r.users} {r.users === 1 ? 'notandi' : 'notendur'}</span><RoleChips areas={parseAreas(r.areas)} /></div>
+            <div class="row-actions">
+              <a class="btn small ghost" href={`/stjorn/notendur/hlutverk/${r.id}`}>Breyta</a>
+              <form method="post" action={`/stjorn/notendur/hlutverk/${r.id}/eyda`} class="inline" data-confirm={r.users ? `Eyða hlutverkinu? ${r.users} ${r.users === 1 ? 'notanda með það verður lokað' : 'notendum með það verður lokað'} þar til þú gefur þeim annan aðgang.` : 'Eyða hlutverkinu?'}><button class="btn small ghost danger">Eyða</button></form>
+            </div>
+          </div>
+        ))}
+      </section>
       <table class="tbl">
         <thead><tr><th>Notandi</th><th>Aðgangur</th><th>Lykilorð</th><th>Síðast inni</th><th></th></tr></thead>
-        <tbody>{users.map((u) => (
-          <tr class={u.active ? '' : 'inactive'}>
+        <tbody>{users.map((u) => {
+          const gone = !!u.expires_at && u.expires_at < today;
+          return (
+          <tr class={u.active && !gone ? '' : 'inactive'}>
             <td><a href={`/stjorn/notendur/${u.id}`}><strong>{u.name || u.email}</strong></a>{u.job_title && <span class="muted"> · {u.job_title}</span>}<div class="muted small">{u.email}</div></td>
-            <td>{u.active ? <>{USER_ROLES[u.role] ?? u.role}{u.role === 'club' && u.club && <div class="muted small">{u.club}</div>}</> : <span class="muted">Lokaður</span>}</td>
+            <td>{!u.active ? <span class="muted">Lokaður</span> : <>{u.role_name ?? USER_ROLES[u.role] ?? u.role}{u.role === 'club' && u.club && <div class="muted small">{u.club}</div>}
+              {u.expires_at && <div class={gone ? 'small err-text' : 'muted small'}>{gone ? 'Rann út' : 'Gildir til'} {dateLong(u.expires_at)}</div>}</>}</td>
             <td>{u.has_password ? 'Sett' : <span class="muted">Ekki sett</span>}</td>
             <td>{u.last_login_at ? dateLong(u.last_login_at) : <span class="muted">Aldrei</span>}</td>
             <td class="row-actions"><a class="btn small ghost" href={`/stjorn/notendur/${u.id}`}>Breyta</a></td>
           </tr>
-        ))}</tbody>
+        ); })}</tbody>
       </table>
       {clubToggle}
     </>
   ), { error: USER_ERRORS[c.req.query('villa') ?? ''] });
+});
+
+// ---------- Hlutverk ----------
+
+const RoleForm = ({ r, action }: { r?: { name: string; areas: string }; action: string }) => {
+  const areas = parseAreas(r?.areas);
+  return (
+    <form method="post" action={action} class="edit-form">
+      <div class="form-grid">
+        <div class="field wide"><label for="rname">Heiti hlutverks</label><input id="rname" name="name" value={r?.name ?? ''} required maxlength={60} placeholder="T.d. Ljósmyndari" /></div>
+        <div class="field wide"><label>Aðgangur að</label>
+          <div class="area-grid">{AREAS.map((a) => <label class="check area-opt"><input type="checkbox" name="areas" value={a.key} checked={areas.includes(a.key)} /> <Icon name={a.icon} /> {a.label}</label>)}</div>
+          <small class="help">Notendur með hlutverkið sjá aðeins þessi svæði í vefumsjón og geta birt efni þar beint. Notendur, Samskipti og breytingasaga eru alltaf undanskilin.</small></div>
+      </div>
+      <div class="form-actions"><button class="btn">Vista hlutverk</button><a class="btn ghost cancel" href="/stjorn/notendur#hlutverk">Hætta við</a></div>
+    </form>
+  );
+};
+const readRole = (f: FormData) => ({
+  name: String(f.get('name') || '').trim().slice(0, 60),
+  areas: JSON.stringify(f.getAll('areas').map(String).filter((k) => AREAS.some((a) => a.key === k))),
+});
+
+app.get('/notendur/hlutverk/nytt', async (c) => {
+  const deny = adminOnly(c); if (deny) return deny;
+  return page(c, 'Nýtt hlutverk', 'notendur', <><p><a class="back" href="/stjorn/notendur#hlutverk"><Icon name="chevronLeft" />Notendur</a></p><h1>Nýtt hlutverk</h1><RoleForm action="/stjorn/notendur/hlutverk/nytt" /></>);
+});
+app.post('/notendur/hlutverk/nytt', async (c) => {
+  const deny = adminOnly(c); if (deny) return deny;
+  const r = readRole(await c.req.formData());
+  if (!r.name) return c.redirect('/stjorn/notendur/hlutverk/nytt');
+  const res = await run(c.env.DB, 'INSERT INTO access_roles (name, areas) VALUES (?, ?)', r.name, r.areas);
+  await logRevision(c.env.DB, 'access_roles', Number(res.meta.last_row_id), c.get('user')!.id, 'create', r);
+  return c.redirect('/stjorn/notendur?m=vistad#hlutverk');
+});
+app.get('/notendur/hlutverk/:id{[0-9]+}', async (c) => {
+  const deny = adminOnly(c); if (deny) return deny;
+  const r = await one<{ id: number; name: string; areas: string }>(c.env.DB, 'SELECT * FROM access_roles WHERE id = ?', c.req.param('id'));
+  if (!r) return c.notFound();
+  const holders = await all<{ id: number; name: string; email: string }>(c.env.DB, "SELECT id, name, email FROM users WHERE access_role_id = ? AND role = 'editor' AND active = 1 ORDER BY name", r.id);
+  return page(c, r.name, 'notendur', (
+    <>
+      <p><a class="back" href="/stjorn/notendur#hlutverk"><Icon name="chevronLeft" />Notendur</a></p>
+      <h1>{r.name}</h1>
+      <p class="lead">{holders.length ? <>Með þetta hlutverk: {holders.map((h, i) => <>{i > 0 && ', '}<a href={`/stjorn/notendur/${h.id}`}>{h.name || h.email}</a></>)}</> : 'Enginn notandi hefur þetta hlutverk.'}</p>
+      <RoleForm r={r} action={`/stjorn/notendur/hlutverk/${r.id}`} />
+    </>
+  ));
+});
+app.post('/notendur/hlutverk/:id{[0-9]+}', async (c) => {
+  const deny = adminOnly(c); if (deny) return deny;
+  const id = Number(c.req.param('id'));
+  const r = readRole(await c.req.formData());
+  if (!r.name) return c.redirect(`/stjorn/notendur/hlutverk/${id}`);
+  await run(c.env.DB, 'UPDATE access_roles SET name = ?, areas = ? WHERE id = ?', r.name, r.areas, id);
+  await logRevision(c.env.DB, 'access_roles', id, c.get('user')!.id, 'update', r);
+  return c.redirect('/stjorn/notendur?m=vistad#hlutverk');
+});
+app.post('/notendur/hlutverk/:id{[0-9]+}/eyda', async (c) => {
+  const deny = adminOnly(c); if (deny) return deny;
+  const id = Number(c.req.param('id'));
+  // Notendur með hlutverkið eru lokaðir frekar en að fá óvart fullan ritstjóraaðgang
+  await run(c.env.DB, "UPDATE users SET active = 0 WHERE access_role_id = ? AND role = 'editor'", id);
+  await run(c.env.DB, "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE access_role_id = ?)", id);
+  await run(c.env.DB, 'UPDATE users SET access_role_id = NULL WHERE access_role_id = ?', id);
+  await run(c.env.DB, 'DELETE FROM access_roles WHERE id = ?', id);
+  await logRevision(c.env.DB, 'access_roles', id, c.get('user')!.id, 'delete', {});
+  return c.redirect('/stjorn/notendur?m=vistad#hlutverk');
 });
 
 app.post('/notendur/nytt', async (c) => {
@@ -2361,23 +2489,21 @@ app.post('/notendur/nytt', async (c) => {
   const email = String(f.get('email') || '').trim().toLowerCase();
   const name = String(f.get('name') || '').trim().slice(0, 120);
   const jobTitle = String(f.get('job_title') || '').trim().slice(0, 80);
-  const role = ['admin', 'editor', 'club'].includes(String(f.get('role'))) ? String(f.get('role')) : 'club';
+  const { role, roleId } = await readAccess(c.env.DB, String(f.get('role') || ''));
   const clubId = role === 'club' && f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null;
-  const back = (villa: string) => c.redirect('/stjorn/notendur?' + new URLSearchParams({ villa, email, name, job_title: jobTitle, role, club_id: clubId ? String(clubId) : '' }) + '#email');
+  const expires = readExpiry(f);
+  const back = (villa: string) => c.redirect('/stjorn/notendur?' + new URLSearchParams({ villa, email, name, job_title: jobTitle, role: roleId ? `r:${roleId}` : role, club_id: clubId ? String(clubId) : '', expires_at: expires ?? '' }) + '#email');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return back('netfang');
   if (role === 'club' && !clubId) return back('club');
   if (await one(c.env.DB, 'SELECT id FROM users WHERE email = ?', email)) return back('til');
-  const { pw, error } = readNewPassword(f);
-  if (error) return back(error);
   const send = !!f.get('send') && mailReady(c.env);
-  if (!pw && !send) return back('lykilord');
-  await run(c.env.DB, 'INSERT INTO users (email, name, job_title, role, club_id, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
-    email, name, jobTitle, role, clubId, pw ? await hashPassword(pw) : null);
+  await run(c.env.DB, 'INSERT INTO users (email, name, job_title, role, club_id, access_role_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    email, name, jobTitle, role, clubId, roleId, expires);
   if (send) {
     // Boðstengill gildir í 7 daga svo fólk nái að opna póstinn
     const token = await createLoginToken(c.env, email, 7 * 24 * 60);
     const sent = await sendMail(c.env, email, 'Þér hefur verið boðinn aðgangur að vef HSK',
-      `Halló,\n\nÞér hefur verið boðinn aðgangur að vefumsjón Héraðssambandsins Skarphéðins (HSK).\n\nSkráðu þig inn hér:\n${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}\n\nTengillinn gildir í 7 daga og aðeins einu sinni. Eftir það getur þú alltaf skráð þig inn á ${c.env.SITE_URL}/stjorn með þessu netfangi.`);
+      `Halló,\n\nÞér hefur verið boðinn aðgangur að vefumsjón Héraðssambandsins Skarphéðins (HSK).\n\nSkráðu þig inn hér:\n${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}\n\nTengillinn gildir í 7 daga og aðeins einu sinni. Eftir það getur þú alltaf skráð þig inn á ${c.env.SITE_URL}/stjorn með þessu netfangi.${expires ? `\n\nAðgangurinn gildir til ${dateLong(expires)}.` : ''}`);
     return c.redirect(`/stjorn/notendur?m=${sent ? 'bodid' : 'bodid-ekki'}`);
   }
   return c.redirect('/stjorn/notendur?m=stofnadur');
@@ -2388,6 +2514,7 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
   const u = await one<StaffRow>(c.env.DB, STAFF_SQL + ' WHERE u.id = ?', c.req.param('id'));
   if (!u) return c.notFound();
   const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
+  const roles = await accessRoles(c.env.DB);
   const self = u.id === c.get('user')!.id;
   return page(c, u.name || u.email, 'notendur', (
     <>
@@ -2399,11 +2526,12 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
           <div class="field"><label for="name">Nafn</label><input id="name" name="name" value={u.name} required /></div>
           <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" value={u.job_title} list="job-titles" placeholder="T.d. Formaður eða Gjaldkeri" /></div>
           <div class="field"><label for="role">Aðgangur</label>
-            <select id="role" name="role" disabled={self}>{Object.entries(USER_ROLES).map(([k, l]) => <option value={k} selected={k === u.role}>{l}</option>)}</select>
+            <AccessSelect roles={roles} value={accessValue(u)} disabled={self} />
             {self && <small class="help">Þú getur ekki breytt eigin aðgangi.</small>}</div>
           <div class="field"><label for="active">Staða</label>
             <select id="active" name="active" disabled={self}><option value="1" selected={!!u.active}>Virkur</option><option value="0" selected={!u.active}>Lokaður (getur ekki skráð sig inn)</option></select></div>
           <ClubField clubs={clubs} value={u.club_id} />
+          {!self && <ExpiryField value={u.expires_at} />}
           <div class="field wide"><h2 class="sub-h">Lykilorð</h2></div>
           <PasswordFields />
         </div>
@@ -2418,19 +2546,20 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
 app.post('/notendur/:id{[0-9]+}', async (c) => {
   const deny = adminOnly(c); if (deny) return deny;
   const id = parseInt(c.req.param('id'), 10);
-  const u = await one<{ id: number; role: string; club_id: number | null }>(c.env.DB, 'SELECT id, role, club_id FROM users WHERE id = ?', id);
+  const u = await one<{ id: number; role: string; club_id: number | null; access_role_id: number | null; expires_at: string | null }>(c.env.DB, 'SELECT id, role, club_id, access_role_id, expires_at FROM users WHERE id = ?', id);
   if (!u) return c.notFound();
   const f = await c.req.formData();
   const self = id === c.get('user')!.id;
   const { pw, error } = readNewPassword(f);
   if (error) return c.redirect(`/stjorn/notendur/${id}?villa=${error}`);
   // Stjórnandi getur hvorki breytt eigin aðgangi né lokað honum
-  const role = self ? u.role : ['admin', 'editor', 'club'].includes(String(f.get('role'))) ? String(f.get('role')) : 'club';
+  const { role, roleId } = self ? { role: u.role, roleId: u.access_role_id } : await readAccess(c.env.DB, String(f.get('role') || ''));
+  const expires = self ? u.expires_at : readExpiry(f);
   const clubId = role === 'club' ? (self ? u.club_id : (f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null)) : null;
   if (role === 'club' && !clubId) return c.redirect(`/stjorn/notendur/${id}?villa=club`);
   const active = self ? 1 : f.get('active') === '0' ? 0 : 1;
-  await run(c.env.DB, 'UPDATE users SET name = ?, job_title = ?, role = ?, club_id = ?, active = ? WHERE id = ?',
-    String(f.get('name') || '').trim().slice(0, 120), String(f.get('job_title') || '').trim().slice(0, 80), role, clubId, active, id);
+  await run(c.env.DB, 'UPDATE users SET name = ?, job_title = ?, role = ?, club_id = ?, active = ?, access_role_id = ?, expires_at = ? WHERE id = ?',
+    String(f.get('name') || '').trim().slice(0, 120), String(f.get('job_title') || '').trim().slice(0, 80), role, clubId, active, roleId, expires, id);
   if (pw) await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), id);
   // Lokaður notandi er skráður út strax
   if (!active) await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ?', id);

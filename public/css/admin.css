@@ -682,3 +682,14 @@ form.inline { display: inline; }
 .tbl-scroll { overflow-x: auto; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .nowrap { white-space: nowrap; }
+
+/* Hlutverk (Notendur) */
+.roles .title-row { margin-bottom: 6px; align-items: flex-start; }
+.roles .title-row h2 { margin: 0 0 2px; }
+.role-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+.role-main { flex: 1 1 320px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font-size: .82rem; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--tint); white-space: nowrap; }
+.area-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; margin-top: 4px; }
+.area-opt { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.err-text { color: var(--danger); }

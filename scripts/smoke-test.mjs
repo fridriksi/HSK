@@ -656,10 +656,46 @@ try {
   await admin.fill('#email', clubEmail);
   await admin.fill('#name', 'Prófunar Formaður');
   await admin.selectOption('#club_id', { label: 'Ungmennafélag Selfoss' });
-  await admin.fill('#password', 'Profun-lykilord-123');
-  await admin.fill('#password2', 'Profun-lykilord-123');
+  ok(await admin.locator('#password').count() === 0, 'Nýr notandi: engir lykilorðsreitir');
   await admin.click('button:has-text("Stofna notanda")');
   await admin.waitForURL(/m=(stofnadur|bodid)/);
+
+  // 6b. Hlutverk: nýtt hlutverk með Myndasöfnum, tímabundinn notandi sér aðeins það svæði; útrunninn aðgangur virkar ekki
+  await admin.goto(`${BASE}/stjorn/notendur/hlutverk/nytt`);
+  await admin.fill('#rname', `Ljósmyndari ${stamp}`);
+  await admin.check('input[name=areas][value=myndasofn]');
+  await admin.click('button:has-text("Vista hlutverk")');
+  await admin.waitForURL(/hlutverk/);
+  ok(await admin.locator(`.role-row:has-text("Ljósmyndari ${stamp}") .chip:has-text("Myndasöfn")`).count() === 1, 'Nýtt hlutverk birtist með aðgangsspjöldum');
+  const photoEmail = `ljosmyndari.${stamp}@gmail.com`;
+  await admin.fill('#email', photoEmail);
+  await admin.fill('#name', 'Prófunar Ljósmyndari');
+  await admin.selectOption('#role', { label: `Ljósmyndari ${stamp}` });
+  await admin.fill('#expires_at', '2099-12-31');
+  await admin.click('button:has-text("Stofna notanda")');
+  await admin.waitForURL(/m=(stofnadur|bodid)/);
+  ok((await admin.content()).includes('Gildir til 31. desember 2099'), 'Tímabundinn aðgangur sést í notendalista');
+  const photo = await newPage();
+  photo.on('dialog', (d) => d.accept());
+  await photo.goto(`${BASE}/stjorn/innskraning`);
+  await photo.fill('#email', photoEmail);
+  await photo.click('button:has-text("Senda innskráningartengil")');
+  await photo.locator('.dev-box a').click();
+  await photo.waitForURL(/\/stjorn\/myndasofn/);
+  ok(await photo.locator('.side nav a').count() === 1 && await photo.locator('.side nav a:has-text("Myndasöfn")').count() === 1, 'Notandi með hlutverk sér aðeins Myndasöfn og lendir þar við innskráningu');
+  ok((await photo.goto(`${BASE}/stjorn/frettir`)).status() === 403 && (await photo.goto(`${BASE}/stjorn/sidur`)).status() === 403, 'Notandi með hlutverk kemst ekki í önnur svæði');
+  ok((await photo.goto(`${BASE}/stjorn/myndasofn/nytt`)).status() === 200, 'Notandi með hlutverk getur búið til albúm');
+  // Útrunninn aðgangur: setan hættir að gilda og ekki er hægt að skrá sig inn aftur
+  await admin.click(`a:has-text("Prófunar Ljósmyndari")`);
+  await admin.fill('#expires_at', '2020-01-01');
+  await admin.click('button:has-text("Vista")');
+  await admin.waitForURL(/m=vistad/);
+  ok((await photo.goto(`${BASE}/stjorn/myndasofn`)).url().includes('innskraning'), 'Útrunninn aðgangur: notandinn er skráður út');
+  ok(!(await login(await newPage(), photoEmail)), 'Útrunninn aðgangur: getur ekki skráð sig inn');
+  await admin.goto(`${BASE}/stjorn/notendur`);
+  await admin.locator(`.role-row:has-text("Ljósmyndari ${stamp}") button:has-text("Eyða")`).click();
+  await admin.waitForURL(/m=vistad/);
+  ok(await admin.locator(`.role-row:has-text("Ljósmyndari ${stamp}")`).count() === 0, 'Hlutverki eytt');
 
   // 7. Formaður sendir inn frétt
   const club = await newPage();

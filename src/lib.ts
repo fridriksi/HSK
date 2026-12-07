@@ -25,7 +25,8 @@ export type Env = {
 };
 
 export type Role = 'admin' | 'editor' | 'club';
-export type User = { id: number; email: string; name: string; role: Role; club_id: number | null };
+/** areas: aðgangssvæði ef notandinn hefur hlutverk (takmarkaður ritstjóri); annars ekki til staðar */
+export type User = { id: number; email: string; name: string; role: Role; club_id: number | null; areas?: string[]; roleName?: string };
 
 // realUser: stjórnandi sem skoðar vefumsjónina sem annað hlutverk („Sýn“); user er þá takmarkaða hlutverkið
 export type AppEnv = { Bindings: Env; Variables: { user: User | null; realUser?: User | null } };

@@ -5,6 +5,7 @@ import type { Field, BoardMember } from '../content-types';
 import { BOARD_ROLES, parseBoard } from '../content-types';
 import { contentTypes } from '../content-types';
 import { Icon, type IconName } from './icons';
+import { AREAS } from '../access';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
@@ -47,7 +48,12 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
               </div>
               <div class="side-menu" id="side-menu">
               <nav>
-                {staff ? (
+                {user.areas ? (
+                  // Notandi með hlutverk sér aðeins svæði hlutverksins
+                  <ul>{AREAS.filter((a) => user.areas!.includes(a.key)).map((a) => (
+                    <li><a href={a.href} class={a.key === active || (a.key === 'met' && active === 'ny-met') ? 'on' : ''}><Icon name={a.icon} /><span class="side-label">{a.label}</span></a></li>
+                  ))}</ul>
+                ) : staff ? (
                   // Raðað eftir sömu fjórum hlutum og aðalvalmynd vefsins
                   <>
                     <ul>
@@ -105,7 +111,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
               </div>
               <div class="side-user">
                 <span>{user.name || user.email}</span>
-                <small>{ROLE_LABEL[user.role]}</small>
+                <small>{user.roleName ?? ROLE_LABEL[user.role]}</small>
                 {viewAs && (
                   <form method="post" action="/stjorn/syn" class="view-as">
                     <label for="syn">Sýn</label>
