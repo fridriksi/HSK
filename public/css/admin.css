@@ -696,3 +696,17 @@ form.inline { display: inline; }
 .area-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; margin-top: 4px; }
 .area-opt { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .err-text { color: var(--danger); }
+
+/* Héraðsþing: mæting (hak eða varamaður í stað) og fulltrúar sérráða í töflu */
+.att-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 8px; margin: 2px 0; border-radius: 6px; border-left: 3px solid transparent; }
+.att-row.is-in { background: #eaf6ef; border-left-color: var(--ok); }
+.att-row.is-sub { background: #fff6e5; border-left-color: var(--warn); }
+.att-main { min-width: 12em; font-weight: 600; margin: 0 !important; }
+.att-sub { display: flex; gap: 6px; flex-wrap: wrap; }
+.att-sub[hidden], .att-sub [hidden] { display: none; }
+.att-sub select, .att-sub input { font: inherit; font-size: .9rem; padding: 4px 8px; border: 1px solid #cdd5e4; border-radius: 4px; background: #fff; }
+.att-alts { margin: 4px 8px 0; }
+.serrad-tbl th[scope=row] { text-align: left; font-weight: 700; white-space: nowrap; width: 1%; padding-right: 16px; }
+.serrad-tbl input { width: 100%; padding: 8px 10px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; }
+.serrad-tbl td { min-width: 160px; }
+.serrad-tbl th, .serrad-tbl td { vertical-align: middle; }

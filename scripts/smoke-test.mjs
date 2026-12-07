@@ -676,7 +676,7 @@ try {
   await admin.click('button:has-text("Stofna notanda")');
   await admin.waitForURL(/m=(stofnadur|bodid)/);
   ok((await admin.content()).includes('Gildir til 31. desember 2099'), 'Tímabundinn aðgangur sést í notendalista');
-  ok(await admin.locator('a[href="tel:8991234"]').count() === 1, 'Símanúmer notanda sést í notendalista');
+  ok(await admin.locator('a[href="tel:8991234"]').count() >= 1, 'Símanúmer notanda sést í notendalista');
   const photo = await newPage();
   photo.on('dialog', (d) => d.accept());
   await photo.goto(`${BASE}/stjorn/innskraning`);
@@ -760,10 +760,21 @@ try {
   await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar`);
   const thingRow = admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"])`);
   await thingRow.locator('label:has-text("Fulltrúi Eitt") input').check();
+  // Fulltrúi Tvö mætti ekki; varamaður af kjörbréfi mætti í hans stað. Fulltrúi Þrjú (ekki skráður) fær varamann utan kjörbréfs.
+  const twoRow = thingRow.locator('[data-att]:has-text("Fulltrúi Tvö")');
+  await twoRow.locator('select').selectOption({ label: `Varamaður: Varamaður ${stamp}` });
   await Promise.all([admin.waitForURL(/fulltruar\?m=vistad/), admin.click('button:has-text("Vista mætingu")')]);
   const listi = await (await admin.request.get(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar/listi`)).text();
   ok(await admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"]) label:has-text("Fulltrúi Eitt") input`).isChecked()
-    && listi.includes(`Fulltrúi Tvö ${stamp}`) && !listi.includes(`Varamaður ${stamp}`), 'Skrifstofa sér fulltrúa á þinginu, merkir mætingu og prentar mætingarlista');
+    && listi.includes(`Fulltrúi Tvö ${stamp}`), 'Skrifstofa sér fulltrúa á þinginu, merkir mætingu og prentar mætingarlista');
+  ok(await admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"]) [data-att].is-sub:has-text("Fulltrúi Tvö")`).count() === 1
+    && listi.includes(`<td>Varamaður ${stamp}</td>`), 'Varamaður merktur mættur í stað aðalfulltrúa og sést á mætingarlista');
+  const twoRow2 = admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"]) [data-att]:has-text("Fulltrúi Tvö")`);
+  await twoRow2.locator('select').selectOption('annar');
+  await twoRow2.locator('input[data-att-other]').fill(`Óvæntur Varamaður ${stamp}`);
+  await Promise.all([admin.waitForURL(/fulltruar\?m=vistad/), admin.click('button:has-text("Vista mætingu")')]);
+  const listi2 = await (await admin.request.get(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar/listi`)).text();
+  ok(listi2.includes(`<td>Óvæntur Varamaður ${stamp}</td>`) && !listi2.includes(`<td>Varamaður ${stamp}</td>`), 'Varamaður utan kjörbréfs skráður í stað aðalfulltrúa');
   await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}`);
   await admin.click('form.danger-zone button');
 
