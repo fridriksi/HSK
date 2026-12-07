@@ -48,11 +48,22 @@
   }
 
   async function upload(file) {
+    const mb = (n) => (n / 1024 / 1024).toLocaleString('is-IS', { maximumFractionDigits: 1 });
+    if (file.size > 25 * 1024 * 1024) throw new Error(`Skráin „${file.name}“ er ${mb(file.size)} MB en hámarkið er 25 MB.`);
     const fd = new FormData();
     fd.append('file', await shrink(file));
-    const res = await fetch('/stjorn/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
+    // Hættir eftir 2 mínútur svo reiturinn festist ekki ef tengingin slitnar
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 120000);
+    let res;
+    try {
+      res = await fetch('/stjorn/upload', { method: 'POST', body: fd, credentials: 'same-origin', signal: ctl.signal });
+    } catch (e) {
+      throw new Error(e.name === 'AbortError' ? 'Upphleðslan tók of langan tíma. Reyndu aftur.' : 'Ekki náðist samband við vefinn. Athugaðu nettenginguna og reyndu aftur.');
+    } finally { clearTimeout(timer); }
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error || 'Upphleðsla mistókst');
+    if (res.status === 401 || res.redirected) throw new Error('Þú ert ekki lengur skráð/ur inn. Endurhlaðið síðunni og skráðu þig inn aftur.');
+    if (!res.ok || !json.location) throw new Error(json.error || `Upphleðsla mistókst (villa ${res.status}).`);
     return json.location;
   }
 
@@ -380,12 +391,19 @@
     const sync = () => { if (preview) { preview.src = text.value; preview.hidden = !text.value; } };
     text.addEventListener('input', sync);
     box.querySelector('[data-clear]').addEventListener('click', () => { text.value = ''; sync(); });
+    // Staða upphleðslu birtist við reitinn (ekki í sprettiglugga sem vafrinn getur lokað á)
+    const status = box.querySelector('.upload-status');
+    const say = (msg, kind) => { if (!status) { if (kind === 'err') alert(msg); return; } status.textContent = msg; status.hidden = !msg; status.className = 'upload-status' + (kind ? ' ' + kind : ''); };
     file.addEventListener('change', async () => {
-      if (!file.files[0]) return;
+      const f = file.files[0];
+      if (!f) return;
       box.classList.add('busy');
-      try { text.value = await upload(file.files[0]); sync(); } catch (e) { alert(e.message); }
-      box.classList.remove('busy');
-      file.value = '';
+      say(`Hleð upp „${f.name}“…`);
+      try {
+        text.value = await upload(f); sync();
+        say(`„${f.name}“ hefur verið hlaðið upp. Mundu að vista.`, 'ok');
+      } catch (e) { say(e.message, 'err'); }
+      finally { box.classList.remove('busy'); file.value = ''; }
     });
   });
 

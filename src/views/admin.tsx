@@ -263,9 +263,10 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
           {f.type === 'image' && <img class="preview" src={v || undefined} alt="" hidden={!v} />}
           <div class="upload-row">
             <input id={id} name={f.name} type="text" value={v} placeholder={f.type === 'image' ? 'Slóð á mynd' : 'Slóð á skjal'} />
-            <label class="btn small ghost">Hlaða upp<input type="file" accept={f.type === 'image' ? 'image/*' : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*'} hidden /></label>
+            <label class="btn small ghost">Hlaða upp<input type="file" accept={f.type === 'image' ? 'image/*' : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,image/*'} hidden /></label>
             <button type="button" class="btn small ghost" data-clear>Fjarlægja</button>
           </div>
+          <small class="upload-status" role="status" aria-live="polite" hidden></small>
         </div>
       );
       break;

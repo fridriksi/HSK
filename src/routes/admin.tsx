@@ -397,16 +397,26 @@ function actionLabel(a: string) {
 
 // ---------- Upphleðsla ----------
 
-const ALLOWED_UPLOAD = /^(image\/(jpeg|png|gif|webp|svg\+xml)|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/vnd\.ms-(excel|powerpoint))$/;
+const ALLOWED_UPLOAD = /^(image\/(jpeg|png|gif|webp|svg\+xml)|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/vnd\.ms-(excel|powerpoint)|application\/vnd\.oasis\.opendocument\.(text|spreadsheet|presentation))$/;
+const EXT_MIME: Record<string, string> = {
+  pdf: 'application/pdf', doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet', odp: 'application/vnd.oasis.opendocument.presentation',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+};
 
 app.post('/upload', async (c) => {
   const form = await c.req.formData();
   const file = form.get('file');
   if (!(file instanceof File)) return c.json({ error: 'Engin skrá' }, 400);
-  if (file.size > 25 * 1024 * 1024) return c.json({ error: 'Skráin er of stór (hámark 25 MB).' }, 400);
-  const mime = /\.xlsx$/i.test(file.name) && (!file.type || file.type === 'application/octet-stream')
-    ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : file.type;
-  if (!ALLOWED_UPLOAD.test(mime)) return c.json({ error: 'Þessi skráartegund er ekki leyfð.' }, 400);
+  const mb = (n: number) => (n / 1024 / 1024).toLocaleString('is-IS', { maximumFractionDigits: 1 });
+  console.log('upload', JSON.stringify({ name: file.name, type: file.type, size: file.size, length: c.req.header('content-length') }));
+  if (file.size > 25 * 1024 * 1024) return c.json({ error: `Skráin „${file.name}“ er ${mb(file.size)} MB en hámarkið er 25 MB.` }, 400);
+  // Sumar tölvur (t.d. Windows án Office) senda enga skráartegund; þá er hún ráðin af endingunni
+  const ext = (file.name.match(/\.([a-zA-Z0-9]+)$/)?.[1] ?? '').toLowerCase();
+  const mime = ALLOWED_UPLOAD.test(file.type) ? file.type : (EXT_MIME[ext] ?? file.type);
+  if (!ALLOWED_UPLOAD.test(mime)) return c.json({ error: `Skráartegundin er ekki leyfð (${ext ? '.' + ext : 'óþekkt'}). Leyfðar eru myndir, PDF, Word, Excel og PowerPoint.` }, 400);
   const d = new Date();
   const safe = slugify(file.name.replace(/\.[^.]+$/, '')) + (file.name.match(/\.[a-zA-Z0-9]+$/)?.[0].toLowerCase() ?? '');
   const key = `uploads/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${randomId(6)}-${safe}`;

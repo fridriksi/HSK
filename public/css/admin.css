@@ -102,7 +102,10 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 .upload-field .preview { max-width: 220px; max-height: 140px; object-fit: contain; border: 1px solid var(--line); border-radius: 4px; background: var(--tint); }
 .upload-row { display: flex; gap: 6px; }
 .upload-row input[type=text] { flex: 1; min-width: 0; }
-.upload-field.busy { opacity: .6; pointer-events: none; }
+.upload-field.busy .upload-row { opacity: .6; pointer-events: none; }
+.upload-status { display: block; margin-top: 6px; color: var(--muted); }
+.upload-status.ok { color: var(--ok); }
+.upload-status.err { color: var(--danger); font-weight: 600; }
 
 .upload-drop { border: 2px dashed #b9c4dc; border-radius: 6px; padding: 18px; text-align: center; background: #fff; margin: 12px 0 18px; }
 .upload-drop.over { border-color: var(--blue); background: var(--tint); }
