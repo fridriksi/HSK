@@ -971,10 +971,15 @@
   const form = document.querySelector('form.edit-form');
   if (form) {
     let dirty = false;
+    let saving = false;
     form.addEventListener('input', () => { dirty = true; });
     window.tinymce?.on?.('AddEditor', ({ editor }) => editor.on('change', () => { dirty = true; }));
-    form.addEventListener('submit', () => { dirty = false; });
-    window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    // Vistun: ritillinn getur merkt breytingu um leið og hann skrifar textann í formið, svo vistun er merkt sérstaklega
+    // (þegar formið er í raun sent) og þá er aldrei varað við.
+    form.addEventListener('formdata', () => { saving = true; });
+    window.addEventListener('submit', (e) => { if (e.target === form) setTimeout(() => { if (!e.defaultPrevented) saving = true; }); }, true);
+    window.addEventListener('beforeunload', (e) => { if (dirty && !saving) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('pageshow', () => { saving = false; });
   }
 })();
 
