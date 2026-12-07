@@ -47,6 +47,7 @@ Samanburður á síðunni *Saga héraðsmeta HSK í frjálsíþróttum* og metas
 - [ ] „Mán Snær Benediktssson“ (sagan) / „Máni Snær Benediktsson“ (metaskrá), 1500 m hindrunarhlaup 2016.
 - [ ] „Soffía Gestsdóttir“ (sagan) / „Soffía Rósa Gestsdóttir“ (metaskrá), kúluvarp 1986.
 - [ ] „Sigríður Anna Guðjónsd.“ (sagan) / „Sigríður Anna Guðjónsdóttir“ (metaskrá), þrístökk 1997.
+- [ ] „María Ben Ólafsdótir“ / „María Ben Ólafsdóttir“: 200 m hlaup, 62,93, Selfoss, 23. ágúst 2026, konur 50–54 ára. Metaskrá öldunga utanhúss 2026 er með metið á tveimur blöðum: „50-54“ (stafsett *Ólafsdótir*, vantar t) og „HSK met 2026“ (*Ólafsdóttir*). Vegna villunnar birtist metið tvisvar sem gilt met á vefnum. Leiðrétta þarf nafnið á blaðinu „50-54“ í Excel-skránni.
 
 ### Greinar sem eru aðeins í sögunni (ekki í metaskránni)
 
