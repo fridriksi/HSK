@@ -17,3 +17,7 @@ Vinnustundir eru skráðar í https://claude.ai/artifact/7A9p43iC6jBcpgngCAci98 
 ## Opnun á hsk.is
 
 Áður en vefurinn er tengdur léninu hsk.is: fara eftir `docs/opnun-dns.md`. Þar stendur hvaða DNS-færslur breytast og hverjar má aldrei snerta, því pósturinn er hjá Microsoft 365.
+
+## Misræmi í gögnum HSK
+
+Misræmi sem HSK þarf að staðfesta (lög og samþykktir, héraðsmet o.fl.) er skráð í `docs/misraemi-til-skodunar.md`. Bættu við nýju misræmi sem finnst og merktu við það sem HSK staðfestir. Gögnum er ekki breytt á vefnum nema HSK staðfesti.

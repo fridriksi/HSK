@@ -1,0 +1,58 @@
+# Misræmi sem HSK þarf að fara yfir og staðfesta
+
+Atriði sem fundust við vinnslu nýja vefsins, þar sem heimildir HSK stangast á. Vefurinn birtir gögnin eins og þau eru skráð. Leiðrétting fer fram á upprunastað: í metaskránni (Excel), á síðunni *Saga héraðsmeta HSK í frjálsíþróttum* eða í lögunum. Merktu við hvert atriði þegar það hefur verið staðfest eða leiðrétt.
+
+Síðast uppfært: 7. desember 2026.
+
+## Lög og samþykktir
+
+- [ ] **Skattur aðildarfélaga: aldursmark.** Samkvæmt 6. gr. laga HSK er greiddur skattur „fyrir hvern skattskyldan félagsmann, 7 ára og eldri“. Tillaga nr. 12 á 104. héraðsþingi (Borg, 26. mars 2026) miðar hins vegar við „175 kr. á félaga 18 ára og eldri“. Fjárhagstölurnar passa við 18 ára og eldri: skatturinn 2025 var 2.859.150 kr., sem jafngildir um 16.300 skattskyldum af um 23.100 félagsmönnum. *Laganefnd eða næsta þing þarf að samræma lögin og framkvæmdina.* Vefurinn notar 18 ára; aldursmarkinu má breyta undir **Skil félaga**.
+
+## Héraðsmet: saga héraðsmeta og metaskrá stangast á
+
+Samanburður á síðunni *Saga héraðsmeta HSK í frjálsíþróttum* og metaskránni utanhúss. Metaskráin ræður hvað telst gildandi met á vefnum.
+
+### Líklega röng eða ófullgerð gögn
+
+- [ ] **4×400 m boðhlaup kvenna.** Í sögunni er aðeins ein lína: 4:28,0 mín., Sveit Selfoss, 21. júlí 1991. Metaskráin er með 4:00,8, Sveit HSK, 27. júlí 1987. Hraðara met er eldra, svo sögulínan er líklega röng (ártal?) eða söguna vantar línur.
+- [ ] **Lóðkast kvenna.** Í sögunni heitir greinin „Lóðkast (8 kg)“ og þar eru köst Thelmu Bjarkar Einarsdóttur 9. sept. 2016 (12,98 og 13,53). Í metaskránni eru sömu köst skráð sem „Lóðkast (9,08 kg)“ en „Lóðkast (8 kg) rétt þyngd“ er 12,80 (4. sept. 2015). Hvaða þyngd er rétt?
+- [ ] **Tugþraut karla, Þráinn Hafsteinsson, 11. maí 1983, Lexington.** Sagan: 7592 stig (*Íslandsmet). Metaskrá: 7724 stig. Er munurinn vegna breyttrar stigatöflu? Skrá ætti það í athugasemd.
+- [ ] **Sjöþraut kvenna, Birgitta Guðjónsdóttir, 21. júní 1985.** Í sögunni stendur „520432stig“ (líklega 5204 stig með rangri tölu fyrir aftan). Metaskrá: 5204.
+- [ ] **Fimmtarþraut kvenna, Þuríður Jónsdóttir.** Sagan endar á 3372 stigum, 5. júlí 1968. Metaskrá: 3568 stig, 31. ágúst 1968. Söguna vantar líklega nýjasta metið.
+- [ ] **2000 m hlaup kvenna, Ásta Dís Ingimarsdóttir, 19. júní 2022.** Sagan: 7:26,60. Metaskrá: 7:25,60.
+- [ ] **5 km götuhlaup karla, Kristinn Þór Kristinsson, 20. apríl 2017.** Í sögunni stendur „15,55“ en á að vera „15:55“ (mínútur).
+
+### Sagan er á eftir metaskránni (nýrri met vantar í söguna)
+
+- [ ] **10 km götuhlaup karla.** Sagan: 33:59, Már Hermannsson, 22. ág. 1993. Metaskrá: 34:18, Már Hermannsson, 22. júní 1994. Athugið: tíminn í metaskránni er *lakari* en í sögunni, en dagsetningin nýrri.
+- [ ] **Laugavegurinn karla.** Sagan endar á „5:39,54 klst.“, Stefán Þór Hólmgeirsson, 16. júlí 2011. Metaskrá: „5;23,50“, Arnar Þór Ingólfsson, 12. júlí 2025. Ritháttur tímanna er líka ósamræmdur.
+- [ ] **4×80 m boðhlaup kvenna.** Sagan endar á 45,6, HSK, 3. júlí 1955. Metaskrá: 44,3, Sveit Hrunamanna, 8. júlí 1951. Tímarnir og ártölin passa ekki saman.
+
+### Dagsetningar sem munar degi eða mánuðum
+
+- [ ] **110 m grindahlaup karla, Ólafur Guðmundsson, 14,3.** Sagan: 14. júlí 1996. Metaskrá: 13. júlí 1996.
+- [ ] **300 m hlaup karla, Ólafur Guðmundsson, 35,45.** Sagan: 14. maí 1994. Metaskrá: 14. júlí 1994.
+- [ ] **400 m grindahlaup karla, Unnsteinn Grétarsson, 54,50.** Sagan: 16. ág. 1997. Metaskrá: 15. ág. 1997.
+- [ ] **Langstökk kvenna, Ingibjörg Ívarsdóttir, 5,86.** Sagan: 7. júlí 1985. Metaskrá: 6. júlí 1985.
+
+### Villur í metaskránni (Excel)
+
+- [ ] Tímar með semíkommu í stað tvípunkts, t.d. „3;52,91“, „14;38,90“, „1;58,58“. Vefurinn les þá rétt, en betra er að laga þá.
+- [ ] **Stangarstökk karla, Auðunn Guðjónsson, 1991.** Stendur „4;50“ en á að vera „4,50“ (metrar).
+- [ ] **Maraþon kvenna, Borghildur Valgeirsdóttir, 2018.** Stendur „3;13:16“ en á að vera „3:13:16“.
+- [ ] **5000 m hlaup karla, Már Hermannsson.** Dagsetningin er „17.06,1992“ (komma í stað punkts), svo vefurinn les hana ekki sem dagsetningu.
+
+### Nöfn stafsett á tvo vegu
+
+- [ ] „Mán Snær Benediktssson“ (sagan) / „Máni Snær Benediktsson“ (metaskrá), 1500 m hindrunarhlaup 2016.
+- [ ] „Soffía Gestsdóttir“ (sagan) / „Soffía Rósa Gestsdóttir“ (metaskrá), kúluvarp 1986.
+- [ ] „Sigríður Anna Guðjónsd.“ (sagan) / „Sigríður Anna Guðjónsdóttir“ (metaskrá), þrístökk 1997.
+
+### Greinar sem eru aðeins í sögunni (ekki í metaskránni)
+
+Þessar greinar eru ekki í metaskránni, svo síðasta línan í sögunni birtist sem gildandi met. Staðfesta þarf hvort það sé rétt eða hvort bæta eigi greinunum í metaskrána.
+
+- [ ] 400 m grindahlaup kvenna: 59,62, Fjóla Signý Hannesdóttir, 15. júlí 2012. Í metaskránni er aðeins „400 m grindahlaup (76,2 cm)“. Er þetta sama greinin?
+- [ ] Spjótkast kvenna, eldra spjót: 53,86, Vigdís Guðjónsdóttir, 2. maí 1998.
+- [ ] 5×80 m boðhlaup kvenna: 59,3, HSK, 30. júní 1957.
+- [ ] 4×400 m boðhlaup, blönduð sveit: 4:34,13, Sveit HSK/Selfoss, 23. júní 2024.
