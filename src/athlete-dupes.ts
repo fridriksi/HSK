@@ -132,3 +132,31 @@ export function findDupes(keys: DupeKey[], dismissed: Set<string>): DupePair[] {
   const order: DupeReason[] = ['stytt', 'millinafn', 'rithattur'];
   return [...found.values()].sort((p, q) => order.indexOf(p.reason) - order.indexOf(q.reason) || p.a.name.localeCompare(q.a.name, 'is'));
 }
+
+export type DupeGroup = { members: DupeKey[]; pairs: DupePair[]; keep: string; reasons: DupeReason[] };
+
+/** Pör sem tengjast (A–B, B–C …) mynda hóp sem má sameina í einu lagi. `keep` er fyllsta nafnið:
+ *  það sem flestar hinna nafnamyndanna eru styttar myndir af, svo það sem kemur oftast fyrir, svo lengsti lykillinn. */
+export function groupDupes(pairs: DupePair[]): DupeGroup[] {
+  const parent = new Map<string, string>();
+  const find = (k: string): string => { let r = k; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(k, r); return r; };
+  const byKey = new Map<string, DupeKey>();
+  for (const p of pairs) for (const k of [p.a, p.b]) if (!parent.has(k.key)) { parent.set(k.key, k.key); byKey.set(k.key, k); }
+  for (const p of pairs) { const x = find(p.a.key), y = find(p.b.key); if (x !== y) parent.set(x, y); }
+  const groups = new Map<string, DupeGroup>();
+  for (const p of pairs) {
+    const r = find(p.a.key);
+    const g = groups.get(r) ?? { members: [], pairs: [], keep: '', reasons: [] };
+    g.pairs.push(p);
+    for (const k of [p.a, p.b]) if (!g.members.some((m) => m.key === k.key)) g.members.push(k);
+    if (!g.reasons.includes(p.reason)) g.reasons.push(p.reason);
+    groups.set(r, g);
+  }
+  const meets = (k: DupeKey) => (k.rids ? k.rids.split(',').length : 0);
+  for (const g of groups.values()) {
+    const score = (k: DupeKey) => g.members.filter((m) => isShortForm(m.key, k.key)).length;
+    g.members.sort((x, y) => score(y) - score(x) || meets(y) - meets(x) || y.key.length - x.key.length || x.name.localeCompare(y.name, 'is'));
+    g.keep = g.members[0].key;
+  }
+  return [...groups.values()];
+}

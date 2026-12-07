@@ -663,3 +663,8 @@ form.inline { display: inline; }
 .dupe-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .dupe-actions form.inline { margin: 0; }
 .tbl.dupes td { vertical-align: top; }
+.dupe-group-head { margin: 0 0 8px; font-size: .92rem; color: var(--muted); }
+.dupe-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dupe-members li { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 14px; align-items: start; }
+.dupe-members .check { white-space: nowrap; margin-top: 2px; }
+.tbl.dupes td .pill + .pill { margin-top: 4px; }

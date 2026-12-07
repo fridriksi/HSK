@@ -26,7 +26,7 @@ import { MAX_RECORD_FILE, uploadedRecordKey, validateRecordSheets } from '../rec
 import { asset } from '../static';
 import { samskiptiRoutes } from './samskipti';
 import { athleteParts, nameKey, preToTables, refreshEntries, stripKennitolur } from '../result-entries';
-import { type DupeKey, type DupeReason, DUPE_REASONS, findDupes, isShortForm } from '../athlete-dupes';
+import { type DupeKey, type DupeReason, DUPE_REASONS, findDupes, groupDupes, isShortForm } from '../athlete-dupes';
 import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFrom, setDetails, setHidden, unmergeAthlete } from '../athletes';
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
@@ -1036,12 +1036,12 @@ app.get('/keppendur', async (c) => {
        FROM result_entries e JOIN results r ON r.id = e.result_id WHERE e.kind = 'person' AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key`);
     const dismissed = new Set((await all<{ k: string }>(db, "SELECT key_a || '|' || key_b AS k FROM athlete_not_dupes")).map((r) => r.k));
     const reason = (c.req.query('tegund') || '') as DupeReason | '';
-    const allPairs = findDupes(keys, dismissed);
+    const allGroups = groupDupes(findDupes(keys, dismissed));
     const counts = new Map<string, number>();
-    for (const p of allPairs) counts.set(p.reason, (counts.get(p.reason) ?? 0) + 1);
-    const pairs = reason ? allPairs.filter((p) => p.reason === reason) : allPairs;
+    for (const g of allGroups) for (const r of g.reasons) counts.set(r, (counts.get(r) ?? 0) + 1);
+    const groups = reason ? allGroups.filter((g) => g.reasons.includes(reason)) : allGroups;
     const PER = 50;
-    const pages = Math.max(1, Math.ceil(pairs.length / PER));
+    const pages = Math.max(1, Math.ceil(groups.length / PER));
     const cur = Math.min(pages, Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1));
     const clubNames = new Map((await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs')).map((r) => [String(r.id), r.name]));
     const nmeets = (k: DupeKey) => (k.rids ? k.rids.split(',').length : 0);
@@ -1068,15 +1068,52 @@ app.get('/keppendur', async (c) => {
         <p class="muted">Nafnamyndir sem gætu verið sami keppandinn: stytt nafn, líkur ritháttur eða millinafn sem vantar. Nöfn sem kepptu á sama móti eru ekki talin með,
           og í rithætti og millinöfnum þurfa keppendurnir að eiga félag eða grein sameiginlega og hafa keppt á svipuðum tíma. Við sameiningu heldur fulla nafnið sér og slóð þess.</p>
         <nav class="chips">
-          <a href={qs({ tegund: '' })} class={!reason ? 'on' : ''}>Allt ({allPairs.length})</a>
+          <a href={qs({ tegund: '' })} class={!reason ? 'on' : ''}>Allt ({allGroups.length})</a>
           {(Object.keys(DUPE_REASONS) as DupeReason[]).map((r) => <a href={qs({ tegund: r })} class={reason === r ? 'on' : ''}>{DUPE_REASONS[r]} ({counts.get(r) ?? 0})</a>)}
         </nav>
-        {pairs.length === 0
+        {groups.length === 0
           ? <p class="muted">Engar mögulegar tvískráningar fundust.</p>
           : <table class="tbl dupes" data-no-sort>
             <thead><tr><th>Nafnamynd</th><th>Nafnamynd</th><th>Ástæða</th><th></th></tr></thead>
-            <tbody>{pairs.slice((cur - 1) * PER, cur * PER).map((p) => {
-              const short = isShortForm(p.a.key, p.b.key) ? p.a : isShortForm(p.b.key, p.a.key) ? p.b : null;
+            <tbody>{groups.slice((cur - 1) * PER, cur * PER).map((g) => {
+              const reasons = <>{g.reasons.map((r) => <span class="pill">{DUPE_REASONS[r]}</span>)}</>;
+              const dismiss = (
+                <form method="post" action="/stjorn/keppendur-tviskraning" class="inline">
+                  {g.pairs.map((p) => <input type="hidden" name="pair" value={`${p.a.key}|${p.b.key}`} />)}
+                  <input type="hidden" name="back" value={back} />
+                  <button class="btn small ghost" name="action" value="dismiss">Ekki tvískráning</button>
+                </form>
+              );
+              if (g.members.length > 2) {
+                // Hópur: fleiri en tvær nafnamyndir sem tengjast. Sameinað í einu lagi undir því nafni sem er valið.
+                const keepKeyG = g.keep;
+                const linked = (m: DupeKey) => m.key === keepKeyG || isShortForm(m.key, keepKeyG) || g.pairs.some((p) => (p.a.key === m.key && p.b.key === keepKeyG) || (p.b.key === m.key && p.a.key === keepKeyG));
+                const fid = 'grp-' + keepKeyG;
+                return (
+                  <tr class="dupe-group">
+                    <td colspan={2}>
+                      <p class="dupe-group-head">{g.members.length} nafnamyndir sem tengjast. Veldu nafnið sem heldur sér og hakaðu við þær sem á að sameina við það.</p>
+                      <ul class="dupe-members">{g.members.map((m) => (
+                        <li>
+                          <label class="check small"><input type="radio" name="keep" value={m.key} form={fid} checked={m.key === keepKeyG} /> Halda</label>
+                          <label class="check small"><input type="checkbox" name="member" value={m.key} form={fid} checked={linked(m)} /> Sameina</label>
+                          {side(m)}
+                        </li>
+                      ))}</ul>
+                    </td>
+                    <td>{reasons}</td>
+                    <td class="dupe-actions">
+                      <form method="post" action="/stjorn/keppendur-tviskraning" class="inline" id={fid}>
+                        <input type="hidden" name="back" value={back} />
+                        <button class="btn small" name="action" value="merge-group">Sameina valin</button>
+                      </form>
+                      {dismiss}
+                    </td>
+                  </tr>
+                );
+              }
+              const [pa, pb] = g.members;
+              const short = isShortForm(pa.key, pb.key) ? pa : isShortForm(pb.key, pa.key) ? pb : null;
               const btn = (keep: DupeKey, lose: DupeKey, label: string) => (
                 <form method="post" action="/stjorn/keppendur-tviskraning" class="inline">
                   <input type="hidden" name="from" value={lose.key} /><input type="hidden" name="into" value={keep.key} /><input type="hidden" name="back" value={back} />
@@ -1085,16 +1122,13 @@ app.get('/keppendur', async (c) => {
               );
               return (
                 <tr>
-                  <td>{side(p.a)}</td><td>{side(p.b)}</td>
-                  <td><span class="pill">{DUPE_REASONS[p.reason]}</span></td>
+                  <td>{side(pa)}</td><td>{side(pb)}</td>
+                  <td>{reasons}</td>
                   <td class="dupe-actions">
                     {short
-                      ? btn(short === p.a ? p.b : p.a, short, 'Sameina')
-                      : <>{btn(p.a, p.b, `Sameina undir „${p.a.name}“`)}{btn(p.b, p.a, `Sameina undir „${p.b.name}“`)}</>}
-                    <form method="post" action="/stjorn/keppendur-tviskraning" class="inline">
-                      <input type="hidden" name="from" value={p.a.key} /><input type="hidden" name="into" value={p.b.key} /><input type="hidden" name="back" value={back} />
-                      <button class="btn small ghost" name="action" value="dismiss">Ekki tvískráning</button>
-                    </form>
+                      ? btn(short === pa ? pb : pa, short, 'Sameina')
+                      : <>{btn(pa, pb, `Sameina undir „${pa.name}“`)}{btn(pb, pa, `Sameina undir „${pb.name}“`)}</>}
+                    {dismiss}
                   </td>
                 </tr>
               );
@@ -1235,11 +1269,25 @@ app.post('/keppendur-tviskraning', async (c) => {
   let back = String(f.get('back') || '');
   if (!back.startsWith('/stjorn/keppendur')) back = '/stjorn/keppendur?flipi=tviskraning';
   const sep = back.includes('?') ? '&' : '?';
-  if (f.get('action') === 'dismiss' && from && into && from !== into) {
-    const [a, b] = from < into ? [from, into] : [into, from];
-    await run(db, 'INSERT OR IGNORE INTO athlete_not_dupes (key_a, key_b, created_by) VALUES (?, ?, ?)', a, b, by);
-    await logRevision(db, 'athlete', 0, user.id, 'ekki-tviskraning', { a, b });
+  if (f.get('action') === 'dismiss') {
+    const pairs = f.getAll('pair').map(String).map((p) => p.split('|')).filter((p) => p.length === 2 && p[0] && p[1] && p[0] !== p[1]);
+    if (from && into && from !== into) pairs.push([from, into]);
+    for (const [x, y] of pairs) {
+      const [a, b] = x < y ? [x, y] : [y, x];
+      await run(db, 'INSERT OR IGNORE INTO athlete_not_dupes (key_a, key_b, created_by) VALUES (?, ?, ?)', a, b, by);
+    }
+    if (pairs.length) await logRevision(db, 'athlete', 0, user.id, 'ekki-tviskraning', { pairs });
     return c.redirect(back + sep + 'm=ekki');
+  }
+  if (f.get('action') === 'merge-group') {
+    const keepK = String(f.get('keep') || '');
+    const members = [...new Set(f.getAll('member').map(String))].filter((m) => m && m !== keepK);
+    if (!keepK || !members.length) return c.redirect(back);
+    for (const m of members) {
+      const { error, keep } = await mergeAthlete(db, m, keepK, by);
+      if (!error) await logRevision(db, 'athlete', 0, user.id, 'sameina', { from: m, into: keepK, keep });
+    }
+    return c.redirect(back + sep + 'm=sameinad');
   }
   if (f.get('action') === 'merge') {
     const { error, keep } = await mergeAthlete(db, from, into, by);
