@@ -292,6 +292,16 @@ const AdBanner = ({ ad }: { ad: Ad }) => (
 
 // ---------- Fréttir ----------
 
+// Deilihnappar: Facebook, afrita tengil og (í síma) deiliglugga tækisins
+const ShareBar = ({ url, title }: { url: string; title: string }) => (
+  <div class="share-bar" data-share-url={url} data-share-title={title}>
+    <span class="share-label">Deila</span>
+    <a class="btn ghost small" href={'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)} target="_blank" rel="noopener" data-share-fb><Icon name="facebook" />Facebook</a>
+    <button type="button" class="btn ghost small" data-share-copy><Icon name="link" /><span>Afrita tengil</span></button>
+    <button type="button" class="btn ghost small" data-share-native hidden><Icon name="share" />Deila…</button>
+  </div>
+);
+
 app.get('/frett/:slug', async (c) => {
   const n = await one<NewsRow & { id: number; club_name: string | null; album_slug: string | null; ev_id: number | null; ev_title: string | null; ev_start: string | null; ev_location: string | null; ev_kind: string | null }>(c.env.DB,
     `SELECT n.*, cl.name AS club_name, a.slug AS album_slug, ev.id AS ev_id, ev.title AS ev_title, ev.starts_at AS ev_start, ev.location AS ev_location, ev.kind AS ev_kind
@@ -318,6 +328,7 @@ app.get('/frett/:slug', async (c) => {
           <span>{dateLong(n.ev_start)}{n.ev_location && ` · ${n.ev_location}`}</span>
         </a>}
         {n.album_slug && <p><a class="btn" href={'/album/' + n.album_slug}>Skoða myndir<Icon name="chevronRight" /></a></p>}
+        <ShareBar url={new URL('/frett/' + n.slug, c.req.url).href} title={n.title} />
         <p><a href={(await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })).path}><Icon name="chevronLeft" />Allar fréttir</a></p>
       </div>
     </article>

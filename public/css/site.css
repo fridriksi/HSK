@@ -666,3 +666,9 @@ details.record[open] { padding-bottom: 12px; }
   .prose table:not([class]) td, .prose table:not([class]) th { padding: 6px 8px; }
 
 }
+
+/* Deilihnappar */
+.share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 28px 0 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.share-label { font-weight: 600; color: var(--muted); margin-right: 4px; }
+.share-bar .btn { gap: 6px; }
+.share-bar .btn .icon { width: 1.3em; height: 1.3em; margin-right: 0; }

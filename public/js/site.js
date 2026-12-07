@@ -198,3 +198,23 @@ const fmtKr = (el) => {
 };
 document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('input[data-kr]')) fmtKr(e.target); }, true);
 document.querySelectorAll('input[data-kr]').forEach(fmtKr);
+
+// Deilihnappar á fréttum
+document.querySelectorAll('.share-bar').forEach((bar) => {
+  const url = bar.dataset.shareUrl, title = bar.dataset.shareTitle;
+  bar.querySelector('[data-share-fb]')?.addEventListener('click', (e) => {
+    const w = window.open(e.currentTarget.href, 'fbshare', 'width=640,height=560,noopener=no');
+    if (w) e.preventDefault();
+  });
+  const copy = bar.querySelector('[data-share-copy]');
+  copy?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(url); } catch { window.prompt('Afritaðu tengilinn:', url); return; }
+    const label = copy.querySelector('span'); const old = label.textContent;
+    label.textContent = 'Tengill afritaður'; setTimeout(() => { label.textContent = old; }, 2000);
+  });
+  const nat = bar.querySelector('[data-share-native]');
+  if (nat && navigator.share && matchMedia('(pointer: coarse)').matches) {
+    nat.hidden = false;
+    nat.addEventListener('click', () => navigator.share({ title, url }).catch(() => {}));
+  }
+});
