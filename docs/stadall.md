@@ -8,12 +8,13 @@ Allir litir eru breytur á `:root`, með sömu nöfnum og gildum í `site.css` o
 
 **Vörumerki og texti**
 
-Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möppunni á Google Drive): Pantone 286 og Pantone 485, hér með opinberum sRGB-gildum Pantone. Merkið (`public/img/hsk-merki.svg`) notar sömu gildi. Villur og eyðing nota `--danger`, ekki `--brand-red`. Guli búningaliturinn er ekki kominn inn; honum verður bætt við þegar litanúmer liggur fyrir.
+Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möppunni á Google Drive): Pantone 286 og Pantone 485, hér með opinberum sRGB-gildum Pantone. Merkið (`public/img/hsk-merki.svg`) notar sömu gildi. Villur og eyðing nota `--danger`, ekki `--brand-red`. Guli búningaliturinn (`--brand-yellow`) er mældur af mynd af nýju HSK-treyjunum (JAKO, 2026) og er nálægt Pantone 116 C. Hann verður leiðréttur ef opinbert litanúmer kemur.
 
 | Breyta | Gildi | Notkun |
 |---|---|---|
 | `--blue` | `#0033a0` | aðallitur (HSK-blár, Pantone 286): hnappar, tenglar, tákn, valið atriði |
 | `--brand-red` | `#da291c` | HSK-rauður (Pantone 485): aðeins í merki og vörumerkjaefni, aldrei fyrir villur |
+| `--brand-yellow` | `#fad114` | HSK-gulur (búningalitur): aðeins sem áhersla **á bláum grunni** (andstæða 7,2:1). Aldrei texti eða tákn á hvítu (1,5:1); á gulum grunni er texti `--ink` |
 | `--blue-dark` | `#001b6e` | hover á hnöppum |
 | `--blue-2` | `#1f4fc4` | fókushringur (`:focus-visible`) |
 | `--ink` | `#16203f` | meginmál og fyrirsagnir |

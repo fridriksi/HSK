@@ -7,7 +7,7 @@
   --warn-bg: #fff1d6; --warn-tint: #fffaf0; --warn-line: #f0c36b;
   --danger-bg: #fdecec; --danger-line: #f5c2c2;
   --on-dark: #dfe6fb; --on-dark-muted: #aebde8;
-  --blue: #0033a0; --brand-red: #da291c; --blue-2: #1f4fc4; --blue-dark: #001b6e; --danger: #c00000; --ink: #16203f; --muted: #5b6582;
+  --blue: #0033a0; --brand-red: #da291c; --brand-yellow: #fad114; --blue-2: #1f4fc4; --blue-dark: #001b6e; --danger: #c00000; --ink: #16203f; --muted: #5b6582;
   --line: #e3e8f2; --tint: #f2f5fb; --bg: #f6f8fc; --ok: #0a7a3e; --warn: #a15c00;
   --h-page: 1.7rem; --h-section: 1.15rem; --h-sub: 1rem;
   --display: "Archivo", "Helvetica Neue", Arial, sans-serif; --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
