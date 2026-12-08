@@ -2926,8 +2926,8 @@ app.get('/:type', async (c) => {
       ) : (
         <div class="title-row"><h1>{t.label}</h1><a class="btn" href={`/stjorn/${t.key}/nytt`}>{isStaff(user) ? `Skrá ${t.singular}` : `Senda inn ${t.singular}`}</a></div>
       )}
-      <form method="get" class={t.filters ? 'toolbar filter-bar' : 'toolbar'}>
-        {t.filters ? <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Leita…" /></div> : <input name="q" type="search" value={q} placeholder="Leita…" aria-label="Leita" />}
+      <form method="get" class="toolbar filter-bar" role="search">
+        <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Leita…" /></div>
         {(t.filters ?? []).map((fl) => (
           <div class="fb-field"><label for={'tb-' + fl.field}>{fl.label}</label>
             <select id={'tb-' + fl.field} name={fl.field} data-autosubmit>
@@ -2937,11 +2937,13 @@ app.get('/:type', async (c) => {
           </div>
         ))}
         {t.status && (
-          <select name="stada" aria-label="Staða">
-            <option value="">Allar stöður</option>
-            {Object.entries(STATUS_LABELS).map(([k, l]) => <option value={k} selected={k === status}>{l}</option>)}
-            {(t.table === 'events' || t.table === 'news') && <option value="tvitekid" selected={status === 'tvitekid'}>Tvítekið (falið)</option>}
-          </select>
+          <div class="fb-field"><label for="tb-stada">Staða</label>
+            <select id="tb-stada" name="stada" data-autosubmit>
+              <option value="">Allar stöður</option>
+              {Object.entries(STATUS_LABELS).map(([k, l]) => <option value={k} selected={k === status}>{l}</option>)}
+              {(t.table === 'events' || t.table === 'news') && <option value="tvitekid" selected={status === 'tvitekid'}>Tvítekið (falið)</option>}
+            </select>
+          </div>
         )}
         <button class="btn small">Sía</button>
       </form>

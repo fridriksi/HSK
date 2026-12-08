@@ -834,12 +834,12 @@ form.inline { display: inline; }
 
 /* Reitir í formum sem eru skrifaðir sem <label>Texti<input></label>: sama útlit og .field alls staðar
    (fyrirsögn fyrir ofan, fullbreiður reitur, sömu rammar). Nota þessa klasa á ný form í stað eigin stíla. */
-:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) label:not(.check) {
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form, .kt-panel) label:not(.check) {
   display: grid; gap: 5px; align-content: start; min-width: 0; font-weight: 700; font-size: .92rem; }
-:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) label:not(.check) > span { font: inherit; }
-:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea) {
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form, .kt-panel) label:not(.check) > span { font: inherit; }
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form, .kt-panel) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea) {
   width: 100%; padding: 9px 11px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; font-weight: 400; font-size: 1rem; background: #fff; color: inherit; }
-:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) :is(input, select, textarea):focus { border-color: var(--blue); outline: 2px solid rgba(1, 39, 154, .15); }
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form, .kt-panel) :is(input, select, textarea):focus { border-color: var(--blue); outline: 2px solid rgba(1, 39, 154, .15); }
 :is(.mot-new, .mot-settings, .mot-ev-settings, .mot-off-form, .mis-form) > .btn, .mot-inline .btn { justify-self: start; }
 .mot-new { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; max-width: 860px; margin-top: 14px; }
 .mot-new > :is(.check, .help, .btn) { grid-column: 1 / -1; }
@@ -857,3 +857,18 @@ form.inline { display: inline; }
 .mot-add[open] > summary { margin-bottom: 10px; }
 .mot-add select { width: min(100%, 420px); margin-right: 8px; }
 .mot-ev-settings input[type=checkbox] { width: 18px !important; height: 18px; accent-color: var(--blue); }
+
+/* Samræmdir reitir alls staðar í vefumsjón. Staðall: rammi #cdd5e4, 4px horn, hvítur grunnur, letur 1rem.
+   Venjulegir reitir: bil 9px 11px. Síunarstikur og þéttar raðir (myndir): bil 7px 10px, 40px há. */
+.ai-fill textarea, .fb-field input, .fb-field select, .board-row input, .board-row select, .del-row input {
+  width: 100%; padding: 9px 11px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; font-size: 1rem; font-weight: 400; background: #fff; color: var(--ink, #16203f); box-sizing: border-box; }
+.ai-fill textarea { display: block; margin: 8px 0; resize: vertical; }
+.toolbar input, .toolbar select, .filter-bar input, .filter-bar select, .record-catalogue-form input, .record-catalogue-form select {
+  min-height: 40px; padding: 7px 10px; border: 1px solid #cdd5e4; border-radius: 4px; background: #fff; font: inherit; font-size: 1rem; }
+.photo-caption, .photo-order input { border-color: #cdd5e4; }
+:is(.ai-fill textarea, .fb-field input, .fb-field select, .board-row input, .board-row select, .del-row input, .toolbar input, .toolbar select, .record-catalogue-form input, .record-catalogue-form select):focus {
+  border-color: var(--blue); outline: 2px solid rgba(1, 39, 154, .15); }
+/* Fyrirsagnir reita í endurteknum línum (stjórn, þingfulltrúar) eins og í öðrum formum */
+.board-row label, .del-row label { font-size: .92rem; font-weight: 700; color: var(--ink, #16203f); gap: 5px; }
+.del-n { padding-bottom: 11px; }
+.kt-panel .mot-row { align-items: flex-end; }
