@@ -778,9 +778,14 @@ try {
   const delRows = await club.locator('input[name=main_name]').count();
   await club.locator('input[name=main_name]').nth(0).fill(`Fulltrúi Eitt ${stamp}`);
   await club.locator('input[name=main_name]').nth(1).fill(`Fulltrúi Tvö ${stamp}`);
+  // Kennitala fyrsta fulltrúans (gild, slembin); sá seinni fær enga og birtist sem „vantar“
+  const dkt = (() => { for (;;) { const d = String(1 + Math.floor(Math.random() * 28)).padStart(2, '0'), m = String(1 + Math.floor(Math.random() * 12)).padStart(2, '0'); const b = d + m + '85' + String(20 + Math.floor(Math.random() * 79)); const sum = [3, 2, 7, 6, 5, 4, 3, 2].reduce((t, w, j) => t + w * Number(b[j]), 0); let k = 11 - (sum % 11); if (k === 11) k = 0; if (k < 10) return b + k + '9'; } })();
+  await club.locator('input[name=main_kt]').nth(0).fill(dkt);
   await club.locator('input[name=alt_name]').nth(0).fill(`Varamaður ${stamp}`);
   await Promise.all([club.waitForURL(/thing\?m=vistad/), club.click('button:has-text("Vista kjörbréf")')]);
   ok(delRows === 5 && await club.locator(`input[name=main_name][value="Fulltrúi Tvö ${stamp}"]`).count() === 1, 'Formaður skráir kjörbréf: kvóti 5 fulltrúar úr skilum ársins á undan');
+  ok(!(await club.content()).includes(dkt) && /^Skráð \(f\. \d\d\.\d\d\.1985\)$/.test(await club.locator('input[name=main_kt]').nth(0).getAttribute('placeholder')), 'Kjörbréf: kennitala vistuð, formaður sér aðeins fæðingardag');
+  ok((await club.locator('.flash.err').allTextContents()).some((t) => t.includes(`Kennitölu vantar fyrir: Fulltrúi Tvö ${stamp}`)), 'Kjörbréf: bent á fulltrúa sem vantar kennitölu');
   await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar`);
   const thingRow = admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"])`);
   await thingRow.locator('label:has-text("Fulltrúi Eitt") input').check();

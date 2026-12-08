@@ -14,6 +14,7 @@ import {
   randomToken, relayClub, rulesOf, REGLUGERD, regEvents, entryProblem, awardsTopAthletes,
 } from '../mot-data';
 import { EntryForm, addToEvent, saveEventForm } from '../views/mot-entry';
+import { resolvePerson } from '../persons';
 import { EventResults, TeamTableView } from '../views/mot-results';
 import { asset } from '../static';
 
@@ -23,7 +24,7 @@ const isStaff = (u: User) => u.role === 'admin' || u.role === 'editor';
 const canManage = (c: Context<AppEnv>) => { const u = c.get('user')!; return isStaff(u) || !!u.areas?.includes('mot'); };
 const regOpen = (m: Meet) => m.status === 'skraning' && (!m.reg_deadline || today() <= m.reg_deadline);
 const outdoor = (m: Meet) => !m.indoor;
-const dmy = (d: string) => d ? d.split('-').reverse().join('.') : '';
+const dmy = (d: string | null | undefined) => d ? d.split('-').reverse().join('.') : '';
 const meetDates = (m: Meet) => m.end_date && m.end_date !== m.start_date ? `${dmy(m.start_date)}–${dmy(m.end_date)}` : dmy(m.start_date);
 const num = (v: unknown) => { const n = Number(String(v ?? '').trim()); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
 const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? '').trim().slice(0, max);
@@ -425,6 +426,13 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const canAdd = manage || regOpen(m);
     const clubName = new Map(d.clubs.map((x) => [x.id, x.name]));
     const genders = ['kk', 'kvk'] as const;
+    const people = new Map((await all<{ id: number; birth_date: string | null; has_kt: number; no_kt: number }>(c.env.DB,
+      `SELECT p.id, p.birth_date, (p.kt_hash IS NOT NULL) AS has_kt, p.no_kt FROM persons p WHERE p.id IN (SELECT person_id FROM meet_athletes WHERE meet_id = ?)`, m.id)).map((p) => [p.id, p]));
+    const personInfo = (a: MeetAthlete) => {
+      const p = a.person_id != null ? people.get(a.person_id) : undefined;
+      if (!p) return a.birth_year ? `f. ${a.birth_year} · kennitölu vantar` : 'Kennitölu vantar';
+      return `f. ${dmy(p.birth_date) || a.birth_year || '?'}${p.has_kt ? ' · kennitala skráð' : p.no_kt ? ' · án íslenskrar kennitölu' : ' · kennitölu vantar'}`;
+    };
     return page(c, `${m.name}: keppendur`, 'mot', (
       <>
         <p><a href="/stjorn/mot">← Öll mót</a></p>
@@ -445,10 +453,18 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
             <summary><strong>Skrá keppanda</strong></summary>
             <form method="post" action={`/stjorn/mot/${m.id}/keppendur`} class="mot-athlete-form">
               <div class="mot-row">
-                <label>Nafn<input name="name" required autocomplete="off" list="mot-names" /></label>
-                <label>Fæðingarár<input name="birth_year" inputmode="numeric" pattern="\d{4}" size={5} /></label>
+                <label class="mot-pname">Nafn<input name="name" required autocomplete="off" data-psearch /></label>
+                <label>Kennitala<input name="kt" inputmode="numeric" autocomplete="off" placeholder="000000-0000" size={12} data-kt /></label>
                 <label>Kyn<select name="gender"><option value="kk">Karl / piltur</option><option value="kvk">Kona / stúlka</option></select></label>
               </div>
+              <input type="hidden" name="person_id" value="" data-person-id />
+              <div class="mot-psuggest" data-psuggest hidden></div>
+              <p class="help" data-ppicked hidden></p>
+              <div class="mot-row">
+                <label class="check"><input type="checkbox" name="no_kt" value="1" data-nokt /> Án íslenskrar kennitölu (erlendur keppandi)</label>
+                <label data-bd hidden>Fæðingardagur<input type="date" name="birth_date" /></label>
+              </div>
+              <p class="help">Kennitala er skylda svo aldursflokkur sé réttur (5. gr. reglugerðar). Ef hún er ekki við höndina má leita að keppandanum í einstaklingaskrá HSK með því að slá inn nafnið. Kennitalan er dulkóðuð og aðeins stjórnendur HSK sjá hana; aðrir sjá fæðingardag.</p>
               {manage ? (
                 <div class="mot-row">
                   <label>Félag<select name="club_id"><option value="">Gestur (utan HSK)</option>{d.clubs.map((x) => <option value={x.id} selected={clubFilter === x.id}>{x.name}</option>)}</select></label>
@@ -467,13 +483,14 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
               <button class="btn">Skrá keppanda</button>
             </form>
             {raw(`<script>(()=>{const f=document.querySelector('.mot-athlete-form');if(!f)return;const s=f.querySelector('[name=gender]');const t=()=>f.querySelectorAll('.mot-evpick').forEach(x=>{x.hidden=x.dataset.gender!==s.value});s.addEventListener('change',t);t();})();</script>`)}
+            <script src="/js/einstaklingar.js" defer></script>
           </details>
         )}
         {canAdd && (
           <details class="panel">
             <summary><strong>Lesa inn keppendur úr CSV</strong></summary>
             <form method="post" action={`/stjorn/mot/${m.id}/keppendur/csv`} enctype="multipart/form-data">
-              <p class="help">Dálkar: <code>Nafn;Fæðingarár;Kyn;Greinar</code>{manage ? <>; og má bæta við <code>Félag</code></> : null}. Kyn er <code>kk</code> eða <code>kvk</code>. Greinar eru kóðar greina aðskildir með kommu, t.d. <code>60m KK 12 ára, Langstökk KK 12 ára</code>. Fyrsta línan má vera fyrirsagnir.</p>
+              <p class="help">Dálkar: <code>Nafn;Kennitala;Kyn;Greinar</code>{manage ? <>; og má bæta við <code>Félag</code></> : null}. Kyn er <code>kk</code> eða <code>kvk</code>. Greinar eru kóðar greina aðskildir með kommu, t.d. <code>60m KK 12 ára, Langstökk KK 12 ára</code>. Fyrsta línan má vera fyrirsagnir.</p>
               <input type="file" name="file" accept=".csv,.txt,text/csv" required />
               <button class="btn ghost">Lesa inn</button>
             </form>
@@ -482,7 +499,8 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         <div class="table-wrap"><table class="tbl">
           <thead><tr><th>Keppandi</th><th>Félag</th><th>Greinar</th>{canAdd && <th></th>}</tr></thead>
           <tbody>{athletes.length ? athletes.map((a) => (
-            <tr><td><strong>{athleteLabel(a)}</strong>{a.bib ? <span class="muted small"> #{a.bib}</span> : null}</td>
+            <tr><td><strong>{a.name}</strong>{a.bib ? <span class="muted small"> #{a.bib}</span> : null}
+              <br /><span class="muted small">{personInfo(a)}</span></td>
               <td class="small">{a.club_id != null ? clubName.get(a.club_id) : <>{a.club_name || 'Gestur'} <span class="muted">(gestur)</span></>}{a.team ? <><br /><span class="muted">{a.team}</span></> : null}</td>
               <td class="small">{evOf(a).map((e) => e.code || eventTitleIs(e)).join(', ')}</td>
               {canAdd && <td><form method="post" action={`/stjorn/mot/${m.id}/keppendur/${a.id}/eyda`} onsubmit="return confirm('Fjarlægja keppandann og allan árangur hans á mótinu?')"><button class="btn ghost small">Fjarlægja</button></form></td>}</tr>
@@ -492,12 +510,19 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     ));
   });
 
-  async function addAthlete(c: Context<AppEnv>, m: Meet, a: { name: string; birth_year: number | null; gender: Gender; club_id: number | null; club_name: string; team: string; bib: string }, eventIds: number[]) {
+  async function addAthlete(c: Context<AppEnv>, m: Meet, a: { name: string; kt?: string; person_id?: number | null; no_kt?: boolean; birth_date?: string; gender: Gender; club_id: number | null; club_name: string; team: string; bib: string }, eventIds: number[]) {
     const db = c.env.DB;
-    const existing = await one<{ id: number }>(db, 'SELECT id FROM meet_athletes WHERE meet_id = ? AND lower(name) = lower(?) AND coalesce(birth_year, 0) = coalesce(?, 0)', m.id, a.name, a.birth_year);
-    const id = existing?.id ?? Number((await run(db, `INSERT INTO meet_athletes (meet_id, name, birth_year, gender, club_id, club_name, team, bib, guest, registered_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      m.id, a.name, a.birth_year, a.gender, a.club_id, a.club_name, a.team, a.bib, a.club_id == null ? 1 : 0, c.get('user')!.id)).meta.last_row_id);
-    const problems = await addChecked(db, m, id, a, eventIds);
+    const u = c.get('user')!;
+    const r = await resolvePerson(c.env, { name: a.name, kt: a.kt, personId: a.person_id, noKt: a.no_kt, birthDate: a.birth_date, clubId: a.club_id, gender: a.gender },
+      u.name || u.email, canManage(c) ? null : u.club_id);
+    if (!r.person) return { id: null, problems: [r.error ?? 'Ekki tókst að skrá keppandann.'] };
+    const p = r.person;
+    const year = p.birth_date ? Number(p.birth_date.slice(0, 4)) : null;
+    const existing = await one<{ id: number }>(db, 'SELECT id FROM meet_athletes WHERE meet_id = ? AND (person_id = ? OR (person_id IS NULL AND lower(name) = lower(?)))', m.id, p.id, p.name);
+    const id = existing?.id ?? Number((await run(db, `INSERT INTO meet_athletes (meet_id, name, birth_year, gender, club_id, club_name, team, bib, guest, registered_by, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      m.id, p.name, year, a.gender, a.club_id, a.club_name, a.team, a.bib, a.club_id == null ? 1 : 0, u.id, p.id)).meta.last_row_id);
+    if (existing) await run(db, 'UPDATE meet_athletes SET person_id = ?, birth_year = coalesce(?, birth_year) WHERE id = ?', p.id, year, id);
+    const problems = await addChecked(db, m, id, { name: p.name, birth_year: year, club_id: a.club_id }, eventIds);
     return { id, problems };
   }
 
@@ -514,8 +539,8 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     if (!name) return c.redirect(`/stjorn/mot/${m.id}/keppendur`);
     const gender: Gender = str(f, 'gender') === 'kvk' ? 'kvk' : 'kk';
     const club = manage ? num(f.get('club_id')) : u.club_id;
-    const yr = num(f.get('birth_year'));
-    const { problems } = await addAthlete(c, m, { name, birth_year: yr && yr > 1900 && yr < 2100 ? yr : null, gender, club_id: club, club_name: club == null ? str(f, 'club_name', 80) : '', team: manage ? str(f, 'team', 80) : '', bib: manage ? str(f, 'bib', 10) : '' },
+    const { problems } = await addAthlete(c, m, { name, kt: str(f, 'kt', 20), person_id: num(f.get('person_id')), no_kt: f.get('no_kt') === '1', birth_date: str(f, 'birth_date', 10),
+      gender, club_id: club, club_name: club == null ? str(f, 'club_name', 80) : '', team: manage ? str(f, 'team', 80) : '', bib: manage ? str(f, 'bib', 10) : '' },
       f.getAll(`ev_${gender}`).map(Number));
     await logMeet(c.env.DB, m.id, null, userName(c), 'skráði keppanda', name);
     const q = [manage && club != null ? `felag=${club}` : '', warn(problems)].filter(Boolean).join('&');
@@ -543,8 +568,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
       const evIds = d.events.filter((e) => codes.includes(norm(e.code)) || codes.includes(norm(eventTitleIs(e)))).map((e) => e.id);
       let club = manage ? null : c.get('user')!.club_id;
       if (manage && cols[4]) club = d.clubs.find((x) => norm(x.name) === norm(cols[4]))?.id ?? null;
-      const yr = num(cols[1]);
-      const r = await addAthlete(c, m, { name: cols[0].slice(0, 120), birth_year: yr && yr > 1900 ? yr : null, gender, club_id: club, club_name: club == null ? (cols[4] ?? '') : '', team: '', bib: '' }, evIds);
+      const r = await addAthlete(c, m, { name: cols[0].slice(0, 120), kt: /^\d{4}$/.test(cols[1] ?? '') ? '' : cols[1], gender, club_id: club, club_name: club == null ? (cols[4] ?? '') : '', team: '', bib: '' }, evIds);
       problems.push(...r.problems);
       n++;
     }

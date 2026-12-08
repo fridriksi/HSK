@@ -5,10 +5,11 @@ import type { Child } from 'hono/jsx';
 import { raw } from 'hono/html';
 import { type AppEnv, type User, all, one, run, dateLong, fmtNum, today } from '../lib';
 import { type ClubReport, delegates, taxRate } from './skil';
+import { resolvePerson } from '../persons';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 type Assembly = { id: number; slug: string; title: string; date: string | null; location: string; serrad: string | null };
-type Delegate = { id: number; assembly_id: number; club_id: number | null; committee_id: number | null; name: string; email: string; phone: string; alternate: number; attended: number; sort: number; replaces_id: number | null };
+type Delegate = { id: number; assembly_id: number; club_id: number | null; committee_id: number | null; name: string; email: string; phone: string; alternate: number; attended: number; sort: number; replaces_id: number | null; person_id?: number | null };
 type Vote = 'ja' | 'nei' | 'ovist';
 
 const isStaff = (u: User) => u.role === 'admin' || u.role === 'editor';
@@ -81,19 +82,24 @@ const Attendance = ({ d, alts }: { d: Delegate; alts: Delegate[] }) => {
   );
 };
 
-function readDelegates(f: FormData, prefix: string) {
+type DelegateIn = { name: string; email: string; phone: string; kt?: string; person_id?: number | null };
+function readDelegates(f: FormData, prefix: string): DelegateIn[] {
   const col = (n: string) => f.getAll(`${prefix}_${n}`).map((x) => String(x).trim().slice(0, 200));
-  const names = col('name'), emails = col('email'), phones = col('phone');
-  return names.map((name, i) => ({ name, email: emails[i] ?? '', phone: phones[i] ?? '' })).filter((d) => d.name);
+  const names = col('name'), emails = col('email'), phones = col('phone'), kts = col('kt'), pids = col('pid');
+  return names.map((name, i) => ({ name, email: emails[i] ?? '', phone: phones[i] ?? '', kt: kts[i] ?? '', person_id: Number(pids[i]) || null })).filter((d) => d.name);
 }
 
-const DelegateRows = ({ prefix, count, list, legend }: { prefix: string; count: number; list: Delegate[]; legend: string }) => (
+/** births: fæðingardagur tengdra einstaklinga (person_id → dd.mm.yyyy); kennitalan sjálf kemur aldrei fram */
+const DelegateRows = ({ prefix, count, list, legend, kt = false, births }: { prefix: string; count: number; list: Delegate[]; legend: string; kt?: boolean; births?: Map<number, string> }) => (
   <fieldset class="del-set">
     <legend>{legend}</legend>
     {Array.from({ length: count }, (_, i) => list[i]).map((d, i) => (
-      <div class="del-row">
+      <div class="del-row" data-prow>
         <span class="del-n">{i + 1}.</span>
-        <label><span>Nafn</span><input name={`${prefix}_name`} value={d?.name ?? ''} autocomplete="off" /></label>
+        <label><span>Nafn</span><input name={`${prefix}_name`} value={d?.name ?? ''} autocomplete="off" {...(kt ? { 'data-psearch': '' } : {})} /></label>
+        {kt && <label><span>Kennitala</span><input name={`${prefix}_kt`} inputmode="numeric" autocomplete="off" data-kt
+          placeholder={d?.person_id ? `Skráð${births?.get(d.person_id) ? ` (f. ${births.get(d.person_id)})` : ''}` : '000000-0000'} /></label>}
+        {kt && <input type="hidden" name={`${prefix}_pid`} value={d?.person_id ? String(d.person_id) : ''} data-person-id />}
         <label><span>Netfang</span><input name={`${prefix}_email`} type="email" value={d?.email ?? ''} autocomplete="off" /></label>
         <label><span>Sími</span><input name={`${prefix}_phone`} inputmode="tel" value={d?.phone ?? ''} autocomplete="off" /></label>
       </div>
@@ -101,7 +107,7 @@ const DelegateRows = ({ prefix, count, list, legend }: { prefix: string; count: 
   </fieldset>
 );
 
-async function saveDelegates(db: D1Database, assemblyId: number, owner: { club_id?: number; committee_id?: number }, main: { name: string; email: string; phone: string }[], alts: { name: string; email: string; phone: string }[]) {
+async function saveDelegates(db: D1Database, assemblyId: number, owner: { club_id?: number; committee_id?: number }, main: DelegateIn[], alts: DelegateIn[]) {
   const col = owner.club_id ? 'club_id' : 'committee_id';
   const ownerId = owner.club_id ?? owner.committee_id!;
   // Mæting helst ef sami einstaklingur er áfram skráður
@@ -109,10 +115,10 @@ async function saveDelegates(db: D1Database, assemblyId: number, owner: { club_i
   await run(db, `DELETE FROM assembly_delegates WHERE assembly_id = ? AND ${col} = ?`, assemblyId, ownerId);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const newIds = new Map<number, number>();
-  const put = async (d: { name: string; email: string; phone: string }, alternate: number, i: number, replaces: number | null = null) => {
+  const put = async (d: DelegateIn, alternate: number, i: number, replaces: number | null = null) => {
     const prev = old.find((o) => same(o.name, d.name) && o.alternate === alternate);
-    const r = await run(db, `INSERT INTO assembly_delegates (assembly_id, ${col}, name, email, phone, alternate, attended, sort, replaces_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      assemblyId, ownerId, d.name, d.email, d.phone, alternate, prev?.attended ?? 0, i, replaces);
+    const r = await run(db, `INSERT INTO assembly_delegates (assembly_id, ${col}, name, email, phone, alternate, attended, sort, replaces_id, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      assemblyId, ownerId, d.name, d.email, d.phone, alternate, prev?.attended ?? 0, i, replaces, d.person_id ?? prev?.person_id ?? null);
     if (prev) newIds.set(prev.id, Number(r.meta.last_row_id));
   };
   for (const [i, d] of main.entries()) await put(d, 0, i);
@@ -318,6 +324,9 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
     const r = await one<ClubReport>(db, 'SELECT * FROM club_reports WHERE club_id = ? AND year = ?', id, year - 1);
     const quota = delegates(r?.members_total);
     const dels = await all<Delegate>(db, 'SELECT * FROM assembly_delegates WHERE assembly_id = ? AND club_id = ? ORDER BY alternate, sort, id', a.id, id);
+    const births = new Map((await all<{ id: number; birth_date: string | null }>(db,
+      'SELECT id, birth_date FROM persons WHERE id IN (SELECT person_id FROM assembly_delegates WHERE assembly_id = ? AND club_id = ?)', a.id, id)).map((p) => [p.id, p.birth_date ? p.birth_date.split('-').reverse().join('.') : '']));
+    const missing = dels.filter((d) => d.sort >= 0 && !d.person_id).map((d) => d.name);
     const past = a.date < today();
     const v = vote(r);
     const rate = await taxRate(db, year - 1);
@@ -346,10 +355,15 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
         ) : quota > 0 && (
           <form method="post" action={`/stjorn/felog/${id}/thing`} class="edit-form">
             <h2>Kjörbréf: fulltrúar {club.name}</h2>
+            {c.req.query('m') === 'vistad' && <p class="flash ok">Kjörbréfið hefur verið vistað.</p>}
+            {c.req.query('villa') && <p class="flash err">{c.req.query('villa')}</p>}
+            {missing.length > 0 && <p class="flash err">Kennitölu vantar fyrir: {missing.join(', ')}. Sláðu hana inn eða veldu einstaklinginn úr leitinni.</p>}
             <p class="help">Skráðu fulltrúa félagsins á þingið. Varafulltrúar taka sæti ef aðalfulltrúi forfallast. Hægt er að breyta skráningunni fram að þingi.</p>
-            <DelegateRows prefix="main" count={quota} list={dels.filter((d) => !d.alternate)} legend={`Fulltrúar (${quota})`} />
-            <DelegateRows prefix="alt" count={quota} list={dels.filter((d) => d.alternate && d.sort >= 0)} legend="Varafulltrúar (valfrjálst)" />
+            <p class="help">Kennitala hvers fulltrúa er skráð svo hann tengist réttum einstaklingi í einstaklingaskrá HSK. Hún er dulkóðuð og aðeins stjórnendur HSK sjá hana. Ef kennitalan er ekki við höndina má slá inn nafnið og velja einstaklinginn úr leitinni.</p>
+            <DelegateRows prefix="main" count={quota} list={dels.filter((d) => !d.alternate)} legend={`Fulltrúar (${quota})`} kt births={births} />
+            <DelegateRows prefix="alt" count={quota} list={dels.filter((d) => d.alternate && d.sort >= 0)} legend="Varafulltrúar (valfrjálst)" kt births={births} />
             <div class="form-actions"><button class="btn">Vista kjörbréf</button></div>
+            <script src="/js/einstaklingar.js" defer></script>
           </form>
         )}
       </>
@@ -365,7 +379,16 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
     const r = await one<ClubReport>(db, 'SELECT * FROM club_reports WHERE club_id = ? AND year = ?', id, Number(a.date.slice(0, 4)) - 1);
     const quota = delegates(r?.members_total);
     const f = await c.req.formData();
-    await saveDelegates(db, a.id, { club_id: id }, readDelegates(f, 'main').slice(0, quota), readDelegates(f, 'alt').slice(0, quota));
-    return c.redirect(`/stjorn/felog/${id}/thing?m=vistad`);
+    const u = c.get('user')!;
+    const main = readDelegates(f, 'main').slice(0, quota), alts = readDelegates(f, 'alt').slice(0, quota);
+    const errors: string[] = [];
+    // Hver fulltrúi tengist einstaklingi: kennitala, val úr leit eða nafn sem finnst í einstaklingaskránni
+    for (const d of [...main, ...alts]) {
+      const r = await resolvePerson(c.env, { name: d.name, kt: d.kt, personId: d.person_id, clubId: id }, u.name || u.email, isStaff(u) ? null : id);
+      if (r.person) d.person_id = r.person.id;
+      else { d.person_id = null; if (d.kt) errors.push(r.error!); }
+    }
+    await saveDelegates(db, a.id, { club_id: id }, main, alts);
+    return c.redirect(`/stjorn/felog/${id}/thing?m=vistad${errors.length ? `&villa=${encodeURIComponent(errors.join(' '))}` : ''}`);
   });
 }

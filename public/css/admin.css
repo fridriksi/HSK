@@ -809,3 +809,9 @@ form.inline { display: inline; }
 .mot-ev .table-wrap, .mot-team-wrap, .mot-res-tbl { max-width: 100%; }
 .mot-ev .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .mot-athugid { font-weight: 400; } .mot-athugid p { font-weight: 600; margin: 0 0 4px; } .mot-athugid ul { margin: 0; padding-left: 20px; }
+.mot-psuggest { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.mot-psuggest p { width: 100%; margin: 0; }
+.kt-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; }
+.kt-panel dt { color: var(--muted); }
+.kt-panel code { font-size: 1.05rem; letter-spacing: .03em; }
+.kt-log { font-size: .85rem; color: var(--muted); }

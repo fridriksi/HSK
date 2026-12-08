@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parseRoster, rosterToMeet } from '../src/meet-roster';
 import { type Meet, REGLUGERD, entryProblem, regEvents } from '../src/mot-data';
+import { birthDate, decryptKt, encryptKt, ktHash, maskKt, parseKt } from '../src/kennitala';
 import { type MeetAthlete, type MeetEntry, type MeetEvent, CATALOGUE, categoryAges, defaultCode, DEFAULT_POINTS, fmtPoints, parseMark, formatMark, rankEvent, teamScores, resultsCsv, attemptsCsv, teamCsv, shortClub, heightStats } from '../src/meet';
 
 let fails = 0;
@@ -147,6 +148,26 @@ for (const file of ['frjalsar_heradsm_inni_2026_ursl.txt', 'frjalsar_unglm_inni_
   eq(t.rows.map((r) => [r.club_id, r.total, r.wins]), [[10, 17, 2], [20, 16, 1]], 'stig og sigrar');
   const t2 = teamScores(evs, by, ath, { points: [6, 6], relayFactor: 1, maxEvents: null, guestsScore: false }, [20, 10]);
   eq(t2.rows.map((r) => [r.club_id, r.total, r.wins]), [[10, 18, 2], [20, 18, 1]], '8. gr.: jöfn stig, fleiri sigurvegarar ofar');
+}
+// Kennitölur
+{
+  // Býr til gilda kennitölu (vartala reiknuð) fyrir prófin
+  const mk = (ddmmyy: string, c: string) => { for (let n = 20; n < 99; n++) { const b = ddmmyy + String(n); const sum = [3, 2, 7, 6, 5, 4, 3, 2].reduce((s, w, i) => s + w * Number(b[i]), 0); let k = 11 - (sum % 11); if (k === 11) k = 0; if (k < 10) return b + k + c; } return ''; };
+  const kt = mk('140514', '0');
+  ok(parseKt(kt) === kt, 'gild kennitala');
+  ok(parseKt(`${kt.slice(0, 6)}-${kt.slice(6)}`) === kt, 'kennitala með bandstriki');
+  ok(parseKt(kt.slice(0, 8) + String((Number(kt[8]) + 1) % 10) + kt[9]) === null, 'röng vartala');
+  ok(parseKt('3105140000') === null, 'ógild');
+  eq(birthDate(kt), '2014-05-14', 'fæðingardagur 20. öld → 2014');
+  eq(birthDate(mk('010190', '9')), '1990-01-01', 'fæðingardagur 1990');
+  ok(parseKt(mk('550190', '9')) === null, 'kennitala félags (dagur + 40) ekki tekin gild');
+  eq(maskKt(kt), '140514-****', 'felld kennitala');
+  const key = 'prof-lykill-sem-er-nogu-langur-0123456789abcdef';
+  const e1 = await encryptKt(key, kt), e2 = await encryptKt(key, kt);
+  ok(e1 !== e2 && !e1.includes(kt), 'dulkóðun: ólík í hvert sinn og kennitalan sést ekki');
+  eq(await decryptKt(key, e1), kt, 'afkóðun');
+  eq(await decryptKt('annar-lykill-sem-er-lika-nogu-langur-0123456789', e1), null, 'rangur lykill afkóðar ekki');
+  ok((await ktHash(key, kt)) === (await ktHash(key, kt)) && (await ktHash(key, kt)) !== (await ktHash(key, mk('150514', '0'))), 'fingrafar');
 }
 console.log(fails ? `${fails} próf féllu` : 'Öll mótakerfispróf stóðust');
 process.exit(fails ? 1 : 0);

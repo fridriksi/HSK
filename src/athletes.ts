@@ -59,6 +59,18 @@ export async function mergeAthlete(db: D1Database, from: string, into: string, b
   if (target === from) return { error: 'Þessi keppandi er þegar sameinaður við þann sem er valinn.', keep: '' };
   const keep = keepKey(from, target);
   const lose = keep === target ? from : target;
+  // Einstaklingaskrá: ólíkar kennitölur þýða ólíka einstaklinga
+  const pk = await one<{ id: number; kt_hash: string | null }>(db, 'SELECT id, kt_hash FROM persons WHERE name_key = ?', keep);
+  const pl = await one<{ id: number; kt_hash: string | null }>(db, 'SELECT id, kt_hash FROM persons WHERE name_key = ?', lose);
+  if (pk?.kt_hash && pl?.kt_hash && pk.kt_hash !== pl.kt_hash) return { error: 'Keppendurnir eru með ólíkar kennitölur og eru því ekki sami einstaklingur.', keep: '' };
+  if (pl && !pk) await run(db, "UPDATE persons SET name_key = ?, updated_at = datetime('now') WHERE id = ?", keep, pl.id);
+  else if (pl && pk) {
+    // Sami einstaklingur skráður tvisvar: skráningar færast á þann sem heldur sér
+    await run(db, 'UPDATE meet_athletes SET person_id = ? WHERE person_id = ?', pk.id, pl.id);
+    await run(db, 'UPDATE assembly_delegates SET person_id = ? WHERE person_id = ?', pk.id, pl.id);
+    if (!pk.kt_hash && pl.kt_hash) await run(db, "UPDATE persons SET kt_hash = (SELECT kt_hash FROM persons WHERE id = ?), kt_enc = (SELECT kt_enc FROM persons WHERE id = ?), birth_date = (SELECT birth_date FROM persons WHERE id = ?) WHERE id = ?", pl.id, pl.id, pl.id, pk.id);
+    await run(db, 'DELETE FROM persons WHERE id = ?', pl.id);
+  }
   await upsert(db, lose, { merge_into: keep }, by);
   // Fulla nafnið var áður sameinað við stytta nafnið? Það vísar þá ekki lengur neitt
   await run(db, "UPDATE athlete_overrides SET merge_into = NULL WHERE name_key = ?", keep);

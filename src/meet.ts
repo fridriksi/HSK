@@ -12,7 +12,7 @@ export type MeetEvent = {
 };
 export type MeetAthlete = {
   id: number; meet_id: number; name: string; birth_year: number | null; country: string; club_id: number | null;
-  club_name: string; team: string; bib: string; gender: Gender; guest: number;
+  club_name: string; team: string; bib: string; gender: Gender; guest: number; person_id?: number | null;
 };
 export type MeetEntry = {
   id: number; event_id: number; athlete_id: number | null; relay_name: string; heat: number; lane: number | null; ord: number;

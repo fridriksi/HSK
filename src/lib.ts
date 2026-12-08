@@ -22,6 +22,8 @@ export type Env = {
   POSTMARK_STREAM?: string;
   POSTMARK_BROADCAST_STREAM?: string;
   UNSUBSCRIBE_SECRET?: string;
+  /** Lykill til að dulkóða kennitölur (a.m.k. 32 stafir). Án hans er ekki hægt að skrá kennitölur. */
+  KT_KEY?: string;
 };
 
 export type Role = 'admin' | 'editor' | 'club';

@@ -43,18 +43,20 @@ ok(await page.locator('a:has-text("Langstökk kvk · 12 ára")').count() === 1, 
 await page.goto(`${BASE}/stjorn/mot/${id}/keppendur`);
 const opts = await page.locator('.mot-athlete-form [name=club_id] option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
 const realClubs = opts.filter(([v]) => v);
-const people = [['Anna Prufa', '2015', 'kvk', 0], ['Bára Prufa', '2015', 'kvk', 1], ['Dísa Prufa', '2015', 'kvk', 0], ['Gestur Gestsson', '2015', 'kk', -1], ['Jón Prufa', '2015', 'kk', 1]];
+// Gild kennitala (vartala reiknuð) úr fæðingardegi, raðnúmeri og öld: sama kennitala í hverri keyrslu
+const kt = (ddmm, yyyy, n = 20) => { for (let i = n; i < 99; i++) { const b = ddmm + yyyy.slice(2) + String(i); const sum = [3, 2, 7, 6, 5, 4, 3, 2].reduce((t, w, j) => t + w * Number(b[j]), 0); let k = 11 - (sum % 11); if (k === 11) k = 0; if (k < 10) return b + k + (yyyy < '2000' ? '9' : '0'); } };
+const people = [['Anna Prufa', kt('0101', '2015', 21), 'kvk', 0], ['Bára Prufa', kt('0202', '2015', 22), 'kvk', 1], ['Dísa Prufa', kt('0303', '2015', 23), 'kvk', 0], ['Gestur Gestsson', kt('0404', '2015', 24), 'kk', -1], ['Jón Prufa', kt('0505', '2015', 25), 'kk', 1]];
 const register = async (pg, mid, [n, y, g, ci]) => {
   await pg.goto(`${BASE}/stjorn/mot/${mid}/keppendur`);
   await openDet(pg, '.mot-athlete-form');
   await pg.fill('.mot-athlete-form [name=name]', n);
-  await pg.fill('.mot-athlete-form [name=birth_year]', y);
+  await pg.fill('.mot-athlete-form [name=kt]', y);
   await pg.selectOption('.mot-athlete-form [name=gender]', g);
   await pg.selectOption('.mot-athlete-form [name=club_id]', ci < 0 ? '' : realClubs[ci][0]);
   if (ci < 0) await pg.fill('.mot-athlete-form [name=club_name]', 'FH');
   const boxes = pg.locator(`.mot-evpick[data-gender=${g}] input`);
   for (let i = 0; i < await boxes.count(); i++) await boxes.nth(i).check();
-  await pg.click('.mot-athlete-form button');
+  await pg.click('.mot-athlete-form button:has-text("Skrá keppanda")');
   await pg.waitForLoadState();
 };
 for (const p of people) {
@@ -70,7 +72,7 @@ for (const p of people) {
   }
 }
 // 5. gr.: ekki keppt upp fyrir sig í aldri
-await register(page, id, ['Yngri Prufa', '2016', 'kk', 0]);
+await register(page, id, ['Yngri Prufa', kt('0606', '2016', 26), 'kk', 0]);
 ok(/5\. gr/.test(await page.locator('.mot-athugid').textContent().catch(() => '')), 'Ellefu ára ekki skráður í 12 ára flokk (5. gr.)');
 await page.goto(`${BASE}/stjorn/mot/${id}/keppendur`);
 ok((await page.locator('tbody tr:has-text("Prufa"), tbody tr:has-text("Gestur")').count()) >= 5, 'Keppendur skráðir');
@@ -191,8 +193,27 @@ await page.selectOption('.mot-reg [name=variant]', 'uti');
 await page.click('.mot-reg button');
 await page.waitForLoadState();
 ok(await page.locator('a.btn:has-text("Skrá árangur")').count() === 31, 'Héraðsmót utanhúss: 31 grein samkvæmt reglugerð');
-await register(page, id3, ['Margreyndur Prufa', '1995', 'kk', 0]);
+await register(page, id3, ['Margreyndur Prufa', kt('0707', '1995', 27), 'kk', 0]);
 ok(/4\. gr/.test(await page.locator('.mot-athugid').textContent().catch(() => '')), 'Héraðsmót: skráning í fleiri en 6 greinar stöðvuð (4. gr.)');
+// Kennitölur: skylda, leit í einstaklingaskrá, aðeins stjórnendur sjá
+await register(page, id3, ['Óþekktur Prufuson', '', 'kk', 0]);
+ok(/Kennitölu vantar/.test(await page.locator('.mot-athugid').textContent().catch(() => '')), 'Kennitala er skylda (óþekktur einstaklingur ekki skráður)');
+await register(page, id3, ['Margreyndur Prufa', '1234567890', 'kk', 0]);
+ok(/ekki gild/.test(await page.locator('.mot-athugid').textContent().catch(() => '')), 'Ógild kennitala stöðvuð');
+await page.goto(`${BASE}/stjorn/mot/${id3}/keppendur`);
+await openDet(page, '.mot-athlete-form');
+await page.fill('.mot-athlete-form [name=name]', 'Margreyndur Pru');
+await page.waitForSelector('.mot-psuggest button', { timeout: 4000 }).catch(() => {});
+ok(await page.locator('.mot-psuggest button:has-text("Margreyndur Prufa")').count() > 0, 'Leit í einstaklingaskrá finnur keppanda');
+ok(!(await page.content()).includes(kt('0707', '1995', 27)) && (await page.content()).includes('07.07.1995'), 'Kennitala birtist ekki í skráningu, aðeins fæðingardagur');
+await page.goto(`${BASE}/stjorn/keppendur/margreyndur-prufa`);
+ok((await page.locator('.kt-panel').textContent()).includes('070795-****'), 'Keppandasíða: felld kennitala');
+await page.click('.kt-panel button:has-text("Sýna kennitölu")');
+await page.waitForLoadState();
+const full = kt('0707', '1995', 27);
+ok((await page.locator('.kt-panel code').textContent()) === `${full.slice(0, 6)}-${full.slice(6)}`, 'Stjórnandi sér kennitöluna');
+ok(/skoðaði kennitölu/.test(await page.locator('.kt-log').textContent()), 'Uppfletting skráð');
+
 
 // Roster-innlestur: Héraðsmót inni 2026
 await page.goto(`${BASE}/stjorn/mot`);

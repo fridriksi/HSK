@@ -34,6 +34,8 @@ import { registerHreinsun } from './hreinsun';
 import { registerMot } from './mot';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
+import { type Person, canSeeKt, personLog, revealKt, searchPersons, setPersonKt } from '../persons';
+import { dmy as dmyKt, maskKt } from '../kennitala';
 
 const app = new Hono<AppEnv>();
 type Row = Record<string, unknown> & { id: number };
@@ -1239,7 +1241,7 @@ app.get('/keppendur', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const db = c.env.DB;
   const flipi = c.req.query('flipi');
-  const tab = flipi === 'leidrettingar' || flipi === 'tviskraning' ? flipi : 'allir';
+  const tab = flipi === 'leidrettingar' || flipi === 'tviskraning' || flipi === 'einstaklingar' ? flipi : 'allir';
   const fixes = await all<AthleteOverride & { club: string | null; target: string | null }>(db,
     `SELECT o.*, cl.name AS club, (SELECT max(name) FROM result_entries WHERE name_key = o.merge_into) AS target FROM athlete_overrides o LEFT JOIN clubs cl ON cl.id = o.club_id ORDER BY o.updated_at DESC LIMIT 500`);
   const tabs = (
@@ -1247,10 +1249,37 @@ app.get('/keppendur', async (c) => {
       <a href="/stjorn/keppendur" class={tab === 'allir' ? 'on' : ''}>Allir keppendur</a>
       <a href="/stjorn/keppendur?flipi=tviskraning" class={tab === 'tviskraning' ? 'on' : ''}>Mögulegar tvískráningar</a>
       <a href="/stjorn/keppendur?flipi=leidrettingar" class={tab === 'leidrettingar' ? 'on' : ''}>Leiðréttingar ({fixes.length})</a>
+      <a href="/stjorn/keppendur?flipi=einstaklingar" class={tab === 'einstaklingar' ? 'on' : ''}>Einstaklingaskrá</a>
     </nav>
   );
   const lead = <p class="lead">Keppandasíður verða til sjálfkrafa úr úrslitum móta. Hér má sameina nafnamyndir sama keppanda, fela keppandasíðu og velja rétt félag eða nafn.
     Rangan flokk, sæti eða árangur á að laga í úrslitum mótsins. Þá uppfærist keppandasíðan um leið.</p>;
+
+  // Einstaklingaskrá: einstaklingar með kennitölu (eða fæðingardag) sem mót og héraðsþing tengjast
+  if (tab === 'einstaklingar') {
+    const q = (c.req.query('q') || '').trim().slice(0, 80);
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4);
+    const people = await all<Person & { club: string | null; meets: number; things: number }>(db,
+      `SELECT p.*, cl.name AS club, (SELECT count(*) FROM meet_athletes a WHERE a.person_id = p.id) AS meets, (SELECT count(*) FROM assembly_delegates d WHERE d.person_id = p.id) AS things
+       FROM persons p LEFT JOIN clubs cl ON cl.id = p.club_id ${words.length ? `WHERE ${words.map(() => 'lower(p.name) LIKE ?').join(' AND ')}` : ''} ORDER BY p.name LIMIT 300`, ...words.map((w) => `%${w}%`));
+    const totals = await one<{ n: number; kt: number }>(db, 'SELECT count(*) AS n, sum(kt_hash IS NOT NULL) AS kt FROM persons');
+    return page(c, 'Keppendur: einstaklingaskrá', 'keppendur', (
+      <>
+        <h1>Keppendur</h1>{tabs}
+        <p class="lead">Einstaklingar sem skráðir hafa verið á mót eða héraðsþing. Kennitalan tengir sama einstakling alls staðar. Hún er dulkóðuð og aðeins stjórnendur HSK sjá hana, á síðu hvers einstaklings. Aðrir sjá fæðingardag.</p>
+        <form method="get" class="toolbar filter-bar"><input type="hidden" name="flipi" value="einstaklingar" />
+          <input type="search" name="q" value={q} placeholder="Leita að nafni" /><button class="btn ghost">Leita</button>
+          <span class="muted">{totals?.n ?? 0} einstaklingar, þar af {totals?.kt ?? 0} með kennitölu</span></form>
+        <table class="tbl">
+          <thead><tr><th>Nafn</th><th>Fæðingardagur</th><th>Félag</th><th>Kennitala</th><th class="num">Mót</th><th class="num">Þing</th></tr></thead>
+          <tbody>{people.length ? people.map((p) => (
+            <tr><td>{p.name_key ? <a href={`/stjorn/keppendur/${p.name_key}#kennitala`}>{p.name}</a> : p.name}</td><td>{dmyKt(p.birth_date) || '—'}</td><td>{p.club ?? ''}</td>
+              <td>{p.kt_hash ? 'Skráð' : p.no_kt ? 'Erlendur' : <span class="pill off">Vantar</span>}</td><td class="num">{p.meets || ''}</td><td class="num">{p.things || ''}</td></tr>
+          )) : <tr><td colspan={6} class="muted">Engir einstaklingar{q ? ' fundust' : ' skráðir enn'}.</td></tr>}</tbody>
+        </table>
+      </>
+    ));
+  }
 
   if (tab === 'tviskraning') {
     const keys = await all<DupeKey>(db,
@@ -1521,7 +1550,53 @@ app.post('/keppendur-tviskraning', async (c) => {
   return c.redirect(back);
 });
 
-app.get('/keppendur/:key', async (c) => {
+
+/** Kennitala og skráningar einstaklings á keppandasíðu í vefumsjón. Aðeins stjórnendur HSK sjá og skrá kennitölur. */
+async function personPanelData(c: Context<AppEnv>, person: Person | null) {
+  const db = c.env.DB;
+  const admin = canSeeKt(c.get('user'));
+  const meets = person ? await all<{ id: number; name: string; start_date: string }>(db,
+    'SELECT m.id, m.name, m.start_date FROM meet_athletes a JOIN meets m ON m.id = a.meet_id WHERE a.person_id = ? ORDER BY m.start_date DESC', person.id) : [];
+  const things = person ? await all<{ id: number; title: string; alternate: number }>(db,
+    'SELECT a.id, a.title, d.alternate FROM assembly_delegates d JOIN assemblies a ON a.id = d.assembly_id WHERE d.person_id = ? ORDER BY a.date DESC', person.id) : [];
+  const log = person && admin ? await all<{ who: string; action: string; at: string }>(db, 'SELECT who, action, at FROM person_log WHERE person_id = ? ORDER BY id DESC LIMIT 8', person.id) : [];
+  const club = person?.club_id ? await one<{ name: string }>(db, 'SELECT name FROM clubs WHERE id = ?', person.club_id) : null;
+  const shown = c.get('ktShown' as never) as unknown as string | undefined;
+  return { admin, meets, things, log, club, shown };
+}
+
+function PersonPanel({ keyName, person, name, d }: { keyName: string; person: Person | null; name: string; d: Awaited<ReturnType<typeof personPanelData>> }) {
+  const { admin, meets, things, log, club, shown } = d;
+  return (
+    <section class="panel kt-panel" id="kennitala">
+      <h2>Einstaklingur og kennitala</h2>
+      {person ? (
+        <dl>
+          <dt>Fæðingardagur</dt><dd>{dmyKt(person.birth_date) || '—'}</dd>
+          <dt>Kennitala</dt><dd>{person.kt_hash
+            ? (admin ? (shown ? <code>{shown}</code> : <><code>{person.birth_date ? maskKt(person.birth_date.slice(8, 10) + person.birth_date.slice(5, 7) + person.birth_date.slice(2, 4) + '0000') : 'Skráð'}</code>{' '}
+              <form method="post" action={`/stjorn/keppendur/${keyName}#kennitala`} class="inline"><input type="hidden" name="action" value="reveal" /><button class="btn ghost small">Sýna kennitölu</button></form></>)
+              : <span>Skráð (aðeins stjórnendur HSK sjá kennitölur)</span>)
+            : person.no_kt ? 'Án íslenskrar kennitölu' : <span class="pill off">Vantar</span>}</dd>
+          {club && <><dt>Félag</dt><dd>{club.name}</dd></>}
+          {meets.length > 0 && <><dt>Mót</dt><dd>{meets.map((m, i) => <>{i > 0 && ', '}<a href={`/stjorn/mot/${m.id}/keppendur`}>{m.name}</a></>)}</dd></>}
+          {things.length > 0 && <><dt>Héraðsþing</dt><dd>{things.map((t, i) => <>{i > 0 && ', '}<a href={`/stjorn/heradsthing/${t.id}/fulltruar`}>{t.title}</a>{t.alternate ? ' (varafulltrúi)' : ''}</>)}</dd></>}
+        </dl>
+      ) : <p class="help">{name} er ekki enn í einstaklingaskrá HSK. Þegar kennitala er skráð hér, á móti eða héraðsþingi tengjast skráningarnar þessari síðu og HSK metum keppandans.</p>}
+      {admin && (
+        <form method="post" action={`/stjorn/keppendur/${keyName}#kennitala`} class="mot-row">
+          <input type="hidden" name="action" value="kt" />
+          <label>{person?.kt_hash ? 'Breyta kennitölu' : 'Skrá kennitölu'}<input name="kt" inputmode="numeric" autocomplete="off" placeholder="000000-0000" size={12} required /></label>
+          <button class="btn ghost">Vista kennitölu</button>
+        </form>
+      )}
+      <p class="help">Kennitalan er dulkóðuð í gagnagrunninum. Formenn félaga skrá kennitölur á mót og héraðsþing en sjá aðeins fæðingardag eftir það. Hver uppfletting er skráð.</p>
+      {log.length > 0 && <ul class="kt-log plain-list">{log.map((l) => <li>{l.at.slice(0, 16)} · {l.who} {l.action}</li>)}</ul>}
+    </section>
+  );
+}
+
+async function keppandiPage(c: Context<AppEnv, '/keppendur/:key'>) {
   const deny = staffOnly(c); if (deny) return deny;
   const db = c.env.DB;
   const key = c.req.param('key');
@@ -1533,9 +1608,11 @@ app.get('/keppendur/:key', async (c) => {
   const records = (await catalogueRows(c.env)).filter((r) => r.athlete && athleteParts(r.athlete).some((p) => typeof p !== 'string' && (p.key === key || merged.includes(p.key))));
   // Sameinaður keppandi: lítil síða sem vísar á keppandann og býður að taka sameininguna til baka
   const target = over?.merge_into ? await one<{ name: string }>(db, 'SELECT max(name) AS name FROM result_entries WHERE name_key = ?', over.merge_into) : null;
-  if (!entries.length && !records.length && !over) return page(c, 'Keppandi fannst ekki', 'keppendur', <><h1>Keppandi fannst ekki</h1><p><a href="/stjorn/keppendur">Til baka í Keppendur</a></p></>, { status: 404 });
+  const person = await one<Person>(db, 'SELECT * FROM persons WHERE name_key = ?', key);
+  const personData = await personPanelData(c, person);
+  if (!entries.length && !records.length && !over && !person) return page(c, 'Keppandi fannst ekki', 'keppendur', <><h1>Keppandi fannst ekki</h1><p><a href="/stjorn/keppendur">Til baka í Keppendur</a></p></>, { status: 404 });
   const variants = [...new Map(entries.map((e) => [e.name, entries.filter((x) => x.name === e.name).length])).entries()];
-  const name = over?.display_name || entries[0]?.name || (records.length ? (athleteParts(records[0].athlete!).find((p) => typeof p !== 'string' && p.key === key) as { name: string } | undefined)?.name : '') || key;
+  const name = over?.display_name || entries[0]?.name || person?.name || (records.length ? (athleteParts(records[0].athlete!).find((p) => typeof p !== 'string' && p.key === key) as { name: string } | undefined)?.name : '') || key;
   const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
   const readClubs = [...new Set(entries.map((e) => e.club).filter(Boolean))];
   const mergedNames = await all<{ key: string; name: string | null }>(db,
@@ -1546,7 +1623,7 @@ app.get('/keppendur/:key', async (c) => {
   return page(c, name, 'keppendur', (
     <>
       <p class="crumbs"><a href="/stjorn/keppendur">Keppendur</a></p>
-      <div class="title-row"><h1>{name}</h1>{!over?.merge_into && !over?.hidden && <a class="btn ghost" href={`/mot/keppendur/${key}`} target="_blank">Skoða á vef</a>}</div>
+      <div class="title-row"><h1>{name}</h1>{!over?.merge_into && !over?.hidden && (entries.length > 0 || records.length > 0) && <a class="btn ghost" href={`/mot/keppendur/${key}`} target="_blank">Skoða á vef</a>}</div>
       {msg && <p class="flash ok">{msg}</p>}
       {err && <p class="flash err">{err}</p>}
       {over?.merge_into ? (
@@ -1564,6 +1641,8 @@ app.get('/keppendur/:key', async (c) => {
             {variants.length > 1 && <div><dt>Nafnamyndir</dt><dd>{variants.map(([n, k]) => `${n} (${k})`).join(', ')}</dd></div>}
             <div><dt>Á vefnum</dt><dd>{over?.hidden ? <span class="pill off">Falinn</span> : <span class="pill published">Birtur</span>}</dd></div>
           </dl>
+
+          <PersonPanel keyName={key} person={person} name={name} d={personData} />
 
           <section class="panel">
             <h2>Sameina við annan keppanda</h2>
@@ -1626,7 +1705,8 @@ app.get('/keppendur/:key', async (c) => {
       )}
     </>
   ));
-});
+}
+app.get('/keppendur/:key', keppandiPage);
 
 app.post('/keppendur/:key', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
@@ -1637,6 +1717,24 @@ app.post('/keppendur/:key', async (c) => {
   const f = await c.req.formData();
   const action = String(f.get('action') || '');
   const go = (k: string, m: string) => c.redirect(`/stjorn/keppendur/${k}?m=${m}`);
+  if (action === 'reveal' || action === 'kt') {
+    if (!canSeeKt(user)) return c.text('Aðeins stjórnendur HSK sjá og skrá kennitölur.', 403);
+    let person = await one<Person>(db, 'SELECT * FROM persons WHERE name_key = ?', key);
+    if (action === 'kt') {
+      if (!person) {
+        const nm = (await one<{ name: string }>(db, `SELECT max(name) AS name FROM result_entries WHERE name_key = ?`, key))?.name || key.replace(/-/g, ' ');
+        const r = await run(db, 'INSERT INTO persons (name, name_key, created_by) VALUES (?, ?, ?)', nm, key, by);
+        person = (await one<Person>(db, 'SELECT * FROM persons WHERE id = ?', Number(r.meta.last_row_id)))!;
+      }
+      const err = await setPersonKt(c.env, person, String(f.get('kt') || ''), by);
+      if (err) return c.redirect(`/stjorn/keppendur/${key}?villa=${encodeURIComponent(err)}#kennitala`);
+      return go(key, 'vistad');
+    }
+    if (!person) return c.redirect(`/stjorn/keppendur/${key}`);
+    const kt = await revealKt(c.env, person, by);
+    c.set('ktShown' as never, (kt ? `${kt.slice(0, 6)}-${kt.slice(6)}` : 'Ekki tókst að lesa kennitöluna') as never);
+    return keppandiPage(c);
+  }
   if (action === 'merge') {
     const into = String(f.get('into') || '').trim();
     const { error, keep } = await mergeAthlete(db, key, into, by);
@@ -1662,6 +1760,16 @@ app.post('/keppendur/:key', async (c) => {
     return go(key, 'vistad');
   }
   return c.redirect(`/stjorn/keppendur/${key}`);
+});
+
+// Leit í einstaklingaskrá HSK þegar kennitala er ekki við höndina (skráning á mót og héraðsþing).
+// Formaður félags sér aðeins einstaklinga síns félags; kennitölur koma aldrei fram, aðeins fæðingardagur.
+app.get('/einstaklingar.json', async (c) => {
+  const u = c.get('user')!;
+  const scope = isStaff(u) || u.areas ? null : (u.club_id ?? -1);
+  const rows = await searchPersons(c.env.DB, (c.req.query('q') || '').slice(0, 80), scope);
+  return c.json(rows.map((r) => ({ id: r.id, name: r.name, gender: r.gender,
+    info: [r.birth_date ? `f. ${dmyKt(r.birth_date)}` : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar'].filter(Boolean).join(' · ') })));
 });
 
 app.get('/keppendur.json', async (c) => {
