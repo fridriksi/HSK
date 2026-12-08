@@ -8,9 +8,10 @@
     "setup": "npm run db:migrate && npm run db:seed",
     "dev": "npm run static && wrangler dev",
     "check": "npm run static && tsc --noEmit",
-    "test": "node scripts/smoke-test.mjs",
+    "test": "node scripts/test-meet.mjs && node scripts/smoke-test.mjs",
     "deploy": "npm run static && wrangler deploy",
-    "static": "node scripts/build-static.mjs"
+    "static": "node scripts/build-static.mjs",
+    "test:mot": "node scripts/test-meet.mjs"
   },
   "dependencies": {
     "exceljs": "4.4.0",

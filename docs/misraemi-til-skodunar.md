@@ -57,3 +57,11 @@ Samanburður á síðunni *Saga héraðsmeta HSK í frjálsíþróttum* og metas
 - [ ] Spjótkast kvenna, eldra spjót: 53,86, Vigdís Guðjónsdóttir, 2. maí 1998.
 - [ ] 5×80 m boðhlaup kvenna: 59,3, HSK, 30. júní 1957.
 - [ ] 4×400 m boðhlaup, blönduð sveit: 4:34,13, Sveit HSK/Selfoss, 23. júní 2024.
+
+## Stigakeppni í Roster-úrslitum 2026
+
+Fundið þegar mótakerfi HSK var prófað gegn stigatöflum („Team results“) í úrslitum innanhússmóta 2026. Reglan 6–5–4–3–2–1 skilar sömu tölum og Roster í öllum greinum Héraðsmóts innanhúss 2026, en þessi frávik stafa af uppsetningu mótanna í Roster:
+
+- [ ] **Unglingamót innanhúss 2026: tvær greinar með sama kóða „SPMU18“.** Kúluvarp 15 ára (4 kg) og kúluvarp U18 (5 kg) fengu sama kóða. Í stigatöflunni er aðeins einn dálkur SPMU18, svo U18-greinin virðist ekki talin: Íþrf. Dímon missir 10 stig og Umf. Selfoss 5. Í stigatöflunni er heldur enginn dálkur fyrir kúluvarp 15 ára pilta. Staðfesta þarf hvort lokastaðan (Selfoss 246,5, Dímon 57,5) sé rétt.
+- [ ] **Aldursflokkamót innanhúss 2026: tvær greinar með sama kóða „WLJ_12“.** Hástökk og langstökk stúlkna 12 ára. Báðar eru í stigatöflunni, en kóðarnir ættu að vera ólíkir.
+- [ ] **Aldursflokkamót innanhúss 2026, hástökk stúlkna 11 ára.** Tvær úr Umf. Biskupstungna urðu jafnar í 3. sæti. Samkvæmt reglunni fá þær (4 + 3) / 2 = 3,5 stig hvor (7 alls) og Selfoss 9 stig. Roster gefur Biskupstungum 7,5 og Selfossi 8,5. Ekki er ljóst hvaða regla Roster notar hér.
