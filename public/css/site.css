@@ -56,7 +56,7 @@ a .icon, button .icon { margin-inline: 0 .35em; }
 a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 
 /* Haus */
-.site-header { background: var(--white); border-top: 4px solid var(--blue); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.site-header { background: var(--white); border-top: 4px solid var(--blue); border-bottom: 4px solid var(--brand-yellow); position: sticky; top: 0; z-index: 20; }
 .header-inner { display: flex; align-items: center; gap: 24px; min-height: 84px; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--blue); font: 800 1.08rem/1.1 var(--display); margin-right: auto; }
 .brand img { width: 40px; height: auto; }
