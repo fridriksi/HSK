@@ -9,7 +9,7 @@ import { AREAS } from '../access';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
-export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; yfirferd?: number | null; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, yfirferd, viewAs, children }) => {
+export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; extras?: 'falid' | 'synilegt'; yfirferd?: number | null; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, extras, yfirferd, viewAs, children }) => {
   const staff = user && (user.role === 'admin' || user.role === 'editor');
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
@@ -133,6 +133,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                 <ul class="side-actions">
                   <li><a href="/stjorn/adgangur"><Icon name="key" />Lykilorð</a></li>
                   <li><a href="/" target="_blank"><Icon name="eye" />Skoða vef</a></li>
+                  {extras && <li><form method="post" action="/stjorn/vidbaetur"><input type="hidden" name="fela" value={extras === 'falid' ? '0' : '1'} /><button title="Samskipti og Mótakerfi. Aðeins þú sérð þennan rofa."><Icon name={extras === 'falid' ? 'eye' : 'eyeOff'} />{extras === 'falid' ? 'Sýna viðbætur' : 'Fela viðbætur'}</button></form></li>}
                   <li><form method="post" action="/stjorn/utskra"><button><Icon name="logout" />Skrá út</button></form></li>
                 </ul>
               </div>
