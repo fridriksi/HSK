@@ -10,6 +10,16 @@ Hver opinber síða verður að sýna mynd þegar henni er deilt. Gættu þess a
 - Ef ný síða er búin til utan `render()` þarf hún sömu merki.
 - Eftir breytingar: skoða `og:image` í HTML-kóða síðunnar og að myndin svari 200. Facebook geymir gamlar upplýsingar; „Scrape Again“ í Sharing Debugger (developers.facebook.com/tools/debug) sækir þær upp á nýtt.
 
+## Form í vefumsjón
+
+Allir reitir í vefumsjón eiga að líta eins út: fyrirsögn (feitletruð) fyrir ofan, fullbreiður reitur með sama ramma, og tveir dálkar á breiðum skjá.
+
+- Notaðu `<div class="form-grid">` með `<div class="field"><label for=…>…</label><input …/><small class="help">…</small></div>` (sjá t.d. `src/routes/skil.tsx`).
+- Gátreitur við hlið annarra reita: `<div class="field"><span class="field-label">Fyrirsögn</span><label class="check">…</label></div>`. Þá fær hann sömu hæð og ramma og innsláttarreitirnir.
+- Síunarstikur: `toolbar filter-bar` með `fb-field`.
+- Ef form er skrifað sem `<label>Texti<input/></label>` þarf formið einn af klösunum sem samræma útlitið (`mot-settings`, `mis-form` o.fl. neðst í `public/css/admin.css`). Ekki búa til nýja stíla fyrir reiti.
+- Skoðaðu nýtt form á skjáskoti við hlið eldra forms áður en það er gefið út.
+
 ## Tímaskráning
 
 Vinnustundir eru skráðar í https://claude.ai/artifact/7A9p43iC6jBcpgngCAci98 (safnið `timar`). Í lok hverrar vinnulotu: bæta við færslu með ArtifactData (`dags`, `klst`, `tegund: "forritun"`, `lysing`, `heimild: "aaetlad"`, `t`), tíminn áætlaður út frá commitum dagsins. Ekki tvískrá dag sem þegar er skráður; uppfæra þá færsluna.

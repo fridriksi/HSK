@@ -443,6 +443,8 @@ tr.dragging { opacity: .5; background: var(--tint); }
 .del-row { display: grid; grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; align-items: end; }
 .del-row label { display: grid; gap: 3px; font-size: .8rem; font-weight: 600; color: var(--muted); }
 .del-row input { padding: 8px 10px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; color: var(--ink, #16203f); }
+.del-row:has([data-kt]) { grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+.del-row > .mot-psuggest, .del-row > .help { grid-column: 1 / -1; margin: 0; }
 .del-n { font-weight: 700; padding-bottom: 9px; min-width: 1.6em; }
 .serrad-pick { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 12px; }
 @media (max-width: 800px) { .del-row { grid-template-columns: 1fr; } .del-n { padding: 0; } }
@@ -721,12 +723,12 @@ form.inline { display: inline; }
 
 /* ---------- Mótakerfi ---------- */
 .mot-switch .check { display: block; margin: 6px 0; }
-.mot-new, .mot-settings, .mot-ev-settings { display: grid; gap: 10px; max-width: 760px; }
+.mot-new, .mot-settings, .mot-ev-settings { display: grid; gap: 10px; }
 .mot-ev-settings { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; max-width: none; }
 .mot-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .mot-row > label { flex: 1 1 160px; }
 .mot-cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; }
-.mot-add-events fieldset, .mot-athlete-form fieldset { border: 1px solid #d6dbe8; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.mot-add-events fieldset, .mot-athlete-form fieldset, .mot-off-form fieldset { border: 1px solid #d6dbe8; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
 .mot-evpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 12px; }
 .mot-evpick legend { grid-column: 1 / -1; }
 .mot-entry-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; }
@@ -829,6 +831,29 @@ form.inline { display: inline; }
 .mis-edit form { margin-top: .5rem; }
 .mis-status { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border: 0; padding: 0; margin: 0 0 .5rem; }
 .mis-status legend { font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
-.mis-edit label:not(.check) { display: block; margin: .5rem 0; }
-.mis-edit label:not(.check) > span { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .2rem; }
-.mis-edit textarea, .mis-edit input:not([type=radio]) { width: 100%; max-width: 48rem; }
+
+/* Reitir í formum sem eru skrifaðir sem <label>Texti<input></label>: sama útlit og .field alls staðar
+   (fyrirsögn fyrir ofan, fullbreiður reitur, sömu rammar). Nota þessa klasa á ný form í stað eigin stíla. */
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) label:not(.check) {
+  display: grid; gap: 5px; align-content: start; min-width: 0; font-weight: 700; font-size: .92rem; }
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) label:not(.check) > span { font: inherit; }
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea) {
+  width: 100%; padding: 9px 11px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; font-weight: 400; font-size: 1rem; background: #fff; color: inherit; }
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form) :is(input, select, textarea):focus { border-color: var(--blue); outline: 2px solid rgba(1, 39, 154, .15); }
+:is(.mot-new, .mot-settings, .mot-ev-settings, .mot-off-form, .mis-form) > .btn, .mot-inline .btn { justify-self: start; }
+.mot-new { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; max-width: 860px; margin-top: 14px; }
+.mot-new > :is(.check, .help, .btn) { grid-column: 1 / -1; }
+.mis-form { display: grid; gap: 14px; max-width: 760px; margin-top: 10px; }
+.mot-inline label:not(.check) { flex: 1 1 160px; }
+
+/* Gátreitur sem stendur í .field við hlið annarra reita: fyrirsögn eins og hjá hinum og rammi í sömu hæð og innsláttarreitur */
+.field-label { font-weight: 700; font-size: .92rem; }
+.field > label.check { min-height: 42px; padding: 9px 11px; border: 1px solid #cdd5e4; border-radius: 4px; background: #fff; font-weight: 600; cursor: pointer; }
+.field input[type=checkbox], .field input[type=radio], :is(.mot-new, .mot-settings, .mis-form) input[type=checkbox] { width: 18px !important; height: 18px; padding: 0; margin: 0; flex: none; accent-color: var(--blue); }
+/* Stakir fellilistar í mótakerfinu (staða greinar, bæta keppanda í grein) */
+.mot-evstatus { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: .92rem; }
+.mot-evstatus select, .mot-add select { padding: 9px 11px; border: 1px solid #cdd5e4; border-radius: 4px; font: inherit; font-weight: 400; background: #fff; }
+.mot-add[open] { display: block; }
+.mot-add[open] > summary { margin-bottom: 10px; }
+.mot-add select { width: min(100%, 420px); margin-right: 8px; }
+.mot-ev-settings input[type=checkbox] { width: 18px !important; height: 18px; accent-color: var(--blue); }

@@ -132,7 +132,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
                 <p class="muted small">{i.updated_by && i.updated_by !== 'Flutt úr skjali' ? `Síðast breytt ${dateLong(i.updated_at)} · ${i.updated_by}` : 'Óyfirfarið'}</p>
                 <details class="mis-edit">
                   <summary>Afgreiða eða breyta</summary>
-                  <form method="post" action={`/stjorn/yfirferd/misraemi/${i.id}`} class="stack">
+                  <form method="post" action={`/stjorn/yfirferd/misraemi/${i.id}`} class="mis-form">
                     <input type="hidden" name="back" value={filter} />
                     <fieldset class="mis-status"><legend>Staða</legend>
                       {Object.entries(MIS_STATUS).map(([k, label]) => (
@@ -156,7 +156,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
         <datalist id="mis-sections">{allSections.map((s) => <option value={s} />)}</datalist>
         <details class="panel">
           <summary><strong>Skrá nýtt misræmi</strong></summary>
-          <form method="post" action="/stjorn/yfirferd/misraemi" class="stack">
+          <form method="post" action="/stjorn/yfirferd/misraemi" class="mis-form">
             <label><span>Fyrirsögn</span><input name="title" required maxlength={300} /></label>
             <label><span>Lýsing: hvað stangast á og hvar</span><textarea name="body" rows={4}></textarea></label>
             <label><span>Flokkur</span><input name="section" list="mis-sections" placeholder="t.d. Héraðsmet" /></label>

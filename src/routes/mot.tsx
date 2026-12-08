@@ -444,7 +444,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
           : <p class="flash">Skráning er lokuð. Hafðu samband við mótsstjóra ef breyta þarf skráningu.</p>)}
         {manage && (
           <form method="get" class="toolbar filter-bar">
-            <label>Félag <select name="felag" onchange="this.form.submit()"><option value="">Öll félög</option>{d.clubs.map((x) => <option value={x.id} selected={clubFilter === x.id}>{x.name}</option>)}</select></label>
+            <div class="fb-field"><label for="mk-felag">Félag</label><select id="mk-felag" name="felag" data-autosubmit><option value="">Öll félög</option>{d.clubs.map((x) => <option value={x.id} selected={clubFilter === x.id}>{x.name}</option>)}</select></div>
             <span class="muted">{athletes.length} keppendur</span>
           </form>
         )}
@@ -655,7 +655,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         <div class="title-row"><h1>{m.name}</h1><span class="muted">{meetDates(m)} · {m.location}</span></div>
         <Tabs m={m} on="/greinastjorar" />
         <p class="lead">Greinastjóri fær tengil (eða QR-kóða) sem opnar skráningu árangurs í sínum greinum í síma. Ekkert lykilorð þarf og tengillinn hættir að virka eftir gildisdaginn.</p>
-        <form method="post" action={`/stjorn/mot/${m.id}/greinastjorar`} class="panel">
+        <form method="post" action={`/stjorn/mot/${m.id}/greinastjorar`} class="panel mot-off-form">
           <h2>Nýr greinastjóri</h2>
           <div class="mot-row">
             <label>Nafn<input name="name" required placeholder="t.d. foreldri eða dómari" /></label>

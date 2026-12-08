@@ -191,7 +191,7 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
           <fieldset disabled={readOnly} class="plain-fieldset">
             <div class="form-grid">
               <div class="field"><label for="agm_date">Aðalfundur haldinn</label><input id="agm_date" name="agm_date" type="date" value={r?.agm_date ?? ''} /><small class="help">Dagsetning aðalfundar {year}.</small></div>
-              <div class="field"><label class="check"><input type="checkbox" name="report_done" value="1" checked={!!r?.report_done_at} /> Starfsskýrslu hefur verið skilað til ÍSÍ og UMFÍ</label>{r?.report_done_at && <small class="help">Merkt {dateLong(r.report_done_at)}.</small>}</div>
+              <div class="field"><span class="field-label">Starfsskýrsla</span><label class="check"><input type="checkbox" name="report_done" value="1" checked={!!r?.report_done_at} /> Starfsskýrslu hefur verið skilað til ÍSÍ og UMFÍ</label>{r?.report_done_at && <small class="help">Merkt {dateLong(r.report_done_at)}.</small>}</div>
               <FieldInput f={{ name: 'accounts_file', label: 'Ársreikningur', type: 'file', wide: true, help: 'Hladdu upp ársreikningi félagsins eftir aðalfund (PDF eða Excel).' }} value={r?.accounts_file ?? ''} />
               <div class="field"><label for="members_total">Félagsmenn alls</label><input id="members_total" name="members_total" inputmode="numeric" value={r?.members_total ?? ''} /><small class="help">Sama tala og í starfsskýrslu til ÍSÍ og UMFÍ. Ræður fjölda fulltrúa á héraðsþingi.</small></div>
               <div class="field"><label for="members_18">Félagsmenn {age} ára og eldri</label><input id="members_18" name="members_18" inputmode="numeric" value={r?.members_18 ?? ''} /><small class="help">Skattur til HSK reiknast af þessari tölu.</small></div>
@@ -204,8 +204,8 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
             {staff && (
               <div class="form-grid staff-only">
                 <div class="form-section"><h2>Fyrir skrifstofu</h2><p class="help">Formaður sér ekki þessa reiti.</p></div>
-                <div class="field"><label class="check"><input type="checkbox" name="tax_paid" value="1" checked={!!r?.tax_paid_at} /> Skattur greiddur</label></div>
-                <div class="field"><label class="check"><input type="checkbox" name="locked" value="1" checked={!!r?.locked} /> Tölur staðfestar (formaður getur ekki breytt)</label></div>
+                <div class="field"><span class="field-label">Skattur</span><label class="check"><input type="checkbox" name="tax_paid" value="1" checked={!!r?.tax_paid_at} /> Skattur greiddur</label></div>
+                <div class="field"><span class="field-label">Staðfesting</span><label class="check"><input type="checkbox" name="locked" value="1" checked={!!r?.locked} /> Tölur staðfestar (formaður getur ekki breytt)</label></div>
                 <div class="field wide"><label for="note">Athugasemd</label><textarea id="note" name="note" rows={2}>{r?.note ?? ''}</textarea></div>
               </div>
             )}

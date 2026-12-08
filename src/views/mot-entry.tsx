@@ -142,7 +142,7 @@ export const EntryForm: FC<{
         <span class="muted small" data-mot-saved></span>
       </div>
       {addable && addable.length > 0 && (
-        <details class="panel">
+        <details class="panel mot-add">
           <summary>Bæta keppanda í greinina</summary>
           <select name="add_athlete" aria-label="Keppandi"><option value="">Veldu keppanda…</option>{addable.map((a) => <option value={a.id}>{athleteLabel(a)}</option>)}</select>
           <button class="btn ghost" name="do" value="add">Bæta við</button>
