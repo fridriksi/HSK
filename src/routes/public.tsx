@@ -306,9 +306,9 @@ const AdBanner = ({ ad }: { ad: Ad }) => (
 const ShareBar = ({ url, title }: { url: string; title: string }) => (
   <div class="share-bar" data-share-url={url} data-share-title={title}>
     <span class="share-label">Deila</span>
-    <a class="btn ghost small" href={'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)} target="_blank" rel="noopener" data-share-fb><Icon name="facebook" />Facebook</a>
-    <button type="button" class="btn ghost small" data-share-copy><Icon name="link" /><span>Afrita hlekk</span></button>
-    <button type="button" class="btn ghost small" data-share-native hidden><Icon name="share" />Deila…</button>
+    <a class="share-btn fb" href={'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)} target="_blank" rel="noopener" data-share-fb><Icon name="facebook" />Facebook</a>
+    <button type="button" class="share-btn" data-share-copy><Icon name="link" /><span>Afrita hlekk</span></button>
+    <button type="button" class="share-btn" data-share-native hidden><Icon name="share" />Deila…</button>
   </div>
 );
 
@@ -339,7 +339,7 @@ app.get('/frett/:slug', async (c) => {
         </a>}
         {n.album_slug && <p><a class="btn" href={'/album/' + n.album_slug}>Skoða myndir<Icon name="chevronRight" /></a></p>}
         <ShareBar url={new URL('/frett/' + n.slug, c.req.url).href} title={n.title} />
-        <p class="back-row"><a class="btn ghost" href={(await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })).path}><Icon name="chevronLeft" />Allar fréttir</a></p>
+        <p class="back-row"><a class="back-link" href={(await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })).path}><Icon name="chevronLeft" />Allar fréttir</a></p>
       </div>
     </article>
   ), { description: n.excerpt || plainText(n.body, 160), image: n.image || undefined });
@@ -432,7 +432,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
           {e.location && <div><dt>Hvar</dt><dd>{e.location}</dd></div>}
           {e.sport && <div><dt>Íþróttagrein</dt><dd>{e.sport}</dd></div>}
           {e.age_groups && <div><dt>Aldursflokkar</dt><dd>{e.age_groups}</dd></div>}
-          {(e.organizer || e.club_name) && <div><dt>Mótshaldari</dt><dd>{e.organizer || e.club_name}</dd></div>}
+          {(e.club_name || e.organizer) && <div><dt>{isMot ? 'Mótshaldari' : 'Umsjón'}</dt><dd>{e.club_name || e.organizer}</dd></div>}
           {e.reg_deadline && <div><dt>Skráningarfrestur</dt><dd>{dateLong(e.reg_deadline)}</dd></div>}
           {e.fee > 0 && <div><dt>Þátttökugjald</dt><dd>{fmtNum(e.fee)} kr.</dd></div>}
         </dl>
@@ -440,14 +440,14 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
         <Prose html={e.description} />
         <p class="btn-row">
           {e.url && <a class="btn" href={e.url} rel="noopener">Skráning og nánari upplýsingar</a>}
-          {e.attachment && <a class="btn ghost" href={e.attachment}><Icon name="file" />{isMot ? 'Boðsbréf og reglugerð' : 'Fylgiskjal'}</a>}
+          {e.attachment && <a class={e.url ? 'btn ghost' : 'btn'} href={e.attachment}><Icon name="file" />{isMot ? 'Boðsbréf og reglugerð' : 'Fylgiskjal'}</a>}
           <a class="btn ghost" href={`/vidburdur/${e.id}.ics`}><Icon name="calendar" />Bæta í dagatal</a>
         </p>
         {results.length > 0 && <><h2>Úrslit</h2><ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul></>}
         {news.length > 0 && <><h2>Fréttir um mótið</h2><ul class="event-news">{news.map((n) => <li><a href={'/frett/' + n.slug}>{n.title}</a> <span class="muted">{dateLong(n.published_at)}</span></li>)}</ul></>}
         {albums.length > 0 && <><h2>Myndir</h2><ul>{albums.map((a) => <li><a href={'/album/' + a.slug}>{a.title}</a></li>)}</ul></>}
         <ShareBar url={new URL('/vidburdur/' + e.id, c.req.url).href} title={e.title} />
-        <p class="back-row"><a class="btn ghost" href="/mot/dagskra"><Icon name="chevronLeft" />Öll mót og viðburðir</a></p>
+        <p class="back-row"><a class="back-link" href="/mot/dagskra"><Icon name="chevronLeft" />Öll mót og viðburðir</a></p>
       </div>
     </article>
   ), { description: plainText(e.description, 160) || `${e.title}, ${when}`, image: e.image || undefined });
@@ -1448,7 +1448,10 @@ app.get('/*', async (c) => {
       break;
     }
     case 'committees': {
-      const rows = await all<{ name: string; body: string; board: string }>(c.env.DB, 'SELECT name, body, board FROM committees ORDER BY sort, name');
+      const rows = await all<{ id: number; name: string; body: string; board: string }>(c.env.DB, 'SELECT id, name, body, board FROM committees ORDER BY sort, name');
+      // Mót og viðburðir fram undan sem nefndin heldur (Mótshaldari í vefumsjón)
+      const upcoming = await all<EventRow & { committee_id: number }>(c.env.DB,
+        "SELECT id, kind, title, starts_at, ends_at, location, sport, image, committee_id FROM events WHERE committee_id IS NOT NULL AND status = 'published' AND coalesce(ends_at, starts_at) >= date('now') ORDER BY starts_at");
       moduleView = (
         <>
           <div class="filter-row" role="search" aria-label="Leita í stjórn, nefndum og ráðum">
@@ -1464,6 +1467,7 @@ app.get('/*', async (c) => {
               <div class="acc-body">
                 {parseBoard(r.board).length > 0 && <BoardList members={parseBoard(r.board)} />}
                 <Prose html={r.body} />
+                {upcoming.some((e) => e.committee_id === r.id) && <><h3>Á döfinni</h3><ul class="event-list">{upcoming.filter((e) => e.committee_id === r.id).map((e) => <EventItem e={e} />)}</ul></>}
               </div>
             </details>
           ))}</div>

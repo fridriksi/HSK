@@ -884,7 +884,10 @@
     const club = clubs.find((c) => lower.includes(c.label.toLowerCase()))
       || clubs.find((c) => { const n = norm(c.label); return n.length > 3 && new RegExp('(umf\\.?|ungmennafélag\\w*|íþróttafélag\\w*|golfklúbb\\w*|hestamannafélag\\w*|félag\\w*)\\s+' + n.replace(/ /g, '\\s+') + '\\b', 'i').test(text); });
     f.club_id = club ? club.value : '';
-    f.organizer = label('mótshaldari|umsjón|skipuleggjandi|framkvæmd|haldari') || (club ? club.label : /\bHSK\b|Héraðssamband/i.test(text) ? 'HSK' : '');
+    // Mótshaldari: félag eða nefnd úr listanum, annars „Annað“ með heitinu úr textanum, annars HSK
+    const org = label('mótshaldari|umsjón|skipuleggjandi|framkvæmd|haldari');
+    if (!club && org && !/^HSK$/i.test(org)) { f.club_id = 'Annað'; f.club_id_other = org; }
+    else if (!club && (org || /\bHSK\b|Héraðssamband/i.test(text))) f.club_id = 'hsk';
 
     // Lýsing: allur textinn sem málsgreinar, tenglar virkir
     f.description = text.trim().split(/\n\s*\n/).map((p) => '<p>' + escHtml(p.trim()).replace(/\n/g, '<br>')
@@ -910,7 +913,7 @@
       msg.className = 'ai-fill-msg';
       if (!text) { msg.textContent = 'Límdu fyrst inn texta.'; return; }
       const clubSel = document.getElementById('f_club_id');
-      const clubs = clubSel ? [...clubSel.options].filter((o) => o.value).map((o) => ({ value: o.value, label: o.textContent.trim() })) : [];
+      const clubs = clubSel ? [...clubSel.options].filter((o) => o.value && o.value !== 'hsk' && o.value !== clubSel.dataset.other).map((o) => ({ value: o.value, label: o.textContent.trim() })) : [];
       const fields = parseEvent(text, clubs);
       document.querySelectorAll('.field.ai-filled').forEach((el) => el.classList.remove('ai-filled'));
       let n = 0;
@@ -1085,3 +1088,20 @@ const fmtKr = (el) => {
 };
 document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('input[data-kr]')) fmtKr(e.target); }, true);
 document.querySelectorAll('input[data-kr]').forEach(fmtKr);
+
+// Krónureitir o.þ.h. (data-thousands): 1000 verður 1.000 meðan slegið er inn
+document.querySelectorAll('input[data-thousands]').forEach((el) => {
+  const fmt = () => {
+    const digits = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    const out = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (out === el.value) return;
+    // Bendillinn helst á sama stað miðað við fjölda tölustafa á undan honum
+    const before = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, '').length;
+    el.value = out;
+    let pos = 0, seen = 0;
+    while (pos < out.length && seen < before) { if (/\d/.test(out[pos])) seen++; pos++; }
+    if (document.activeElement === el) el.setSelectionRange(pos, pos);
+  };
+  el.addEventListener('input', fmt);
+  el.addEventListener('change', fmt);
+});

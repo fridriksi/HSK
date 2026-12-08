@@ -907,3 +907,8 @@ form.inline { display: inline; }
   .record-current { white-space: normal; }
   .linklike.small { min-height: 40px; }
 }
+
+/* Talnareitur með einingu aftast (t.d. krónur): „1.000 kr.“ */
+.input-unit { position: relative; }
+.input-unit input { width: 100%; padding-right: 48px; font-variant-numeric: tabular-nums; }
+.input-unit > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-small); pointer-events: none; }

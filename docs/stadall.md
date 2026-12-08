@@ -208,6 +208,18 @@ Reglur:
 - Sérhnappar sem má nota: `.btn-hero` (hvítur hnappur ofan á forsíðumynd, sömu stærðir og `.btn`), `.icon-btn` (táknhnappar í valmyndaritli), `.sort-btn` og `.t-sort` (röðun).
 - Ekki nota `style="…"` á hnappa og ekki búa til nýja hnappaklasa.
 
+### Hnappar neðst á efnissíðum (fréttir, mót, albúm)
+
+Þrjár gerðir sem eiga að þekkjast í sundur í fljótu bragði:
+
+| Hlutverk | Útlit | Dæmi |
+|---|---|---|
+| **Aðgerðir** í `.btn-row` | fyrsta aðgerðin er fylltur `.btn`, hinar `.btn.ghost` | *Skráning og nánari upplýsingar* (eða *Boðsbréf og reglugerð* ef enginn skráningartengill er), *Bæta í dagatal* |
+| **Deila** í `.share-bar` | `.share-btn`: ávöl flaga, 1px grár rammi, dökkur texti, blátt tákn (Facebook-táknið í bláum hring) | *Facebook*, *Afrita hlekk* |
+| **Til baka** í `p.back-row` | `a.back-link`: feitletraður blár texti með ör í ljósbláum hring, enginn rammi | *Allar fréttir*, *Öll mót og viðburðir* |
+
+Deilihnappar og til-baka-tengill nota aldrei `.btn`, svo þeir líti ekki út eins og aðgerðir.
+
 ## Reitir í formum
 
 Allir innsláttarreitir (`input`, `select`, `textarea`):
@@ -239,6 +251,12 @@ Uppbygging í vefumsjón:
 - Eldri form sem skrifuð eru sem `<label>Texti<input/></label>` þurfa einn af samræmingarklösunum neðst í `admin.css` (`mot-settings`, `mis-form` o.fl.). Ný form nota `.form-grid`.
 - Opinber form (umsóknir, skráningar) nota `.grant-form` með `.gf` / `.gf.half`.
 
+### Sérstakir reitir
+
+- **Upphæðir (kr.)**: reitur með `type: 'number', unit: 'kr.'` (og `blankZero` ef 0 þýðir „ekkert“). Hann birtist sem textareitur `.input-unit` með „kr.“ aftast og þúsundapunktum meðan slegið er inn (1000 → 1.000). Vistað sem heiltala. Fyrirsögnin er án einingar („Þátttökugjald“, ekki „Þátttökugjald (kr.)“). Á vefnum er upphæðin birt með `fmtNum()` og „ kr.“: *1.000 kr.*
+- **Fellilisti með „Annað“**: síðasti valmöguleikinn er „Annað …“ og opnar textareit (`.other-input`) undir listanum. Notað fyrir íþróttagrein og mótshaldara.
+- **Mótshaldari / félag**: einn fellilisti (`type: 'club'`) með *HSK* efst, síðan flokkunum *Nefndir og ráð HSK* og *Aðildarfélög*, og *Annað …* neðst. Ekki hafa sérstakan textareit fyrir sama hlut við hliðina.
+
 ## Töflur
 
 Allar gagnatöflur nota `class="tbl"` (`public/css/tables.css`):
@@ -260,6 +278,7 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 | Flipar | `nav.subtabs` með `a.on` | |
 | Síuflögur | `nav.chips` | |
 | Stöðumerki | `.pill` (`.published`, `.pending`, `.rejected`, `.off`) | |
+| Tegund síðu fyrir ofan heiti | `PageHead` með `kicker` (`p.kind-tag.page-kicker`) | *Mót* gult (`kickerMot`), annars hvítt með bláum texta: *Viðburður*, *Frétt*, *Grein*, *Úrslit*, *Keppandi*, *Aðildarfélag*, *Myndaalbúm* |
 | Talning í valmynd | `.badge` | |
 | Skilaboð eftir aðgerð | `.flash.ok` / `.flash.err` | |
 | Tákn | `<Icon name="…" />` (`src/views/icons.tsx`) | aldrei emoji í viðmóti |

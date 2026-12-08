@@ -14,10 +14,14 @@ export type Field = {
   options?: Record<string, string>;
   /** Fyrir 'select': gildið sem opnar textareit þar sem slá má inn annað heiti (t.d. 'Annað' í íþróttagrein) */
   other?: string;
+  /** Fyrir 'club': textadálkur sem geymir „HSK“ eða heiti sem slegið er inn undir „Annað“ (t.d. organizer) */
+  otherField?: string;
   /** Reitir sem aðeins starfsfólk HSK sér (ekki félagsaðgangur) */
   staffOnly?: boolean;
   /** Talnareitur sýndur tómur þegar gildið er 0 */
   blankZero?: boolean;
+  /** Eining aftast í talnareit, t.d. 'kr.': talan birtist með þúsundapunktum (1.000) */
+  unit?: string;
   wide?: boolean;
   /** Millifyrirsögn í forminu á undan þessum reit (og stutt skýring) */
   section?: string;
@@ -128,14 +132,13 @@ export const contentTypes: ContentType[] = [
       { name: 'ends_at', label: 'Lýkur', type: 'datetime' },
       { name: 'location', label: 'Staðsetning', type: 'text' },
       { name: 'age_groups', label: 'Aldursflokkar', type: 'text', help: 'T.d. 11–14 ára, fullorðnir' },
-      { name: 'organizer', label: 'Mótshaldari', type: 'text' },
+      { name: 'club_id', label: 'Mótshaldari', type: 'club', staffOnly: true, other: 'Annað', otherField: 'organizer', help: 'HSK, nefnd, ráð eða aðildarfélag. Veldu „Annað“ ef mótshaldari er ekki á listanum.' },
       { name: 'reg_deadline', label: 'Skráningarfrestur', type: 'date' },
       { name: 'url', label: 'Tengill á skráningu eða nánari upplýsingar', type: 'url' },
-      { name: 'fee', label: 'Þátttökugjald (kr.)', type: 'number', blankZero: true, help: 'Gjald á hvern keppanda. Skildu eftir tómt ef ekkert gjald er.' },
+      { name: 'fee', label: 'Þátttökugjald', type: 'number', unit: 'kr.', blankZero: true, help: 'Gjald á hvern keppanda. Skildu eftir tómt ef ekkert gjald er.' },
       { name: 'image', label: 'Mynd', type: 'image' },
       { name: 'attachment', label: 'Boðsbréf / reglugerð (PDF)', type: 'file' },
       { name: 'description', label: 'Lýsing', type: 'richtext', wide: true },
-      { name: 'club_id', label: 'Aðildarfélag eða nefnd', type: 'club', staffOnly: true, help: 'Félag, nefnd eða ráð HSK sem heldur mótið.' },
     ],
     listColumns: [{ field: 'title', label: 'Heiti' }, { field: 'kind', label: 'Tegund', format: 'option' }, { field: 'starts_at', label: 'Hefst', format: 'datetime' }, { field: 'status', label: 'Staða', format: 'status' }],
     searchFields: ['title', 'location', 'sport'],

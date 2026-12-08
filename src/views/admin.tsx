@@ -1,6 +1,7 @@
 import { asset } from '../static';
 import type { Child, FC } from 'hono/jsx';
 import type { User } from '../lib';
+import { fmtNum } from '../lib';
 import type { Field, BoardMember } from '../content-types';
 import { BOARD_ROLES, parseBoard } from '../content-types';
 import { contentTypes } from '../content-types';
@@ -173,7 +174,7 @@ function toInput(type: string, v: unknown): string {
 }
 
 type Opt = { id: number | string; label: string; group?: string; data?: Record<string, string> };
-export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ f, value, options }) => {
+export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[]; otherText?: string }> = ({ f, value, options, otherText }) => {
   const id = 'f_' + f.name;
   const v = toInput(f.type, value);
   let input: Child;
@@ -223,8 +224,9 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
     case 'event':
     case 'album':
       input = (
-        <select id={id} name={f.name}>
+        <select id={id} name={f.name} data-other={f.type === 'club' && f.other ? f.other : undefined}>
           <option value="">— Ekkert —</option>
+          {f.type === 'club' && f.otherField && <option value="hsk" selected={v === 'hsk'}>HSK</option>}
           {(() => {
             // Valmöguleikar í flokkum (t.d. liðin mót / fram undan); gögn fylgja svo formið geti fyllt út reiti
             const item = (o: Opt) => <option value={String(o.id)} selected={String(o.id) === v} {...Object.fromEntries(Object.entries(o.data ?? {}).map(([k, d]) => ['data-' + k, d]))}>{o.label}</option>;
@@ -233,8 +235,11 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
             const groups = [...new Set(opts.map((o) => o.group ?? ''))];
             return groups.map((g) => <optgroup label={g}>{opts.filter((o) => (o.group ?? '') === g).map(item)}</optgroup>);
           })()}
+          {f.type === 'club' && f.other && <option value={f.other} selected={v === f.other}>{f.other} …</option>}
         </select>
       );
+      // „Annað“: textareitur fyrir heiti mótshaldara sem er ekki á listanum
+      if (f.type === 'club' && f.other) input = <>{input}<input type="text" class="other-input" id={id + '_other'} name={f.name + '__other'} value={v === f.other ? otherText ?? '' : ''} placeholder="Heiti mótshaldara" aria-label={f.label + ': annað'} hidden={v !== f.other} /></>;
       break;
     case 'board': {
       // Stjórn félags: ein lína á mann. Staða úr lista, eða „Annað“ og eigið stöðuheiti
@@ -284,7 +289,11 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
       break;
     default: {
       const t = { text: 'text', date: 'date', datetime: 'datetime-local', number: 'number', url: 'url', email: 'email' }[f.type] ?? 'text';
-      input = <input id={id} name={f.name} type={t} value={f.blankZero && (v === '0' || v === '') ? '' : v} required={f.required} {...(f.type === 'number' ? { min: '0', inputmode: 'numeric' } : {})} />;
+      const shown = f.blankZero && (v === '0' || v === '') ? '' : v;
+      // Krónureitur o.þ.h.: textareitur með þúsundapunktum (1.000) og einingu aftast; vistað sem heiltala
+      input = f.unit
+        ? <div class="input-unit"><input id={id} name={f.name} type="text" inputmode="numeric" autocomplete="off" data-thousands value={shown && /^\d+$/.test(shown) ? fmtNum(Number(shown)) : shown} required={f.required} /><span aria-hidden="true">{f.unit}</span></div>
+        : <input id={id} name={f.name} type={t} value={shown} required={f.required} {...(f.type === 'number' ? { min: '0', inputmode: 'numeric' } : {})} />;
     }
   }
   return (

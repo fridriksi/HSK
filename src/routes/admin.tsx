@@ -3104,7 +3104,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               const head = pending; pending = null;
               return <>
                 {head && <div class="form-section"><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
-                <FieldInput f={f} value={f.type === 'club' && row?.committee_id ? 'n:' + row.committee_id : row?.[f.name]} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'event' | 'album']} />
+                <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'event' | 'album']} />
               </>;
             });
           })()}
@@ -3292,6 +3292,16 @@ function boardFromForm(f: FormData, roleList: string[]): string {
   return JSON.stringify(members);
 }
 
+/** Gildi í fellilista mótshaldara: nefnd („n:id“), félag (id), „hsk“ eða „Annað“ með texta úr otherField */
+function clubValue(f: Field, row?: Partial<Row> | null): { value: unknown; otherText?: string } {
+  if (f.type !== 'club') return { value: row?.[f.name] };
+  if (row?.committee_id) return { value: 'n:' + row.committee_id };
+  if (row?.[f.name]) return { value: row[f.name] };
+  const text = f.otherField ? String(row?.[f.otherField] ?? '').trim() : '';
+  if (!text) return { value: '' };
+  return /^HSK$/i.test(text) ? { value: 'hsk' } : { value: f.other, otherText: text };
+}
+
 function readFields(t: ContentType, user: User, f: FormData): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const field of visibleFields(t, user)) {
@@ -3299,12 +3309,17 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
     const v = raw === null ? '' : String(raw).trim();
     switch (field.type) {
       case 'richtext': data[field.name] = sanitizeHtml(v); break;
-      case 'number': data[field.name] = v === '' ? 0 : parseInt(v, 10) || 0; break;
+      // Þúsundapunktar og bil („1.000“) eru fjarlægð áður en talan er lesin
+      case 'number': data[field.name] = v === '' ? 0 : parseInt(field.unit ? v.replace(/\D/g, '') : v, 10) || 0; break;
       case 'club': {
         // Gildið er annaðhvort id aðildarfélags eða „n:id“ nefndar
         const com = v.startsWith('n:') ? parseInt(v.slice(2), 10) || null : null;
         data[field.name] = com || !v ? null : parseInt(v, 10) || null;
         data.committee_id = com;
+        if (field.otherField) {
+          // „HSK“ og „Annað“ eru geymd sem texti; félag eða nefnd úr listanum hreinsar textann
+          data[field.otherField] = v === 'hsk' ? 'HSK' : field.other && v === field.other ? String(f.get(field.name + '__other') ?? '').trim().slice(0, 120) : '';
+        }
         break;
       }
       case 'event': case 'album': data[field.name] = v ? parseInt(v, 10) : null; break;
