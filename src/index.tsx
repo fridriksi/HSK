@@ -6,6 +6,7 @@ import site, { notFound } from './routes/public';
 import postur from './routes/postur';
 import { processQueue } from './campaigns';
 import { staticFile } from './static';
+import { registerMotOfficials } from './routes/mot';
 
 const app = new Hono<AppEnv>();
 
@@ -30,6 +31,7 @@ app.get('/css/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound()
 app.get('/js/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
 app.get('/img/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
 
+registerMotOfficials(app);
 app.route('/stjorn', admin);
 app.route('/', postur);
 app.route('/', site);

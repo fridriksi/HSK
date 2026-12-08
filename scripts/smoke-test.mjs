@@ -728,6 +728,8 @@ try {
   const denied = await club.goto(`${BASE}/stjorn/sidur`);
   ok(denied.status() === 403, 'Formaður hefur ekki aðgang að síðum');
   ok((await club.goto(`${BASE}/stjorn/samskipti`)).status() === 404 && await club.locator('.side a:has-text("Samskipti")').count() === 0, 'Formaður sér ekki Samskipti');
+  // Mótakerfið er aukaverk sem er lokað sjálfgefið (rofinn motakerfi_opid)
+  ok((await club.goto(`${BASE}/stjorn/mot`)).status() === 404 && await club.locator('.side a[href="/stjorn/mot"]').count() === 0, 'Formaður sér ekki Mótakerfi meðan það er lokað');
   await club.goto(`${BASE}/stjorn/frettir/nytt`);
   ok(await club.locator('#f_kind').count() === 0, 'Formaður sér ekki reiti sem eru aðeins fyrir starfsfólk');
   await club.fill('#f_title', `Frétt frá félagi ${stamp}`);

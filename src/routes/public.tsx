@@ -28,6 +28,7 @@ import { HIDDEN_KEYS, getOverride, hiddenKeys, mergedFrom } from '../athletes';
 import { type GrantField, type GrantRound, grantForm, openRounds, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
+import { registerMotPublic } from './mot-public';
 import { type FormField, type PageForm, formState, getPageForm, saveEntry } from '../page-forms';
 import { parseBoard, RECORD_CATEGORIES, AREAS, type BoardMember } from '../content-types';
 
@@ -1133,6 +1134,9 @@ app.get('/web/*', async (c) => {
   };
   return c.redirect(sections[page] ?? '/', 301);
 });
+
+// ---------- Mótakerfi: lifandi úrslit (viðbót) ----------
+registerMotPublic(app, render, notFound);
 
 // ---------- Síður úr veftré (allar aðrar slóðir) ----------
 

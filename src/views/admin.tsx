@@ -9,12 +9,12 @@ import { AREAS } from '../access';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
-export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, viewAs, children }) => {
+export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, viewAs, children }) => {
   const staff = user && (user.role === 'admin' || user.role === 'editor');
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
     samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
-    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy',
   };
   const link = (href: string, label: string, key: string | string[], badge?: number) => {
     const k = ([] as string[]).concat(key);
@@ -50,7 +50,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
               <nav>
                 {user.areas ? (
                   // Notandi með hlutverk sér aðeins svæði hlutverksins
-                  <ul>{AREAS.filter((a) => user.areas!.includes(a.key)).map((a) => (
+                  <ul>{AREAS.filter((a) => user.areas!.includes(a.key) && (a.key !== 'mot' || motakerfi)).map((a) => (
                     <li><a href={a.href} class={a.key === active || (a.key === 'met' && active === 'ny-met') ? 'on' : ''}><Icon name={a.icon} /><span class="side-label">{a.label}</span></a></li>
                   ))}</ul>
                 ) : staff ? (
@@ -70,6 +70,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/urslit', 'Úrslit', 'urslit')}
                       {link('/stjorn/ny-met', 'HSK met', ['ny-met', 'met'])}
                       {link('/stjorn/keppendur', 'Keppendur', 'keppendur')}
+                      {motakerfi && link('/stjorn/mot', 'Mótakerfi', 'mot')}
                     </ul>
                     <h3 class="side-h">Aðildarfélög</h3>
                     <ul>
@@ -102,6 +103,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     {contentTypes.filter((t) => t.clubSubmit || t.clubOwnRecord).map((t) =>
                       link(t.clubOwnRecord ? `/stjorn/${t.key}/${user.club_id ?? 0}` : `/stjorn/${t.key}`, t.clubOwnRecord ? 'Mitt félag' : t.label, t.key))}
                     {link('/stjorn/skrar', 'Myndir og skjöl', 'skrar')}
+                    {motakerfi && link('/stjorn/mot', 'Mót', 'mot')}
                   </ul>
                 )}
               </nav>

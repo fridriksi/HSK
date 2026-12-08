@@ -199,3 +199,19 @@ export async function samskiptiAccess(env: Env, user: User | null): Promise<bool
   if (samskiptiOwner(env, user)) return true;
   return (await getSetting(env.DB, 'samskipti_opid', '0')) === '1';
 }
+
+/**
+ * Mótakerfi er viðbót eins og Samskipti: eigandinn (netföng í SAMSKIPTI_EMAILS) sér það alltaf, aðrir aðeins þegar
+ * opnað hefur verið fyrir það (motakerfi_opid). Vefsíður mótanna sjást almenningi aðeins ef motakerfi_vefur er á.
+ */
+export const motOwner = (env: Env, user: User | null) => samskiptiOwner(env, user);
+export async function motAccess(env: Env, user: User | null): Promise<boolean> {
+  if (!user) return false;
+  if (motOwner(env, user)) return true;
+  if ((await getSetting(env.DB, 'motakerfi_opid', '0')) !== '1') return false;
+  if (user.areas) return user.areas.includes('mot');
+  return user.role === 'admin' || user.role === 'editor' || (user.role === 'club' && !!user.club_id);
+}
+export async function motPublic(env: Env): Promise<boolean> {
+  return (await getSetting(env.DB, 'motakerfi_vefur', '0')) === '1';
+}

@@ -17,7 +17,7 @@ import { currentRecords } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
 import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
-import { DEFAULT_TILES, samskiptiAccess, samskiptiOwner } from '../lib';
+import { DEFAULT_TILES, samskiptiAccess, samskiptiOwner, motAccess } from '../lib';
 import { contentTypes, getType, STATUS_LABELS, type ContentType, type Field } from '../content-types';
 import { AdminLayout, FieldInput, StatusPill } from '../views/admin';
 import { Icon } from '../views/icons';
@@ -31,6 +31,7 @@ import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFro
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
 import { registerHreinsun } from './hreinsun';
+import { registerMot } from './mot';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
 
@@ -68,9 +69,10 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   }
   const flash = MESSAGES[c.req.query('m') || ''];
   const samskipti = await samskiptiAccess(c.env, user ?? null);
+  const motakerfi = await motAccess(c.env, user ?? null);
   c.header('Cache-Control', 'no-store');
   return c.html('<!doctype html>' + (
-    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} viewAs={viewAs}>{body}</AdminLayout>
+    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} viewAs={viewAs}>{body}</AdminLayout>
   ).toString(), (opts.status ?? 200) as 200);
 }
 
@@ -285,6 +287,7 @@ app.route('/skil', skilRoutes(page));
 registerClubSkil(app, page);
 registerThing(app, page);
 registerHreinsun(app, page, mediaUses);
+registerMot(app, page);
 
 // „Sýn“: stjórnandi skoðar vefumsjónina sem ritstjóri eða félagsaðgangur tiltekins félags
 app.post('/syn', async (c) => {

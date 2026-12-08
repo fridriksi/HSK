@@ -466,8 +466,16 @@ export function teamCsv(d: MeetData, rules: ScoringRules, relayClub?: (e: MeetEn
 }
 
 /** Kóði greinar ef enginn er gefinn: „60m KK“, „Hástökk KVK 11 ára“ */
+// Greinarkóði í sniði Roster: 60W, HJWU18, WLJ_12 (aldursflokkar 11–14 ára), 4x200X.
 export function defaultCode(name: string, gender: Gender, category: string): string {
-  const g = gender === 'kk' ? 'KK' : gender === 'kvk' ? 'KVK' : '';
-  const cat = !category || /^(senior|fullorðnir)$/i.test(category) ? '' : category;
-  return [name.replace(/ boðhlaup$/, ''), g, cat].filter(Boolean).join(' ');
+  const en = CATALOGUE.find((c) => c.name === name)?.en ?? name;
+  const special: Record<string, string> = { 'Turbo Javelin': 'TBJ', 'Long Jump (Zone)': 'LJZ', 'Weight Throw': 'WT' };
+  const m = en.match(/^(\d+(?:x\d+)?)m?( Hurdles)?/);
+  const abbr = special[en] ?? (m ? m[1] + (m[2] ? 'H' : '') : en.replace(/\(.*?\)/g, '').split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).join(''));
+  const g = gender === 'kk' ? 'M' : gender === 'kvk' ? 'W' : 'X';
+  const age = category.match(/^(\d+)\s*ára/);
+  if (age) return `${g}${abbr}_${age[1]}`;
+  const u = category.match(/^U\s?(\d+)/i);
+  if (u) return `${abbr}${g}U${u[1]}`;
+  return /^(senior|fullorðnir|)$/i.test(category.trim()) ? `${abbr}${g}` : `${abbr}${g}_${category.replace(/\s+/g, '')}`;
 }

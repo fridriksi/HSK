@@ -718,3 +718,93 @@ form.inline { display: inline; }
 .cleanup-tbl td { vertical-align: top; }
 .cleanup-tbl .cleanup-check { width: 2rem; }
 .cleanup-tbl input[type=checkbox] { width: 1.15rem; height: 1.15rem; }
+
+/* ---------- Mótakerfi ---------- */
+.mot-switch .check { display: block; margin: 6px 0; }
+.mot-new, .mot-settings, .mot-ev-settings { display: grid; gap: 10px; max-width: 760px; }
+.mot-ev-settings { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; max-width: none; }
+.mot-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.mot-row > label { flex: 1 1 160px; }
+.mot-cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; }
+.mot-add-events fieldset, .mot-athlete-form fieldset { border: 1px solid #d6dbe8; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.mot-evpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 12px; }
+.mot-evpick legend { grid-column: 1 / -1; }
+.mot-entry-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; }
+.mot-entry-head h1 { margin: 0; font-size: clamp(1.3rem, 4vw, 1.8rem); flex: 1 1 100%; }
+.mot-evstatus select { font-size: 1rem; }
+.mot-offline { background: #fff4d6; border: 1px solid #e3b341; border-radius: 8px; padding: 10px 12px; font-weight: 600; }
+.mot-heat-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mot-heat-head h2 { margin: 0; }
+.mot-tbl input, .mot-tbl select { font-size: 16px; padding: 6px; }
+.mot-tbl .mot-res { width: 6.5em; font-variant-numeric: tabular-nums; }
+.mot-num { width: 3em; text-align: center; }
+.mot-cards { display: grid; gap: 10px; }
+.mot-card { padding: 12px; margin: 0; }
+.mot-card-head { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.mot-place { font: 800 1.4rem/1 Archivo, sans-serif; color: var(--muted); text-align: center; }
+.mot-best { font: 800 1.3rem/1 Archivo, sans-serif; font-variant-numeric: tabular-nums; }
+.mot-attempts { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 6px; margin: 10px 0 8px; }
+.mot-att { display: grid; gap: 2px; font-size: .8rem; color: var(--muted); text-align: center; }
+.mot-att input { font-size: 16px; width: 100%; padding: 8px 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.mot-att .mot-aw { font-size: 13px; padding: 4px; }
+.mot-card-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mot-card-foot select { font-size: 15px; }
+.mot-height input.mot-h { width: 3.2em; text-align: center; font-size: 16px; padding: 6px 2px; text-transform: lowercase; }
+.mot-bars input { font-size: 16px; width: 100%; max-width: 520px; }
+.mot-save { position: sticky; bottom: 0; background: #fff; padding: 10px 0; border-top: 1px solid #e3e7f0; z-index: 5; }
+.mot-save .btn { min-height: 44px; min-width: 160px; }
+.mot-dirty { background: #fff8e1 !important; border-color: #e3b341 !important; }
+.mot-inline { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.mot-inline h2 { flex: 1 1 100%; margin: 0; }
+.mot-inline .help { flex: 1 1 100%; margin: 0; }
+.mot-officials { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.mot-official { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: start; margin: 0; }
+.mot-official.expired { opacity: .55; }
+.mot-official h3 { margin: 0 0 4px; }
+.mot-qr svg { width: 120px; height: 120px; display: block; }
+.mot-link input { width: 100%; font-size: 13px; }
+.mot-log { list-style: none; padding: 0; margin: 0; }
+.mot-log li { padding: 3px 0; border-bottom: 1px solid #eef1f6; }
+.mot-st-i_gangi { color: #b45f00; font-weight: 600; }
+.mot-st-lokid { color: #1d7a3a; }
+.mot-official-body { background: #f4f6fb; margin: 0; }
+.mot-official-main { max-width: 900px; margin: 0 auto; padding: 16px max(4vw, 12px) 80px; }
+.mot-off-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.mot-off-list a { display: grid; gap: 2px; background: #fff; border: 1px solid #d6dbe8; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: var(--ink); }
+.mot-off-list span { color: var(--muted); font-size: .9rem; }
+@media (max-width: 600px) {
+  .mot-attempts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mot-official { grid-template-columns: 1fr; }
+}
+
+/* ---------- Mótakerfi: úrslit (bæði á vef og í vefumsjón) ---------- */
+.mot-ev { margin: 0 0 26px; }
+.mot-ev-head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; justify-content: space-between; border-top: 3px solid #01279a; padding-top: 8px; margin-bottom: 6px; }
+.mot-ev-head h3 { margin: 0; font-size: 1.1rem; }
+.mot-heat-label { margin: 8px 0 4px; font-weight: 600; }
+.mot-res-tbl { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.mot-res-tbl th, .mot-res-tbl td { padding: 6px 8px; border-bottom: 1px solid #e3e7f0; text-align: left; vertical-align: top; }
+.mot-res-tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mot-res-tbl .nowrap { white-space: nowrap; }
+.mot-pb { color: #1d7a3a; font-size: .8em; font-weight: 700; }
+.mot-series { display: flex; flex-wrap: wrap; gap: 2px 10px; color: #5b6582; font-variant-numeric: tabular-nums; }
+.mot-series .best { color: inherit; font-weight: 700; color: #16203f; }
+.mot-series sub { font-size: .75em; margin-left: 2px; }
+.mot-team { width: 100%; max-width: 640px; border-collapse: collapse; }
+.mot-team th, .mot-team td { padding: 6px 8px; border-bottom: 1px solid #e3e7f0; text-align: left; }
+.mot-team .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mot-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; margin: 14px 0; }
+.mot-top h3 { margin: 0 0 4px; font-size: 1rem; }
+.mot-top ol { margin: 0; padding-left: 1.3em; }
+.mot-team-detail { margin: 10px 0 0; }
+.mot-live { display: inline-block; background: #c00000; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: .8rem; font-weight: 700; margin-left: 8px; }
+.mot-pub-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.mot-pub-list a { display: grid; gap: 2px; border: 1px solid #d6dbe8; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; }
+.mot-pub-list span { color: #5b6582; }
+.mot-pub-team { margin: 0 0 28px; }
+.mot-pub-filter { margin: 0 0 18px; }
+.mot-pub h2 { margin-top: 1.2em; }
+@media (max-width: 600px) { .mot-res-tbl { font-size: .88rem; } .mot-res-tbl th, .mot-res-tbl td { padding: 5px 4px; } }
+.mot-res-tbl th { font-size: .8rem; font-weight: 600; color: #5b6582; background: #f4f6fb; white-space: nowrap; }
+.mot-ev .table-wrap, .mot-team-wrap, .mot-res-tbl { max-width: 100%; }
+.mot-ev .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
