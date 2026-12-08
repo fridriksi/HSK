@@ -1019,7 +1019,7 @@ app.get('/stillingar', async (c) => {
           <div class="field"><label for="contact_email">Netfang</label><input id="contact_email" name="contact_email" type="email" value={await s('contact_email', 'hsk@hsk.is')} /></div>
           <div class="field"><label for="office_hours">Opnunartími skrifstofu</label><textarea id="office_hours" name="office_hours" rows={3}>{await s('office_hours')}</textarea><small class="help">Ein lína fyrir hvern tíma, t.d. „Virka daga 10–12 og 13–15“.</small></div>
           <div class="field wide"><h3 style="margin: 12px 0 0">Starfsfólk skrifstofu</h3><small class="help">Birtist á síðunni Skrifstofa HSK.</small></div>
-          <FieldInput f={{ name: 'office_staff', label: 'Starfsfólk', type: 'board', roles: OFFICE_ROLES, wide: true }} value={await s('office_staff', '[]')} />
+          <FieldInput f={{ name: 'office_staff', label: 'Starfsfólk', type: 'board', roles: OFFICE_ROLES, wide: true, addLabel: 'Bæta við starfsmanni' }} value={await s('office_staff', '[]')} />
           <div class="field wide"><h3 style="margin: 12px 0 0">Samfélagsmiðlar</h3><small class="help">Slóðir á miðla HSK. Röð með tenglum birtist neðst á öllum síðum, fyrir ofan fótinn, um leið og a.m.k. ein slóð er skráð.</small></div>
           <div class="field"><label for="social_facebook">Facebook</label><input id="social_facebook" name="social_facebook" type="url" placeholder="https://www.facebook.com/…" value={await s('social_facebook')} /></div>
           <div class="field"><label for="social_instagram">Instagram</label><input id="social_instagram" name="social_instagram" type="url" placeholder="https://www.instagram.com/…" value={await s('social_instagram')} /></div>
