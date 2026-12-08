@@ -309,7 +309,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .sponsors a { display: block; color: var(--muted); text-decoration: none; font: 600 var(--fs-body) var(--body); }
 .sponsors img { max-height: 64px; max-width: 160px; width: auto; height: auto; display: block; }
 .sponsors a:hover img { opacity: .85; }
-.footer-main { background: var(--blue); color: var(--on-dark); padding-top: 44px; }
+.footer-main { background: var(--blue); color: var(--on-dark); padding-top: 44px; border-top: 6px solid var(--brand-yellow); }
 .footer-main a { color: #fff; text-decoration: none; }
 .footer-main a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .footer-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px 40px; padding-bottom: 36px; }
@@ -317,7 +317,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .footer-main .footer-logo:hover { text-decoration: none; }
 .footer-badge { width: 56px; height: 56px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; }
 .footer-address { display: flex; gap: 8px; align-items: flex-start; margin: 18px 0 0; line-height: 1.5; }
-.footer-h { font: 700 var(--fs-xs) var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--on-dark-muted); margin: 6px 0 14px; }
+.footer-h { font: 700 var(--fs-xs) var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--brand-yellow); margin: 6px 0 14px; }
 .footer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .footer-list li { display: flex; gap: 10px; align-items: center; }
 .footer-main .icon { width: 18px; height: 18px; flex: none; color: var(--on-dark-muted); }
@@ -801,6 +801,6 @@ details.record[open] { padding-bottom: 12px; }
 @media (max-width: 720px) {
   input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px; }
   .pager a, .footer-list a { min-height: 40px; display: inline-flex; align-items: center; }
-  .footer-list { gap: 0; }
+  .footer-list { row-gap: 0; }
   .btn.small { min-height: 40px; }
 }

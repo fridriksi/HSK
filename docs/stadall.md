@@ -14,7 +14,7 @@ Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möpp
 |---|---|---|
 | `--blue` | `#0033a0` | aðallitur (HSK-blár, Pantone 286): hnappar, tenglar, tákn, valið atriði |
 | `--brand-red` | `#da291c` | HSK-rauður (Pantone 485): aðeins í merki og vörumerkjaefni, aldrei fyrir villur |
-| `--brand-yellow` | `#fad114` | HSK-gulur (búningalitur): aðeins sem áhersla **á bláum grunni** (andstæða 7,2:1). Aldrei texti eða tákn á hvítu (1,5:1); á gulum grunni er texti `--ink` |
+| `--brand-yellow` | `#fad114` | HSK-gulur (búningalitur): aðeins sem áhersla **á bláum grunni** (andstæða 7,2:1). Aldrei texti eða tákn á hvítu (1,5:1); á gulum grunni er texti `--ink`. Notaður í gulri rönd efst á fæti og í fyrirsögnum fótar, og í deilimyndinni |
 | `--blue-dark` | `#001b6e` | hover á hnöppum |
 | `--blue-2` | `#1f4fc4` | fókushringur (`:focus-visible`) |
 | `--ink` | `#16203f` | meginmál og fyrirsagnir |
