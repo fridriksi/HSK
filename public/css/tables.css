@@ -46,7 +46,7 @@
 .tbl .t-sort:disabled::after { visibility: hidden; }
 
 /* Sími: hver röð verður spjald, fyrsti reitur er fyrirsögn spjaldsins */
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .tbl-scroll:has(> .t-cards), .table-scroll:has(> .t-cards), .record-table-scroll:has(> .t-cards) { overflow: visible; border: 0; border-radius: 0; }
   .tbl.t-cards, .t-cards tbody { display: block; border: 0; border-radius: 0; background: none; }
   .t-cards thead { display: none; }

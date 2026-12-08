@@ -8,9 +8,12 @@ Allir litir eru breytur á `:root`, með sömu nöfnum og gildum í `site.css` o
 
 **Vörumerki og texti**
 
+Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möppunni á Google Drive): Pantone 286 og Pantone 485, hér með opinberum sRGB-gildum Pantone. Merkið (`public/img/hsk-merki.svg`) notar sömu gildi. Villur og eyðing nota `--danger`, ekki `--brand-red`. Guli búningaliturinn er ekki kominn inn; honum verður bætt við þegar litanúmer liggur fyrir.
+
 | Breyta | Gildi | Notkun |
 |---|---|---|
-| `--blue` | `#01279a` | aðallitur: hnappar, tenglar, tákn, valið atriði |
+| `--blue` | `#0033a0` | aðallitur (HSK-blár, Pantone 286): hnappar, tenglar, tákn, valið atriði |
+| `--brand-red` | `#da291c` | HSK-rauður (Pantone 485): aðeins í merki og vörumerkjaefni, aldrei fyrir villur |
 | `--blue-dark` | `#001b6e` | hover á hnöppum |
 | `--blue-2` | `#1f4fc4` | fókushringur (`:focus-visible`) |
 | `--ink` | `#16203f` | meginmál og fyrirsagnir |
@@ -260,6 +263,19 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 | Skilaboð eftir aðgerð | `.flash.ok` / `.flash.err` | |
 | Tákn | `<Icon name="…" />` (`src/views/icons.tsx`) | aldrei emoji í viðmóti |
 
+## Sími
+
+Allar síður eiga að virka við 390 px breidd (iPhone) án lárétts skruns.
+
+- **Breiddarmörk:** aðeins 1200 · 980 · 860 · 720 · 520 px (`max-width`). 720 px eru símamörkin.
+- **Undir 720 px:**
+  - form verða einn dálkur (`.form-grid`);
+  - textareitir, fellilistar og textasvæði fá 16 px letur svo iOS stækki ekki síðuna;
+  - snertifletir (hnappar, `.btn.small`, síðuflettingar, raðhnappar, `label.check`) eru minnst 40 px háir;
+  - töflur `.tbl` verða spjöld (`tables.js`) nema `data-no-cards`.
+- **Gátreitir:** texti með tengli eða kóða inni í `label.check` fer í `<span>`, annars brotnar hann í sundur í flex-röðinni.
+- Breiðar einingar (rásaskrár, ritlar) fá eigin `overflow-x: auto` umbúðir; síðan sjálf skrunar aldrei til hliðar.
+
 ## Sannprófun
 
 Áður en ný síða eða eining er gefin út:
@@ -268,4 +284,5 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 2. Keyra `npm run static`. CSS breytist ekki á staðbundna þjóninum fyrr en það hefur verið keyrt.
 3. Taka skjáskot af nýju síðunni við hlið eldri síðu af sömu gerð og bera þau saman.
 4. Keyra `node scripts/ui-audit.mjs /stjorn 200` (vefumsjón) og `node scripts/ui-audit.mjs / 200` (vefur), með `npx wrangler dev --port 8787` í gangi. Forritið flokkar reiti, töflur, hnappa, fyrirsagnir og bil eftir reiknuðu útliti. Nýr fámennur flokkur bendir á frávik frá staðlinum.
-5. Opinberar síður: athuga `og:image` (sjá CLAUDE.md).
+5. Keyra `node scripts/mobile-audit.mjs / 300` og `node scripts/mobile-audit.mjs /stjorn 300`. Hún skoðar síður við 390 px og á að skila „Engin frávik“ (yfirflæði, snertifletir undir 32 px, reitir undir 16 px letri, letur undir 12 px).
+6. Opinberar síður: athuga `og:image` (sjá CLAUDE.md).

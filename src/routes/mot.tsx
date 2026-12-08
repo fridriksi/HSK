@@ -103,7 +103,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
             <h2>Sýnileiki viðbótarinnar</h2>
             <p class="help">Aðeins þú sérð þennan rofa. Meðan slökkt er sér enginn annar mótakerfið.</p>
             <label class="check"><input type="checkbox" name="opid" value="1" checked={opid === '1'} /> Opið í vefumsjón fyrir starfsfólk HSK og aðildarfélög</label>
-            <label class="check"><input type="checkbox" name="vefur" value="1" checked={vefur === '1'} /> Mótasíður og lifandi úrslit sýnileg á vefnum (<a href="/mot/beint" target="_blank">/mot/beint</a>)</label>
+            <label class="check"><input type="checkbox" name="vefur" value="1" checked={vefur === '1'} /> <span>Mótasíður og lifandi úrslit sýnileg á vefnum (<a href="/mot/beint" target="_blank">/mot/beint</a>)</span></label>
             <button class="btn">Vista</button>
           </form>
         )}

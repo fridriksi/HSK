@@ -15,7 +15,7 @@ export const FONTS: Record<string, [string, string]> = {
   georgia: ['Georgia', "Georgia,'Times New Roman',serif"],
 };
 
-export const DEFAULT_DESIGN: Design = { bg: '#f2f5fb', content: '#ffffff', accent: '#01279a', text: '#16203f', font: 'arial', radius: 8 };
+export const DEFAULT_DESIGN: Design = { bg: '#f2f5fb', content: '#ffffff', accent: '#0033a0', text: '#16203f', font: 'arial', radius: 8 };
 
 export const BLOCK_LABELS: Record<BlockType, string> = {
   header: 'Haus', heading: 'Fyrirsögn', text: 'Texti', image: 'Mynd', button: 'Hnappur', divider: 'Lína', spacer: 'Bil',

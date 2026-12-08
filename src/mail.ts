@@ -9,12 +9,12 @@ function htmlFromText(text: string): string {
   const body = esc(text)
     .split(/\n{2,}/)
     .map((p) => `<p style="margin:0 0 14px;line-height:1.55">${p.replace(/\n/g, '<br>')
-      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#01279a">$1</a>')}</p>`)
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0033a0">$1</a>')}</p>`)
     .join('');
   return `<!doctype html><html lang="is"><body style="margin:0;background:#f6f8fc;font-family:Arial,Helvetica,sans-serif;color:#16203f">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e3e8f2;border-radius:8px">
-<tr><td style="background:#01279a;color:#ffffff;padding:16px 24px;font-weight:bold;font-size:16px;border-radius:8px 8px 0 0">Héraðssambandið Skarphéðinn</td></tr>
+<tr><td style="background:#0033a0;color:#ffffff;padding:16px 24px;font-weight:bold;font-size:16px;border-radius:8px 8px 0 0">Héraðssambandið Skarphéðinn</td></tr>
 <tr><td style="padding:24px;font-size:15px">${body}</td></tr>
 </table>
 <p style="font-size:12px;color:#5b6582;margin:14px 0 0">Þessi póstur var sendur sjálfvirkt af vef HSK.</p>

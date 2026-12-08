@@ -7,7 +7,7 @@
   --warn-bg: #fff1d6; --warn-tint: #fffaf0; --warn-line: #f0c36b;
   --danger-bg: #fdecec; --danger-line: #f5c2c2;
   --on-dark: #dfe6fb; --on-dark-muted: #aebde8;
-  --blue: #01279a;
+  --blue: #0033a0; --brand-red: #da291c;
   --blue-2: #1f4fc4;
   --blue-dark: #001b6e;
   --ink: #16203f;
@@ -66,7 +66,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .main-nav > ul > li > a { display: block; padding: 10px 12px; color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent; }
 .main-nav > ul > li > a:hover { color: var(--blue); }
 .main-nav > ul > li > a.on { color: var(--blue); border-bottom-color: var(--blue); }
-.main-nav .sub { display: none; position: absolute; left: 0; top: 100%; min-width: 240px; background: var(--white); border: 1px solid var(--line); list-style: none; margin: 0; padding: 6px 0; box-shadow: 0 12px 30px -12px rgba(1, 39, 154, .25); }
+.main-nav .sub { display: none; position: absolute; left: 0; top: 100%; min-width: 240px; background: var(--white); border: 1px solid var(--line); list-style: none; margin: 0; padding: 6px 0; box-shadow: 0 12px 30px -12px rgba(0, 51, 160, .25); }
 .main-nav .sub a { display: block; padding: 8px 16px; color: var(--ink); text-decoration: none; }
 .main-nav .sub a:hover { background: var(--tint); color: var(--blue); }
 .main-nav li.has-sub:hover .sub, .main-nav li.has-sub:focus-within .sub { display: block; }
@@ -74,7 +74,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .nav-search .icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .nav-search .filter-input { width: 230px; padding-inline-start: 34px; transition: width .2s; }
 .nav-search .filter-input:focus { width: 290px; }
-@media (max-width: 1180px) { .nav-search .filter-input { width: 190px; } .nav-search .filter-input:focus { width: 230px; } }
+@media (max-width: 1200px) { .nav-search .filter-input { width: 190px; } .nav-search .filter-input:focus { width: 230px; } }
 .menu-toggle, .sub-toggle, .nav-icon { display: none; }
 /* Hylur efni sem rennur undir stöðustiku símans fyrir ofan hausinn */
 .site-header::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 120px; background: var(--white); }
@@ -209,7 +209,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .filter-input::placeholder, .filter-field > input::placeholder { color: var(--muted); opacity: 1; }
 .filter-row .btn { min-height: 44px; }
 .filter-row .ics-link { display: inline-flex; align-items: center; min-height: 44px; }
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   .filter-row > .filter-field { flex-basis: 100%; }
 }
 .grant-awards th:nth-child(n+3), .grant-awards td:nth-child(n+3) { width: 1%; white-space: nowrap; }
@@ -326,12 +326,12 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .footer-bottom { display: flex; justify-content: space-between; align-items: center; gap: 10px 24px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,.16); padding-block: 16px 20px; font-size: var(--fs-small); color: var(--on-dark-muted); }
 .footer-meta { display: flex; gap: 18px; }
 .footer-meta a { color: var(--on-dark); }
-@media (max-width: 760px) {
+@media (max-width: 720px) {
   .footer-grid { grid-template-columns: 1fr; gap: 28px; }
   .footer-main { padding-top: 32px; }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 980px) {
   /* Þétt fellivalmynd */
   .header-inner { min-height: 64px; gap: 12px; }
   .brand { gap: 10px; }
@@ -344,7 +344,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
   .menu-toggle .i-close, .menu-toggle.open .i-open { display: none; }
   .menu-toggle.open .i-close { display: block; }
   .main-nav { display: none; position: absolute; left: 0; right: 0; top: 100%; background: #fff; border-bottom: 1px solid var(--line);
-    box-shadow: 0 16px 28px -16px rgba(1, 39, 154, .3); max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
+    box-shadow: 0 16px 28px -16px rgba(0, 51, 160, .3); max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
   .main-nav.open { display: block; }
   .main-nav > ul { flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 12px 12px; }
   .main-nav > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -406,7 +406,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .h2-links a { display: block; padding: 10px 0; border-bottom: 1px solid #d6ddec; text-decoration: none; color: var(--ink); font-weight: 600; }
 .h2-links a:hover { color: var(--blue); }
 .h2-finder { display: grid; gap: 18px; background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 32px; }
-@media (max-width: 640px) { .h2-finder { padding: 22px 18px; } }
+@media (max-width: 720px) { .h2-finder { padding: 22px 18px; } }
 .h2-finder h2 { font-size: var(--h-section); margin: 0 0 12px; }
 .h2-finder p { margin: 0; color: var(--muted); }
 .h2-find { margin-bottom: 0; }
@@ -421,7 +421,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .h2-tiles span { color: var(--muted); line-height: 1.45; }
 .h2-tiles a:hover { background: var(--tint); border-color: #c9d2e6; }
 .h2-tiles a:hover .icon { transform: translateX(3px); }
-@media (max-width: 1000px) {
+@media (max-width: 980px) {
   .h2-dates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
@@ -489,7 +489,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .record-catalogue td:nth-child(5) { white-space: nowrap; }
 .record-archive { margin-top: 16px; }
 
-@media (max-width: 550px) {
+@media (max-width: 720px) {
   .record-book-filters { width: 100%; }
 }
 /* Undirsíður á einni síðu */
@@ -604,13 +604,13 @@ details.record[open] { padding-bottom: 12px; }
 
 /* Síða aðildarfélags í síma: upplýsingaspjald efst í fullri breidd, lýsing fyrir neðan */
 .club-card dd, .club-card a { overflow-wrap: anywhere; }
-@media (max-width: 820px) {
+@media (max-width: 860px) {
   .club-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 16px 36px; }
   .club-card img { max-width: 96px; margin-bottom: 12px; }
   .club-card .facts-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .club-card .facts-list > div { padding: 10px 14px; }
 }
-@media (max-width: 420px) {
+@media (max-width: 520px) {
   .club-card .facts-list { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -685,7 +685,7 @@ details.record[open] { padding-bottom: 12px; }
 .grant + .grant-awards { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
 
 /* Töflur í efni úr gamla vefnum fá eigið skrunsvæði í síma. Gagnatöflur (.tbl) eru í tables.css. */
-@media (max-width: 560px) {
+@media (max-width: 720px) {
   .prose table:not([class]) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .prose td > p { margin: 0; }
   .prose table:not([class]) { font-size: var(--fs-small); }
@@ -719,7 +719,7 @@ details.record[open] { padding-bottom: 12px; }
   .admin-bar { position: sticky; top: 0; }
   .has-admin-bar .site-header { top: 40px; }
 }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .admin-bar { padding: 0 4px; gap: 0; }
   .admin-bar-user { display: none; }
   .admin-bar-l a:first-child span { display: none; }
@@ -734,7 +734,7 @@ details.record[open] { padding-bottom: 12px; }
 .prose .saga-tafla.skjaldarhafar td:first-child { color: var(--muted); }
 .prose .saga-tafla td[colspan] { color: var(--muted); }
 .prose .saga-tafla td a { font-weight: 600; }
-@media (max-width: 700px) {
+@media (max-width: 720px) {
   .prose table.saga-tafla { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; font-size: var(--fs-small); }
   .prose .saga-tafla td, .prose .saga-tafla th { padding: 6px 8px; }
 }
@@ -745,7 +745,7 @@ details.record[open] { padding-bottom: 12px; }
 .prose .saga-tafla.heidur td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .prose .saga-tafla.heidur td:nth-child(n+4) { font-size: var(--fs-label); }
 .prose .saga-tafla .ar { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-@media (max-width: 700px) {
+@media (max-width: 720px) {
   .prose table.saga-tafla.heidur { display: block; overflow: visible; }
   .prose .saga-tafla.heidur thead { display: none; }
   .prose .saga-tafla.heidur tbody, .prose .saga-tafla.heidur tr, .prose .saga-tafla.heidur td { display: block; width: auto; }
@@ -789,10 +789,18 @@ details.record[open] { padding-bottom: 12px; }
 .mot-pub-team { margin: 0 0 28px; }
 .mot-pub-filter { margin: 0 0 18px; }
 .mot-pub h2 { margin-top: 1.2em; }
-@media (max-width: 600px) { .tbl.mot-res-tbl { font-size: var(--fs-small); } .tbl.mot-res-tbl th, .tbl.mot-res-tbl td { padding: 6px 6px; } }
+@media (max-width: 720px) { .tbl.mot-res-tbl { font-size: var(--fs-small); } .tbl.mot-res-tbl th, .tbl.mot-res-tbl td { padding: 6px 6px; } }
 .mot-ev .table-wrap, .mot-team-wrap, .mot-res-tbl { max-width: 100%; }
 .mot-ev .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .prose table a { text-decoration: none; }
 .prose table a:hover, .prose table a:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .prose td > p, .prose th > p { margin: 0; }
 .prose td > p + p, .prose th > p + p { margin-top: .4em; }
+
+/* Sími (staðall: docs/stadall.md, „Sími“). Breiddarmörk: 1200 · 980 · 860 · 720 · 520 px. */
+@media (max-width: 720px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px; }
+  .pager a, .footer-list a { min-height: 40px; display: inline-flex; align-items: center; }
+  .footer-list { gap: 0; }
+  .btn.small { min-height: 40px; }
+}

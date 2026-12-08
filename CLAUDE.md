@@ -18,12 +18,13 @@ Allar nýjar síður, form, töflur og hnappar, á vefnum og í vefumsjón, fylg
 - **Töflur:** alltaf `class="tbl"`. Sérkenni fara í aukaklasa. `data-no-sort` og `data-no-cards` slökkva á röðun og spjaldasýn.
 - **Hnappar:** `.btn` (einn aðalhnappur á hverju formi), `.btn.ghost` (aukaaðgerð), `.btn.small` (í töflum og síum), `.btn.danger` (eyðing). Engir nýir hnappaklasar og engin `style=` á hnappa.
 - **Fyrirsagnir:** stærð eftir hlutverki með breytunum `--h-page`, `--h-section`, `--h-sub` og `--h-card`, aldrei föst stærð.
-- **Litir:** aðeins breytur (`var(--blue)`, `var(--ok-bg)` …), aldrei hex-gildi í nýjum reglum.
+- **Litir:** aðeins breytur (`var(--blue)`, `var(--ok-bg)` …), aldrei hex-gildi í nýjum reglum. `--blue` er HSK-blár (Pantone 286) og `--brand-red` HSK-rauður (Pantone 485, aðeins vörumerki).
+- **Sími:** breiddarmörk 1200 · 980 · 860 · 720 · 520 px; undir 720 px eru form einn dálkur, reitir 16 px letur og snertifletir minnst 40 px.
 - **Tákn:** aðeins `<Icon name="…" />` úr `src/views/icons.tsx`; engin emoji eða textatákn (←, ✓, ✕ …).
 - **Texti:** textastærðir með `--fs-body`, `--fs-label`, `--fs-small` og `--fs-xs`. Orðalag hnappa, leitarreita og skilaboða eftir kaflanum „Texti og orðalag“ (t.d. *Skrá X* fyrir nýtt, *Vista*, *Leita*, *Sækja X (CSV)*, „íslenskar gæsalappir“).
 - **Bil og horn:** bil úr kvarðanum 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48 px. Kassar og spjöld 6px radíus, hnappar og reitir 4px.
 - Ekki búa til nýja grunnstíla fyrir reiti, töflur eða hnappa. Ef eitthvað vantar fer það í staðalinn (`docs/stadall.md`) og í sameiginlegu CSS-skrárnar.
-- **Áður en viðmót er gefið út:** keyra `npm run stadall` og `npm run static`, taka skjáskot við hlið eldri síðu af sömu gerð og keyra `node scripts/ui-audit.mjs` (sjá staðalinn).
+- **Áður en viðmót er gefið út:** keyra `npm run stadall` og `npm run static`, taka skjáskot við hlið eldri síðu af sömu gerð og keyra `node scripts/ui-audit.mjs` og `node scripts/mobile-audit.mjs` (sjá staðalinn).
 
 ## Tímaskráning
 
