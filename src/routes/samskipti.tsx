@@ -88,7 +88,7 @@ export function samskiptiRoutes(page: PageFn) {
         <form method="get" class="toolbar filter-bar">
           <input type="hidden" name="tab" value={tab} />
           <div class="fb-field"><label for="sk-q">Leit</label><input id="sk-q" name="q" type="search" value={q} placeholder="Leita að útsendingu" /></div>
-          <div class="fb-field"><label for="sk-t">Tegund</label><select id="sk-t" name="tegund" data-autosubmit><option value="">Allar</option><option value="email">Tölvupóstur</option></select></div>
+          <div class="fb-field"><label for="sk-t">Tegund</label><select id="sk-t" name="tegund" data-autosubmit><option value="">Allar tegundir</option><option value="email">Tölvupóstur</option></select></div>
           <div class="fb-field"><label for="sk-s">Sýn</label><select id="sk-s" name="syn" data-autosubmit><option value="">Kort</option><option value="tafla" selected={view === 'tafla'}>Tafla</option></select></div>
           <button class="btn small">Leita</button>
         </form>
@@ -170,8 +170,8 @@ export function samskiptiRoutes(page: PageFn) {
         <p class="lead">Fólk sem hægt er að senda fjölpóst á. Svæði og íþróttagreinar ráðast af félaginu sem tengiliðurinn tilheyrir.</p>
         <form method="get" class="toolbar filter-bar">
           <div class="fb-field"><label for="t-q">Leit</label><input id="t-q" name="q" type="search" value={q} placeholder="Nafn eða netfang" /></div>
-          {isStaff(user) && <div class="fb-field"><label for="t-f">Félag</label><select id="t-f" name="felag" data-autosubmit><option value="">Öll</option>{clubs.map((cl) => <option value={String(cl.id)} selected={club === cl.id}>{cl.name}</option>)}</select></div>}
-          <div class="fb-field"><label for="t-h">Hlutverk</label><select id="t-h" name="hlutverk" data-autosubmit><option value="">Öll</option>{Object.entries(KINDS).map(([k, l]) => <option value={k} selected={kind === k}>{l}</option>)}</select></div>
+          {isStaff(user) && <div class="fb-field"><label for="t-f">Félag</label><select id="t-f" name="felag" data-autosubmit><option value="">Öll félög</option>{clubs.map((cl) => <option value={String(cl.id)} selected={club === cl.id}>{cl.name}</option>)}</select></div>}
+          <div class="fb-field"><label for="t-h">Hlutverk</label><select id="t-h" name="hlutverk" data-autosubmit><option value="">Öll hlutverk</option>{Object.entries(KINDS).map(([k, l]) => <option value={k} selected={kind === k}>{l}</option>)}</select></div>
           <button class="btn small">Leita</button>
         </form>
         <p class="muted">{fmtNum(total)} tengiliðir{total > rows.length && ` · fyrstu ${rows.length} sýndir`}</p>
@@ -447,10 +447,10 @@ export function samskiptiRoutes(page: PageFn) {
             <details class="aud-more"><summary>Opna síu: íþróttagrein, nýir, opnuðu ekki</summary>
               <div class="aud-inline">{SPORTS.map((v) => <label class="check"><input type="checkbox" name="aud_sports" value={v} checked={a.sports?.includes(v)} disabled={disabled} /> {v}</label>)}</div>
               <label class="small">Nýir tengiliðir
-                <select name="aud_newdays" disabled={disabled}><option value="">Allir</option>{[7, 30, 90, 365].map((d) => <option value={String(d)} selected={a.newDays === d}>Skráðir síðustu {d} daga</option>)}</select>
+                <select name="aud_newdays" disabled={disabled}><option value="">Allir tengiliðir</option>{[7, 30, 90, 365].map((d) => <option value={String(d)} selected={a.newDays === d}>Skráðir síðustu {d} daga</option>)}</select>
               </label>
               <label class="small">Opnuðu ekki fyrri póst
-                <select name="aud_notopened" disabled={disabled}><option value="">—</option>{prior.map((p) => <option value={String(p.id)} selected={a.notOpened === p.id}>{p.subject} ({dateLong(p.sent_at)})</option>)}</select>
+                <select name="aud_notopened" disabled={disabled}><option value="">— Ekkert —</option>{prior.map((p) => <option value={String(p.id)} selected={a.notOpened === p.id}>{p.subject} ({dateLong(p.sent_at)})</option>)}</select>
               </label>
             </details>
             <p class="small"><a href={`/stjorn/samskipti/${k.id}/vidtakendur.csv`} data-aud-csv>Sækja lista (CSV)</a></p>
@@ -466,7 +466,7 @@ export function samskiptiRoutes(page: PageFn) {
           {sources.length > 0 && !disabled && (
             <div class="eb-sources camp-start" hidden>
               <label for="source">Eða byrja á eldri pósti eða vistuðu sniðmáti</label>
-              <select id="source" name="source"><option value="">— Veldu —</option>{sources.map((s) => <option value={String(s.id)}>{s.label}</option>)}</select>
+              <select id="source" name="source"><option value="">Veldu …</option>{sources.map((s) => <option value={String(s.id)}>{s.label}</option>)}</select>
               <button class="btn small ghost" formaction={`/stjorn/samskipti/${k.id}/byrja`} data-confirm-click="Skipta út efni og efnislínu fyrir efni úr völdum pósti?">Nota</button>
             </div>
           )}

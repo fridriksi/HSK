@@ -613,10 +613,10 @@ app.get('/skrar', async (c) => {
       <form method="get" class="toolbar filter-bar">
         <div class="fb-field"><label for="sk-q">Leit</label><input id="sk-q" name="q" type="search" value={q} placeholder="Leita að skráarheiti" /></div>
         <div class="fb-field"><label for="sk-t">Tegund</label><select id="sk-t" name="tegund" data-autosubmit>
-          <option value="">Allt</option><option value="myndir" selected={kind === 'myndir'}>Myndir</option><option value="skjol" selected={kind === 'skjol'}>Skjöl</option>
+          <option value="">Allar tegundir</option><option value="myndir" selected={kind === 'myndir'}>Myndir</option><option value="skjol" selected={kind === 'skjol'}>Skjöl</option>
         </select></div>
         <div class="fb-field"><label for="sk-u">Uppruni</label><select id="sk-u" name="uppruni" data-autosubmit>
-          <option value="">Allt</option><option value="nyjar" selected={source === 'nyjar'}>Hlaðið upp á nýja vefnum</option><option value="gamli" selected={source === 'gamli'}>Af gamla vefnum</option>
+          <option value="">Allur uppruni</option><option value="nyjar" selected={source === 'nyjar'}>Hlaðið upp á nýja vefnum</option><option value="gamli" selected={source === 'gamli'}>Af gamla vefnum</option>
         </select></div>
         <button class="btn small">Leita</button>
       </form>
@@ -1829,6 +1829,7 @@ app.get('/einstaklingar.json', async (c) => {
   const scope = isStaff(u) || u.areas ? null : (u.club_id ?? -1);
   const rows = await searchPersons(c.env.DB, (c.req.query('q') || '').slice(0, 80), scope);
   return c.json(rows.map((r) => ({ id: r.id, key: r.key, kind: r.kind, similar: r.similar, name: r.name, gender: r.gender, has_kt: !!r.has_kt,
+    club: r.club ?? '',
     info: (r.kind === 'person'
       ? [r.birth_date ? `f. ${dmyKt(r.birth_date)}` : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar']
       : ['í úrslitum', r.club ?? '', r.born ? `f. ${r.born}` : '', r.last ? `síðast ${r.last.slice(0, 4)}` : '']).filter(Boolean).join(' · ') })));
@@ -2337,7 +2338,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
       <p class="lead">{d.felag} · {r.source === 'an_umsoknar' ? 'styrkur án umsóknar' : `barst ${dateLong(r.created_at)}`} · <DecisionPill d={r.decision} />{r.decided_at && ` ${dateLong(r.decided_at)}`}</p>
       <form method="post" action={`/stjorn/umsoknir/${r.id}/uthlutun`} class="inline-form round-move">
         <label for="round_id">Úthlutun:</label>
-        <select id="round_id" name="round_id"><option value="">Engin úthlutun</option>{rounds.map((x) => <option value={String(x.id)} selected={x.id === r.round_id}>{x.title}</option>)}</select>
+        <select id="round_id" name="round_id"><option value="">— Engin úthlutun —</option>{rounds.map((x) => <option value={String(x.id)} selected={x.id === r.round_id}>{x.title}</option>)}</select>
         <button class="btn small ghost">Færa</button>
       </form>
       <dl class="app-data">
@@ -2887,6 +2888,7 @@ async function refOptions(c: Context<AppEnv>, t: ContentType, row?: Partial<Row>
       ...(await all<{ id: number; name: string }>(db, 'SELECT id, name FROM committees ORDER BY sort, name')).map((r) => ({ id: 'n:' + r.id, label: r.name, group: 'Nefndir og ráð HSK' })),
       ...(await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name')).map((r) => ({ id: r.id, label: r.name, group: 'Aðildarfélög' })),
     ] : [],
+    clubname: need.has('clubname') ? (await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name')).map((r) => ({ id: r.id, label: r.name })) : [],
     event: need.has('event') ? await eventOptions(db, Number(row?.event_id) || undefined, t.key === 'urslit') : [],
     album: need.has('album') ? (await all<{ id: number; title: string; date: string }>(db, 'SELECT id, title, date FROM albums ORDER BY date DESC LIMIT 300')).map((r) => ({ id: r.id, label: `${dateLong(r.date)} – ${r.title}` })) : [],
     ...(need.has('suggest') ? await recordSuggestions(db) : {}),
@@ -2986,7 +2988,7 @@ app.get('/:type', async (c) => {
         {(t.filters ?? []).map((fl) => (
           <div class="fb-field"><label for={'tb-' + fl.field}>{fl.label}</label>
             <select id={'tb-' + fl.field} name={fl.field} data-autosubmit>
-              <option value="">{fl.field === 'year' ? 'Öll ár' : `Allt`}</option>
+              <option value="">{fl.all ?? 'Allt'}</option>
               {filterOpts[fl.field].map(([v, l]) => <option value={v} selected={filterVals[fl.field] === v}>{l}</option>)}
             </select>
           </div>
@@ -3104,11 +3106,12 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               const head = pending; pending = null;
               return <>
                 {head && <div class="form-section"><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
-                <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'event' | 'album']} />
+                <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'clubname' | 'event' | 'album']} />
               </>;
             });
           })()}
         </div>
+        {t.fields.some((f) => f.personSearch) && <script src="/js/einstaklingar.js" defer></script>}
         {t.table === 'records' && <><input type="hidden" name="record_sheets" /><p role="status" data-record-status hidden></p></>}
         <div class="form-actions">
           {isStaff(user) ? (
@@ -3170,7 +3173,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
                 <div class="move-row">
                   <label class="sr-only" for="move_to">Albúm</label>
                   <select id="move_to" name="move_to">
-                    <option value="">Veldu albúm…</option>
+                    <option value="">Veldu albúm …</option>
                     {[...new Set(otherAlbums.map((a) => (a.date ?? '').slice(0, 4) || 'Án ártals'))].map((y) => (
                       <optgroup label={y}>{otherAlbums.filter((a) => ((a.date ?? '').slice(0, 4) || 'Án ártals') === y).map((a) => <option value={String(a.id)}>{a.title}</option>)}</optgroup>
                     ))}
@@ -3323,6 +3326,7 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
         }
         break;
       }
+      case 'clubname': data[field.name] = field.other && v === field.other ? String(f.get(field.name + '__other') ?? '').normalize('NFC').trim().slice(0, 120) : v; break;
       case 'event': case 'album': data[field.name] = v ? parseInt(v, 10) : null; break;
       case 'datetime': data[field.name] = v ? (v.length === 10 ? v : v.replace('T', ' ').slice(0, 16) + ':00') : null; break;
       case 'date': data[field.name] = v ? v.slice(0, 10) : null; break;

@@ -220,6 +220,23 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[]; otherTe
         </>
       );
       break;
+    case 'clubname': {
+      // Félag geymt sem heiti: öll aðildarfélög HSK og „Annað …“ fyrir félag utan listans
+      const names = (options ?? []).map((o) => o.label);
+      const custom = !!v && !names.includes(v);
+      const sel = custom ? f.other : v;
+      input = (
+        <>
+          <select id={id} name={f.name} data-other={f.other || undefined}>
+            <option value="">— Ekkert —</option>
+            {names.map((n) => <option value={n} selected={n === sel}>{n}</option>)}
+            {f.other && <option value={f.other} selected={sel === f.other}>{f.other} …</option>}
+          </select>
+          {f.other && <input type="text" class="other-input" id={id + '_other'} name={f.name + '__other'} value={custom ? v : ''} placeholder="Heiti félags" aria-label={f.label + ': annað'} hidden={sel !== f.other} />}
+        </>
+      );
+      break;
+    }
     case 'club':
     case 'event':
     case 'album':
@@ -252,7 +269,7 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[]; otherTe
             <label class="board-role"><span>Staða</span>
               <select name="board_role" data-board-role>
                 {roles.map((r) => <option value={r} selected={m?.role === r}>{r}</option>)}
-                <option value="__annad" selected={other}>Annað…</option>
+                <option value="__annad" selected={other}>Annað …</option>
               </select>
               <input name="board_role_other" value={other ? m!.role : ''} placeholder="Stöðuheiti" aria-label="Annað stöðuheiti" hidden={!other} data-board-other />
             </label>
@@ -293,7 +310,10 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[]; otherTe
       // Krónureitur o.þ.h.: textareitur með þúsundapunktum (1.000) og einingu aftast; vistað sem heiltala
       input = f.unit
         ? <div class="input-unit"><input id={id} name={f.name} type="text" inputmode="numeric" autocomplete="off" data-thousands value={shown && /^\d+$/.test(shown) ? fmtNum(Number(shown)) : shown} required={f.required} /><span aria-hidden="true">{f.unit}</span></div>
-        : <input id={id} name={f.name} type={t} value={shown} required={f.required} {...(f.type === 'number' ? { min: '0', inputmode: 'numeric' } : {})} />;
+        : f.personSearch
+          // Leit í einstaklingaskrá: tillögur birtast undir reitnum (einstaklingar.js)
+          ? <><input id={id} name={f.name} type="text" value={shown} required={f.required} autocomplete="off" data-psearch /><div class="mot-psuggest" data-psuggest hidden></div><p class="help" data-ppicked hidden></p></>
+          : <input id={id} name={f.name} type={t} value={shown} required={f.required} {...(f.type === 'number' ? { min: '0', inputmode: 'numeric' } : {})} />;
     }
   }
   return (

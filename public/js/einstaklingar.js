@@ -4,7 +4,7 @@
 (() => {
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   document.querySelectorAll('input[data-psearch]').forEach((input) => {
-    const scope = input.closest('[data-prow]') || input.form;
+    const scope = input.closest('[data-prow]') || input.closest('.field') || input.form;
     const pid = scope.querySelector('[data-person-id]');
     const pkey = scope.querySelector('[data-person-key]');
     const kt = scope.querySelector('[data-kt]');
@@ -47,10 +47,13 @@
             if (pid) pid.value = p.kind === 'person' ? String(p.id) : '';
             if (pkey) pkey.value = p.kind === 'keppandi' ? p.key : '';
             if (kt) { kt.value = ''; kt.placeholder = p.has_kt ? 'Skráð hjá HSK' : 'Kennitala (ef hún er við höndina)'; }
+            // Félag einstaklingsins valið í félagafellilista formsins ef ekkert er valið (t.d. Skrá nýtt met)
+            const cs = input.form && input.form.querySelector('select[name=club]');
+            if (cs && !cs.value && p.club && [...cs.options].some((o) => o.value === p.club)) { cs.value = p.club; cs.dispatchEvent(new Event('change')); }
             const g = scope.querySelector('select[name=gender]');
             if (g && p.gender) { g.value = p.gender; g.dispatchEvent(new Event('change')); }
             if (!picked) { picked = document.createElement('p'); picked.className = 'help'; scope.appendChild(picked); }
-            picked.textContent = p.kind === 'person'
+            picked.textContent = !kt && !pkey ? `Valið: ${p.name} (${p.info}).` : p.kind === 'person'
               ? `Valið úr einstaklingaskrá: ${p.name} (${p.info}).`
               : `Tengt keppandasíðu ${p.name} (${p.info}). Bættu kennitölunni við ef hún er við höndina.`;
             picked.hidden = false;

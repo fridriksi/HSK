@@ -256,6 +256,24 @@ Uppbygging í vefumsjón:
 - **Upphæðir (kr.)**: reitur með `type: 'number', unit: 'kr.'` (og `blankZero` ef 0 þýðir „ekkert“). Hann birtist sem textareitur `.input-unit` með „kr.“ aftast og þúsundapunktum meðan slegið er inn (1000 → 1.000). Vistað sem heiltala. Fyrirsögnin er án einingar („Þátttökugjald“, ekki „Þátttökugjald (kr.)“). Á vefnum er upphæðin birt með `fmtNum()` og „ kr.“: *1.000 kr.*
 - **Fellilisti með „Annað“**: síðasti valmöguleikinn er „Annað …“ og opnar textareit (`.other-input`) undir listanum. Notað fyrir íþróttagrein og mótshaldara.
 - **Mótshaldari / félag**: einn fellilisti (`type: 'club'`) með *HSK* efst, síðan flokkunum *Nefndir og ráð HSK* og *Aðildarfélög*, og *Annað …* neðst. Ekki hafa sérstakan textareit fyrir sama hlut við hliðina.
+- **Félag sem texti** (t.d. félag methafa): `type: 'clubname', other: 'Annað'`. Fellilisti með öllum aðildarfélögum HSK (vistað sem heiti félagsins) og *Annað …* fyrir félag utan HSK. Eldra gildi sem er ekki á listanum birtist undir *Annað*.
+- **Nafn einstaklings**: textareitur með `personSearch: true` leitar í einstaklingaskrá HSK og keppendum í úrslitum (`/js/einstaklingar.js`, `/stjorn/einstaklingar.json`). Tillögur birtast sem `.mot-psuggest` undir reitnum; við val fyllist félagafellilistinn (`select[name=club]`) út ef hann er tómur. Aðgangssvæði sem nota leitina þurfa `/einstaklingar.json` í `prefixes` (`src/access.ts`).
+
+### Fellilistar
+
+Sama orðalag alls staðar í vefumsjón og á vefnum:
+
+| Hlutverk | Fyrsti valmöguleiki (`value=""`) | Dæmi |
+|---|---|---|
+| Valfrjáls reitur í formi | **— Ekkert —** eða lýsing innan strika | *— Ekkert —*, *— Engin úthlutun —*, *— Efsta stig —* |
+| Skylt val án sjálfgefins gildis | **Veldu …** eða *Veldu X …* | *Veldu …*, *Veldu albúm …*, *Veldu keppanda …* |
+| Sía í `filter-bar` | **Allar / Allir / Öll / Allur** + nafnorð í fleirtölu | *Öll félög*, *Allar greinar*, *Allir flokkar*, *Öll ár* |
+| Eigið heiti | **Annað …** síðast í listanum, opnar `.other-input` | íþróttagrein, mótshaldari, félag, stöðuheiti |
+
+- Ekki „Allt“, „Öll“ eða „—“ eitt og sér: segðu alltaf hvað er valið. Síur í `content-types.ts` fá texta í `all` (`{ field: 'event', label: 'Grein', all: 'Allar greinar' }`).
+- Þrípunktur með bili á undan: *Veldu …*, *Annað …* (ekki *Annað…*).
+- Gildi sem er raunverulegt val má standa eitt (t.d. *HSK (ekkert félag)*, *Gestur (utan HSK)*, *Keppir*).
+- Langur listi félaga eða nefnda skiptist í `<optgroup>` (*Nefndir og ráð HSK*, *Aðildarfélög*).
 
 ## Töflur
 

@@ -34,7 +34,7 @@ export const EntryForm: FC<{
   );
   const flagSel = (e: DbEntry) => (
     <select name={`f_${e.id}`} aria-label={`Merking: ${who(e)}`} class="mot-flag">
-      <option value="">–</option>
+      <option value="">Engin</option>
       <option value="PB" selected={e.flag === 'PB'}>PB</option>
       <option value="SB" selected={e.flag === 'SB'}>SB</option>
     </select>
@@ -144,7 +144,7 @@ export const EntryForm: FC<{
       {addable && addable.length > 0 && (
         <details class="panel mot-add">
           <summary>Bæta keppanda í greinina</summary>
-          <select name="add_athlete" aria-label="Keppandi"><option value="">Veldu keppanda…</option>{addable.map((a) => <option value={a.id}>{athleteLabel(a)}</option>)}</select>
+          <select name="add_athlete" aria-label="Keppandi"><option value="">Veldu keppanda …</option>{addable.map((a) => <option value={a.id}>{athleteLabel(a)}</option>)}</select>
           <button class="btn ghost" name="do" value="add">Bæta við</button>
         </details>
       )}

@@ -446,7 +446,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
       case 'imageText': body = '<p class="eb-hint">Smelltu á textann í póstinum til að breyta honum. Í síma færist textinn undir myndina.</p>' + field('Mynd', imageIn('src', b.src)) + field('Lýsing (alt-texti)', text('alt', b.alt)) + field('Tengill á mynd (valfrjálst)', text('href', b.href, 'https://')) + field('Mynd', select2('side', b.side, [['left', 'Vinstra megin'], ['right', 'Hægra megin']])); break;
       case 'news': body = `<p class="eb-hint">Fréttir af vefnum með mynd, inngangi og tengli. Veldu allt að sex.</p>
         <ol class="eb-news">${(b.items as NewsItem[]).map((n, i) => `<li><span>${esc(n.title)}</span>${disabled ? '' : `<span class="eb-news-acts"><button type="button" class="eb-icon" data-news-up="${i}" aria-label="Upp">${ico('arrowUp')}</button><button type="button" class="eb-icon" data-news-del="${i}" aria-label="Fjarlægja">${ico('close')}</button></span>`}</li>`).join('')}</ol>
-        ${disabled ? '' : `<label class="eb-field"><span>Bæta við frétt</span><select data-news-add><option value="">Sæki fréttir…</option></select></label>
+        ${disabled ? '' : `<label class="eb-field"><span>Bæta við frétt</span><select data-news-add><option value="">Sæki fréttir …</option></select></label>
         <button type="button" class="btn small ghost" data-news-latest>Nota 3 nýjustu fréttirnar</button>`}`; break;
       case 'social': body = '<p class="eb-hint">Tenglar á samfélagsmiðla. Tómir reitir birtast ekki.</p>' + SOCIAL_LABELS.map(([k, l]) => field(l, text('links.' + k, b.links?.[k] ?? '', 'https://'))).join('') + field('Jöfnun', select2('align', b.align, ALIGN.slice(0, 2))); break;
     }
@@ -514,7 +514,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
     const sel = sideBody.querySelector<HTMLSelectElement>('[data-news-add]');
     const list = await loadNews();
     if (sel && sel.isConnected) {
-      sel.innerHTML = `<option value="">Veldu frétt…</option>` + list.map((n, i) => `<option value="${i}">${esc(n.date ? n.date + ' · ' : '')}${esc(n.title)}</option>`).join('');
+      sel.innerHTML = `<option value="">Veldu frétt …</option>` + list.map((n, i) => `<option value="${i}">${esc(n.date ? n.date + ' · ' : '')}${esc(n.title)}</option>`).join('');
       sel.addEventListener('change', () => { const n = list[Number(sel.value)]; if (n && b.items.length < 6) { b.items.push(n); commit(); } });
     }
     sideBody.querySelector('[data-news-latest]')?.addEventListener('click', () => { b.items = list.slice(0, 3); commit(); });

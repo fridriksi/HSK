@@ -3,7 +3,7 @@
  * Nýrri efnistegund er bætt við með því að bæta við færslu hér (og töflu í migrations/).
  */
 
-export type FieldType = 'text' | 'textarea' | 'richtext' | 'date' | 'datetime' | 'select' | 'multiselect' | 'suggest' | 'image' | 'file' | 'number' | 'url' | 'email' | 'club' | 'event' | 'album' | 'board';
+export type FieldType = 'text' | 'textarea' | 'richtext' | 'date' | 'datetime' | 'select' | 'multiselect' | 'suggest' | 'image' | 'file' | 'number' | 'url' | 'email' | 'club' | 'clubname' | 'event' | 'album' | 'board';
 
 export type Field = {
   name: string;
@@ -30,6 +30,8 @@ export type Field = {
   /** Texti á hnappnum sem bætir við línu í 'board'-reit (sjálfgefið „Bæta við í stjórn“) */
   addLabel?: string;
   sectionHelp?: string;
+  /** Textareitur með leit í einstaklingaskrá HSK og keppendum í úrslitum (einstaklingar.js) */
+  personSearch?: boolean;
   /** Fyrir 'suggest': hvaðan tillögur koma (t.d. greinar úr HSK met) */
   suggest?: 'record_events' | 'record_groups' | 'record_places';
 };
@@ -55,7 +57,8 @@ export type ContentType = {
   listColumns: { field: string; label: string; format?: 'date' | 'datetime' | 'status' | 'option' }[];
   searchFields: string[];
   /** Síur í lista í vefumsjón: fellilisti fyrir hvern reit (valkostir úr reitnum eða gildum í töflunni) */
-  filters?: { field: string; label: string }[];
+  /** Síur í lista; all er fyrsti valkosturinn (t.d. „Allar greinar“) */
+  filters?: { field: string; label: string; all?: string }[];
   /** Röð stillt með því að draga línur í listanum (dálkurinn sort); reiturinn „Röð“ er ekki í forminu */
   dragSort?: boolean;
   /** Listi í vefumsjón skiptist í hluta eftir þessum reit (hver hluti með sína röðun); heiti hlutanna í groupLabels */
@@ -127,7 +130,7 @@ export const contentTypes: ContentType[] = [
     fields: [
       { name: 'title', label: 'Heiti', type: 'text', required: true, wide: true },
       { name: 'kind', label: 'Tegund', type: 'select', options: { mot: 'Mót', vidburdur: 'Viðburður' }, help: 'Mót fá bláan dagsetningarreit og merkið „Mót“ á vefnum.' },
-      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions }, other: 'Annað' },
+      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '— Ekkert —', ...sportOptions }, other: 'Annað' },
       { name: 'starts_at', label: 'Hefst', type: 'datetime', required: true },
       { name: 'ends_at', label: 'Lýkur', type: 'datetime' },
       { name: 'location', label: 'Staðsetning', type: 'text' },
@@ -150,7 +153,7 @@ export const contentTypes: ContentType[] = [
       { name: 'event_id', label: 'Mót úr „Mót og viðburðir“', type: 'event', wide: true, help: 'Veldu mótið og heiti, dagsetning og íþróttagrein fyllast út sjálfkrafa. Ef mótið var ekki skráð í Mót og viðburðir skaltu skilja þetta eftir autt og fylla reitina út sjálf/ur.' },
       { name: 'title', label: 'Heiti móts', type: 'text', required: true, wide: true },
       { name: 'date', label: 'Dagsetning', type: 'date', required: true },
-      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions }, other: 'Annað' },
+      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '— Ekkert —', ...sportOptions }, other: 'Annað' },
       { name: 'body', label: 'Úrslit', type: 'richtext', help: 'Hægt er að líma töflu beint úr Excel inn í ritilinn.', wide: true },
       { name: 'attachment', label: 'Úrslit sem PDF', type: 'file' },
     ],
@@ -164,12 +167,12 @@ export const contentTypes: ContentType[] = [
       { name: 'category', label: 'Flokkur', type: 'select', required: true, options: RECORD_CATEGORIES, help: 'Ræður á hvaða spjaldi skráin birtist á síðunni HSK met.' },
       { name: 'year', label: 'Ár', type: 'number', help: 'Nýjasta árið birtist efst á spjaldinu.' },
       { name: 'file', label: 'Metaskrá (skjal)', type: 'file', help: 'Hladdu upp .xlsx-skrá og vistaðu til að birta metin sem töflu á vefnum.' },
-      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '—', ...sportOptions }, other: 'Annað' },
+      { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '— Ekkert —', ...sportOptions }, other: 'Annað' },
       { name: 'body', label: 'Texti', type: 'richtext', help: 'Aðeins fyrir flokkinn „Reglur og skýringar“, eða ef metin eru sett inn sem tafla í stað skjals.', wide: true },
     ],
     listColumns: [{ field: 'title', label: 'Heiti' }, { field: 'category', label: 'Flokkur', format: 'option' }, { field: 'year', label: 'Ár' }],
     searchFields: ['title'],
-    filters: [{ field: 'category', label: 'Flokkur' }, { field: 'year', label: 'Ár' }],
+    filters: [{ field: 'category', label: 'Flokkur', all: 'Allir flokkar' }, { field: 'year', label: 'Ár', all: 'Öll ár' }],
   },
   {
     // Stök met sem skráð eru í vefumsjón; birtast í töflunni á HSK met með metum úr metaskrám
@@ -178,17 +181,17 @@ export const contentTypes: ContentType[] = [
     fields: [
       { name: 'event', label: 'Grein', type: 'suggest', suggest: 'record_events', required: true, help: 'Veldu grein úr listanum svo metið raðist með sömu grein í töflunni, t.d. „60 m hlaup“ eða „Kúluvarp (4 kg)“.', wide: true },
       { name: 'result', label: 'Árangur', type: 'text', required: true, help: 'Eins og í metaskrá, t.d. 7,41 eða 2:05,30' },
-      { name: 'athlete', label: 'Nafn', type: 'text', required: true, help: 'Fyrir boðhlaup: nafn sveitar eða félags' },
+      { name: 'athlete', label: 'Nafn', type: 'text', required: true, personSearch: true, help: 'Sláðu inn nafn og veldu úr einstaklingaskrá eða keppendum í úrslitum. Fyrir boðhlaup: nafn sveitar eða félags.' },
       { name: 'category', label: 'Flokkur', type: 'select', required: true, options: Object.fromEntries(Object.entries(RECORD_CATEGORIES).filter(([k]) => k !== 'reglur')) },
       { name: 'age_group', label: 'Aldursflokkur', type: 'suggest', suggest: 'record_groups', help: 'T.d. „Piltar 15 ára“, „Konur 60–64 ára“ eða „Karlar“' },
       { name: 'date', label: 'Met sett', type: 'date', required: true },
       { name: 'place', label: 'Staður', type: 'suggest', suggest: 'record_places' },
-      { name: 'club', label: 'Félag', type: 'text', help: 'Valfrjálst' },
+      { name: 'club', label: 'Félag', type: 'clubname', other: 'Annað', help: 'Valfrjálst. „Annað“ fyrir félag utan HSK.' },
       { name: 'note', label: 'Athugasemd', type: 'textarea', help: 'Valfrjálst, t.d. meðvindur eða liðsmenn í boðhlaupi', wide: true },
     ],
     listColumns: [{ field: 'event', label: 'Grein' }, { field: 'athlete', label: 'Nafn' }, { field: 'result', label: 'Árangur' }, { field: 'category', label: 'Flokkur', format: 'option' }, { field: 'date', label: 'Met sett', format: 'date' }],
     searchFields: ['event', 'athlete', 'place', 'age_group'],
-    filters: [{ field: 'category', label: 'Flokkur' }, { field: 'event', label: 'Grein' }],
+    filters: [{ field: 'category', label: 'Flokkur', all: 'Allir flokkar' }, { field: 'event', label: 'Grein', all: 'Allar greinar' }],
   },
   {
     key: 'felog', table: 'clubs', label: 'Aðildarfélög', singular: 'félag', titleField: 'name', order: 'name', slug: true, clubOwnRecord: true, perPage: 1000,
