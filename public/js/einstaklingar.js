@@ -1,10 +1,12 @@
 // Leit í einstaklingaskrá HSK við skráningu (mót, héraðsþing): ef kennitala er ekki við höndina er nafnið slegið inn
 // og réttur einstaklingur valinn. Kennitölur koma aldrei fram hér, aðeins fæðingardagur og félag.
+// Keppendur úr úrslitum sem eru ekki enn í skránni má líka velja; þá tengist skráningin keppandasíðu þeirra.
 (() => {
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   document.querySelectorAll('input[data-psearch]').forEach((input) => {
     const scope = input.closest('[data-prow]') || input.form;
     const pid = scope.querySelector('[data-person-id]');
+    const pkey = scope.querySelector('[data-person-key]');
     const kt = scope.querySelector('[data-kt]');
     let box = scope.querySelector('[data-psuggest]');
     if (!box) { box = document.createElement('div'); box.className = 'mot-psuggest'; box.hidden = true; scope.appendChild(box); }
@@ -12,6 +14,7 @@
     let timer = 0, last = '';
     const clear = () => {
       if (pid) pid.value = '';
+      if (pkey) pkey.value = '';
       if (kt) { kt.placeholder = '000000-0000'; kt.disabled = false; }
       if (picked) picked.hidden = true;
     };
@@ -27,18 +30,29 @@
           const r = await fetch(`/stjorn/einstaklingar.json?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
           const list = r.ok ? await r.json() : [];
           if (input.value.trim() !== q) return;
-          box.innerHTML = list.length ? `<p class="small muted">Í einstaklingaskrá HSK:</p>` + list.map((p, i) =>
-            `<button type="button" class="btn ghost small" data-i="${i}">${esc(p.name)} <span class="muted">${esc(p.info)}</span></button>`).join('') : '';
+          const groups = [
+            ['Í einstaklingaskrá HSK', (p) => p.kind === 'person' && !p.similar],
+            ['Keppendur í úrslitum', (p) => p.kind === 'keppandi' && !p.similar],
+            ['Líkt nafn. Er þetta sami einstaklingur?', (p) => p.similar],
+          ];
+          box.innerHTML = groups.map(([title, test]) => {
+            const items = list.map((p, i) => [p, i]).filter(([p]) => test(p));
+            return items.length ? `<p class="small muted">${title}</p>` + items.map(([p, i]) =>
+              `<button type="button" class="btn ghost small" data-i="${i}">${esc(p.name)} <span class="muted">${esc(p.info)}</span></button>`).join('') : '';
+          }).join('');
           box.hidden = !list.length;
           box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
             const p = list[Number(b.dataset.i)];
             input.value = p.name;
-            if (pid) pid.value = String(p.id);
-            if (kt) { kt.value = ''; kt.placeholder = 'Skráð hjá HSK'; }
+            if (pid) pid.value = p.kind === 'person' ? String(p.id) : '';
+            if (pkey) pkey.value = p.kind === 'keppandi' ? p.key : '';
+            if (kt) { kt.value = ''; kt.placeholder = p.has_kt ? 'Skráð hjá HSK' : 'Kennitala (ef hún er við höndina)'; }
             const g = scope.querySelector('select[name=gender]');
             if (g && p.gender) { g.value = p.gender; g.dispatchEvent(new Event('change')); }
             if (!picked) { picked = document.createElement('p'); picked.className = 'help'; scope.appendChild(picked); }
-            picked.textContent = `Valið úr einstaklingaskrá: ${p.name} (${p.info}).`;
+            picked.textContent = p.kind === 'person'
+              ? `Valið úr einstaklingaskrá: ${p.name} (${p.info}).`
+              : `Tengt keppandasíðu ${p.name} (${p.info}). Bættu kennitölunni við ef hún er við höndina.`;
             picked.hidden = false;
             box.hidden = true;
           }));

@@ -107,74 +107,75 @@ const cleanupScript = raw(`<script>(function(){var f=document.querySelector('[da
 function n(){out.textContent=f.querySelectorAll('input[name=x]:checked').length;f.querySelectorAll('[data-cleanup-all]').forEach(function(a){var bs=f.querySelectorAll('[data-cleanup-group="'+a.getAttribute('data-cleanup-all')+'"]');a.checked=Array.prototype.every.call(bs,function(b){return b.checked})})}
 f.addEventListener('change',function(e){var g=e.target.getAttribute('data-cleanup-all');if(g!==null){f.querySelectorAll('[data-cleanup-group="'+g+'"]').forEach(function(b){b.checked=e.target.checked})}n()});n()})();</script>`);
 
-export function registerHreinsun(app: Hono<AppEnv>, page: PageFn, mediaUses: (db: D1Database, key: string) => Promise<string[]>) {
+/** Hreinsun prufugagna, birt á síðunni Yfirferð gagna (aðeins stjórnendur) */
+export async function hreinsunView(c: Context<AppEnv>, mediaUses: (db: D1Database, key: string) => Promise<string[]>): Promise<Child> {
+  const from = validFrom(c.req.query('fra'));
+  const groups = await collect(c.env.DB, from, c.get('user')!.id, mediaUses);
+  const total = groups.reduce((s, g) => s + g.items.length, 0);
+  const msg = c.req.query('m');
+  const err = c.req.query('villa');
+  return (
+    <>
+      <p class="lead">Hér er allt sem varð til eða breyttist eftir að efnið var flutt af gamla vefnum. Hakaðu við það sem á að eyða,
+        skrifaðu <strong>{CONFIRM}</strong> neðst og staðfestu. Prufugögn eru valin sjálfgefið; efni sem gæti verið raunverulegt er ekki valið.</p>
+    {msg && <div class="flash ok" role="status">{msg}</div>}
+    {err && <div class="flash err" role="alert">{err}</div>}
+    <form method="get" action="/stjorn/yfirferd" class="toolbar filter-bar"><input type="hidden" name="flipi" value="hreinsun" />
+      <div class="fb-field"><label for="hr-fra">Gögn frá og með</label><input id="hr-fra" name="fra" type="date" value={from} /></div>
+      <button class="btn small">Uppfæra lista</button>
+    </form>
+    <p class="muted">{total === 0 ? 'Ekkert fannst. Vefurinn er hreinn.' : `${fmtNum(total)} atriði á listanum.`}</p>
+    {total > 0 && (
+      <form method="post" action="/stjorn/hreinsun" data-cleanup>
+        <input type="hidden" name="fra" value={from} />
+        {groups.filter((g) => g.items.length).map((g) => (
+          <section class="panel cleanup-group">
+            <div class="cleanup-head">
+              <h2>{g.title} <span class="muted small">({g.items.length})</span></h2>
+              <label class="small nowrap"><input type="checkbox" data-cleanup-all={g.key} /> Velja allt</label>
+            </div>
+            <p class="muted small">{g.help}</p>
+            <div class="tbl-scroll"><table class="tbl cleanup-tbl">
+              <tbody>{g.items.map((i) => (
+                <tr>
+                  <td class="cleanup-check"><input type="checkbox" name="x" value={i.id} checked={i.checked} data-cleanup-group={g.key} id={'x-' + i.id} aria-label={`Eyða: ${i.label}`} /></td>
+                  <td><label for={'x-' + i.id}><strong>{i.label}</strong></label>
+                    {i.href && <> <a href={i.href} target="_blank" class="small">Opna</a></>}
+                    {i.note && <div class="muted small">{i.note}</div>}</td>
+                  <td class="muted small">{i.detail}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </section>
+        ))}
+        <section class="panel attention">
+          <h2>Staðfesta eyðingu</h2>
+          <p>Eyðingin er endanleg á vefnum. Cloudflare geymir þó endurheimtupunkta gagnagrunnsins í 30 daga, svo hægt er að bakka ef eitthvað fer úrskeiðis
+            (skrár sem eytt er úr geymslunni koma þó ekki til baka).</p>
+          <p><span data-cleanup-count>0</span> atriði valin.</p>
+          <div class="fb-field"><label for="hr-ok">Skrifaðu {CONFIRM} til að staðfesta</label>
+            <input id="hr-ok" name="stadfesta" autocomplete="off" required pattern={CONFIRM} /></div>
+          <p><button class="btn danger">Eyða völdum atriðum</button></p>
+        </section>
+      </form>
+    )}
+    {cleanupScript}
+    </>
+  );
+}
+
+export function registerHreinsun(app: Hono<AppEnv>, _page: PageFn, mediaUses: (db: D1Database, key: string) => Promise<string[]>) {
   const adminOnly = (c: Context<AppEnv>) => (c.get('user')?.role === 'admin' ? null : c.text('Aðeins stjórnendur hafa aðgang að þessu.', 403));
 
-  app.get('/hreinsun', async (c) => {
-    const deny = adminOnly(c); if (deny) return deny;
-    const from = validFrom(c.req.query('fra'));
-    const groups = await collect(c.env.DB, from, c.get('user')!.id, mediaUses);
-    const total = groups.reduce((s, g) => s + g.items.length, 0);
-    const msg = c.req.query('m');
-    const err = c.req.query('villa');
-    return page(c, 'Hreinsun prufugagna', 'stillingar', (
-      <>
-        <p class="muted small"><a href="/stjorn/stillingar">Forsíða og stillingar</a></p>
-        <h1>Hreinsun prufugagna</h1>
-        <p class="lead">Hér er allt sem varð til eða breyttist eftir að efnið var flutt af gamla vefnum. Hakaðu við það sem á að eyða,
-          skrifaðu <strong>{CONFIRM}</strong> neðst og staðfestu. Prufugögn eru valin sjálfgefið; efni sem gæti verið raunverulegt er ekki valið.</p>
-        {msg && <div class="flash ok" role="status">{msg}</div>}
-        {err && <div class="flash err" role="alert">{err}</div>}
-        <form method="get" class="toolbar filter-bar">
-          <div class="fb-field"><label for="hr-fra">Gögn frá og með</label><input id="hr-fra" name="fra" type="date" value={from} /></div>
-          <button class="btn small">Uppfæra lista</button>
-        </form>
-        <p class="muted">{total === 0 ? 'Ekkert fannst. Vefurinn er hreinn.' : `${fmtNum(total)} atriði á listanum.`}</p>
-        {total > 0 && (
-          <form method="post" action="/stjorn/hreinsun" data-cleanup>
-            <input type="hidden" name="fra" value={from} />
-            {groups.filter((g) => g.items.length).map((g) => (
-              <section class="panel cleanup-group">
-                <div class="cleanup-head">
-                  <h2>{g.title} <span class="muted small">({g.items.length})</span></h2>
-                  <label class="small nowrap"><input type="checkbox" data-cleanup-all={g.key} /> Velja allt</label>
-                </div>
-                <p class="muted small">{g.help}</p>
-                <div class="tbl-scroll"><table class="tbl cleanup-tbl">
-                  <tbody>{g.items.map((i) => (
-                    <tr>
-                      <td class="cleanup-check"><input type="checkbox" name="x" value={i.id} checked={i.checked} data-cleanup-group={g.key} id={'x-' + i.id} aria-label={`Eyða: ${i.label}`} /></td>
-                      <td><label for={'x-' + i.id}><strong>{i.label}</strong></label>
-                        {i.href && <> <a href={i.href} target="_blank" class="small">Opna</a></>}
-                        {i.note && <div class="muted small">{i.note}</div>}</td>
-                      <td class="muted small">{i.detail}</td>
-                    </tr>
-                  ))}</tbody>
-                </table></div>
-              </section>
-            ))}
-            <section class="panel attention">
-              <h2>Staðfesta eyðingu</h2>
-              <p>Eyðingin er endanleg á vefnum. Cloudflare geymir þó endurheimtupunkta gagnagrunnsins í 30 daga, svo hægt er að bakka ef eitthvað fer úrskeiðis
-                (skrár sem eytt er úr geymslunni koma þó ekki til baka).</p>
-              <p><span data-cleanup-count>0</span> atriði valin.</p>
-              <div class="fb-field"><label for="hr-ok">Skrifaðu {CONFIRM} til að staðfesta</label>
-                <input id="hr-ok" name="stadfesta" autocomplete="off" required pattern={CONFIRM} /></div>
-              <p><button class="btn danger">Eyða völdum atriðum</button></p>
-            </section>
-          </form>
-        )}
-        {cleanupScript}
-      </>
-    ));
-  });
+  // Hreinsunin er nú á síðunni Yfirferð gagna
+  app.get('/hreinsun', (c) => c.redirect('/stjorn/yfirferd?' + new URLSearchParams({ ...c.req.query(), flipi: 'hreinsun' }).toString()));
 
   app.post('/hreinsun', async (c) => {
     const deny = adminOnly(c); if (deny) return deny;
     const db = c.env.DB;
     const f = await c.req.formData();
     const from = validFrom(String(f.get('fra') ?? ''));
-    const back = (q: Record<string, string>) => c.redirect('/stjorn/hreinsun?' + new URLSearchParams({ fra: from, ...q }));
+    const back = (q: Record<string, string>) => c.redirect('/stjorn/yfirferd?' + new URLSearchParams({ flipi: 'hreinsun', fra: from, ...q }));
     if (String(f.get('stadfesta') ?? '').trim().toUpperCase() !== CONFIRM) return back({ villa: `Skrifaðu ${CONFIRM} til að staðfesta. Engu var eytt.` });
     // Aðeins atriði sem eru á listanum núna má eyða
     const allowed = new Set((await collect(db, from, c.get('user')!.id, mediaUses)).flatMap((g) => g.items.map((i) => i.id)));

@@ -82,11 +82,11 @@ const Attendance = ({ d, alts }: { d: Delegate; alts: Delegate[] }) => {
   );
 };
 
-type DelegateIn = { name: string; email: string; phone: string; kt?: string; person_id?: number | null };
+type DelegateIn = { name: string; email: string; phone: string; kt?: string; person_id?: number | null; person_key?: string };
 function readDelegates(f: FormData, prefix: string): DelegateIn[] {
   const col = (n: string) => f.getAll(`${prefix}_${n}`).map((x) => String(x).trim().slice(0, 200));
-  const names = col('name'), emails = col('email'), phones = col('phone'), kts = col('kt'), pids = col('pid');
-  return names.map((name, i) => ({ name, email: emails[i] ?? '', phone: phones[i] ?? '', kt: kts[i] ?? '', person_id: Number(pids[i]) || null })).filter((d) => d.name);
+  const names = col('name'), emails = col('email'), phones = col('phone'), kts = col('kt'), pids = col('pid'), pkeys = col('pkey');
+  return names.map((name, i) => ({ name, email: emails[i] ?? '', phone: phones[i] ?? '', kt: kts[i] ?? '', person_id: Number(pids[i]) || null, person_key: pkeys[i] ?? '' })).filter((d) => d.name);
 }
 
 /** births: fæðingardagur tengdra einstaklinga (person_id → dd.mm.yyyy); kennitalan sjálf kemur aldrei fram */
@@ -100,6 +100,7 @@ const DelegateRows = ({ prefix, count, list, legend, kt = false, births }: { pre
         {kt && <label><span>Kennitala</span><input name={`${prefix}_kt`} inputmode="numeric" autocomplete="off" data-kt
           placeholder={d?.person_id ? `Skráð${births?.get(d.person_id) ? ` (f. ${births.get(d.person_id)})` : ''}` : '000000-0000'} /></label>}
         {kt && <input type="hidden" name={`${prefix}_pid`} value={d?.person_id ? String(d.person_id) : ''} data-person-id />}
+        {kt && <input type="hidden" name={`${prefix}_pkey`} value="" data-person-key />}
         <label><span>Netfang</span><input name={`${prefix}_email`} type="email" value={d?.email ?? ''} autocomplete="off" /></label>
         <label><span>Sími</span><input name={`${prefix}_phone`} inputmode="tel" value={d?.phone ?? ''} autocomplete="off" /></label>
       </div>
@@ -384,7 +385,7 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
     const errors: string[] = [];
     // Hver fulltrúi tengist einstaklingi: kennitala, val úr leit eða nafn sem finnst í einstaklingaskránni
     for (const d of [...main, ...alts]) {
-      const r = await resolvePerson(c.env, { name: d.name, kt: d.kt, personId: d.person_id, clubId: id }, u.name || u.email, isStaff(u) ? null : id);
+      const r = await resolvePerson(c.env, { name: d.name, kt: d.kt, personId: d.person_id, personKey: d.person_key, clubId: id }, u.name || u.email, isStaff(u) ? null : id);
       if (r.person) d.person_id = r.person.id;
       else { d.person_id = null; if (d.kt) errors.push(r.error!); }
     }

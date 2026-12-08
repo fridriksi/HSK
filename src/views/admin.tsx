@@ -9,12 +9,12 @@ import { AREAS } from '../access';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
-export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, viewAs, children }) => {
+export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; yfirferd?: number | null; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, yfirferd, viewAs, children }) => {
   const staff = user && (user.role === 'admin' || user.role === 'editor');
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
     samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
-    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard',
   };
   const link = (href: string, label: string, key: string | string[], badge?: number) => {
     const k = ([] as string[]).concat(key);
@@ -58,6 +58,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                   <>
                     <ul>
                       {link('/stjorn', 'Yfirlit', 'home', user.role === 'admin' ? pending : undefined)}
+                      {yfirferd != null && link('/stjorn/yfirferd', 'Yfirferð gagna', 'yfirferd', yfirferd)}
                     </ul>
                     <h3 class="side-h">Fréttir</h3>
                     <ul>

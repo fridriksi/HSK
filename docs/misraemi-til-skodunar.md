@@ -1,5 +1,7 @@
 # Misræmi sem HSK þarf að fara yfir og staðfesta
 
+> **Listinn hefur verið fluttur á vefinn.** Frá 8. desember 2026 er misræmi skráð og afgreitt á síðunni *Yfirferð gagna* í vefumsjón (`/stjorn/yfirferd`). Þetta skjal er upphaflegi listinn og er ekki uppfært lengur.
+
 Atriði sem fundust við vinnslu nýja vefsins, þar sem heimildir HSK stangast á. Vefurinn birtir gögnin eins og þau eru skráð. Leiðrétting fer fram á upprunastað: í metaskránni (Excel), á síðunni *Saga héraðsmeta HSK í frjálsíþróttum* eða í lögunum. Merktu við hvert atriði þegar það hefur verið staðfest eða leiðrétt.
 
 Síðast uppfært: 7. desember 2026.

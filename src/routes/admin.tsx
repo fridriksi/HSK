@@ -31,6 +31,7 @@ import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFro
 import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
 import { registerHreinsun } from './hreinsun';
+import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerMot } from './mot';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
@@ -72,9 +73,10 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   const flash = MESSAGES[c.req.query('m') || ''];
   const samskipti = await samskiptiAccess(c.env, user ?? null);
   const motakerfi = await motAccess(c.env, user ?? null);
+  const yfirferd = user && !user.areas && (user.role === 'admin' || user.role === 'editor') ? await yfirferdBadge(c.env.DB) : null;
   c.header('Cache-Control', 'no-store');
   return c.html('<!doctype html>' + (
-    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} viewAs={viewAs}>{body}</AdminLayout>
+    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} yfirferd={yfirferd} viewAs={viewAs}>{body}</AdminLayout>
   ).toString(), (opts.status ?? 200) as 200);
 }
 
@@ -289,6 +291,7 @@ app.route('/skil', skilRoutes(page));
 registerClubSkil(app, page);
 registerThing(app, page);
 registerHreinsun(app, page, mediaUses);
+registerYfirferd(app, page, { dupes: (c, path) => dupesView(c, path), fixes: (db) => fixesView(db), mediaUses });
 registerMot(app, page);
 
 // „Sýn“: stjórnandi skoðar vefumsjónina sem ritstjóri eða félagsaðgangur tiltekins félags
@@ -968,7 +971,7 @@ app.get('/stillingar', async (c) => {
   return page(c, 'Forsíða og stillingar', 'stillingar', (
     <>
       <h1>Forsíða og stillingar</h1>
-      {c.get('user')?.role === 'admin' && <p class="muted small"><a href="/stjorn/hreinsun">Hreinsun prufugagna fyrir opnun</a></p>}
+      <p class="muted small"><a href="/stjorn/yfirferd">Yfirferð gagna fyrir opnun</a> (misræmi, tvískráningar, tengingar{c.get('user')?.role === 'admin' ? ' og hreinsun prufugagna' : ''})</p>
       <form method="post" class="edit-form">
         <div class="form-grid">
           <div class="field wide"><h2 class="sub-h">Stóra myndin efst á forsíðu</h2><small class="help">Skildu fyrirsögn eftir tóma til að sýna nýjustu fréttina sjálfkrafa.</small></div>
@@ -1237,6 +1240,151 @@ const KEPP_MSG: Record<string, string> = {
   falinn: 'Keppandasíðan er falin á vefnum.', birtur: 'Keppandasíðan birtist aftur á vefnum.', vistad: 'Breytingarnar hafa verið vistaðar.',
 };
 
+/** Mögulegar tvískráningar keppenda (á síðunum Keppendur og Yfirferð gagna) */
+export async function dupesView(c: Context<AppEnv>, path: string): Promise<Child> {
+  const db = c.env.DB;
+  const keys = await all<DupeKey>(db,
+    `SELECT e.name_key AS key, max(e.name) AS name, group_concat(DISTINCT e.result_id) AS rids, group_concat(DISTINCT e.club_id) AS clubs,
+       group_concat(DISTINCT r.sport) AS sports, min(r.date) AS first, max(r.date) AS last
+     FROM result_entries e JOIN results r ON r.id = e.result_id WHERE e.kind = 'person' AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key`);
+  const dismissed = new Set((await all<{ k: string }>(db, "SELECT key_a || '|' || key_b AS k FROM athlete_not_dupes")).map((r) => r.k));
+  const reason = (c.req.query('tegund') || '') as DupeReason | '';
+  const allGroups = groupDupes(findDupes(keys, dismissed));
+  const counts = new Map<string, number>();
+  for (const g of allGroups) for (const r of g.reasons) counts.set(r, (counts.get(r) ?? 0) + 1);
+  const groups = reason ? allGroups.filter((g) => g.reasons.includes(reason)) : allGroups;
+  const PER = 50;
+  const pages = Math.max(1, Math.ceil(groups.length / PER));
+  const cur = Math.min(pages, Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1));
+  const clubNames = new Map((await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs')).map((r) => [String(r.id), r.name]));
+  const nmeets = (k: DupeKey) => (k.rids ? k.rids.split(',').length : 0);
+  const years = (k: DupeKey) => { const a = k.first?.slice(0, 4), b = k.last?.slice(0, 4); return a === b ? a : `${a}–${b}`; };
+  const side = (k: DupeKey) => (
+    <div class="dupe-side">
+      <a href={`/stjorn/keppendur/${k.key}`}><strong>{k.name}</strong></a>
+      <small class="muted">{nmeets(k)} mót · {years(k)}</small>
+      <small class="muted">{[(k.clubs ?? '').split(',').map((id) => clubNames.get(id) ?? '').filter(Boolean).join(', '), (k.sports ?? '').split(',').filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small>
+    </div>
+  );
+  const back = `${path}?flipi=tviskraning${reason ? '&tegund=' + reason : ''}${cur > 1 ? '&s=' + cur : ''}`;
+  const qs = (patch: Record<string, string>) => {
+    const u = new URLSearchParams({ flipi: 'tviskraning' });
+    const v = { tegund: reason, s: '', ...patch };
+    for (const [k, x] of Object.entries(v)) if (x && !(k === 's' && x === '1')) u.set(k, x);
+    return path + '?' + u.toString();
+  };
+  const flash = c.req.query('m') === 'sameinad' ? 'Sameinað.' : c.req.query('m') === 'ekki' ? 'Merkt sem ekki tvískráning.' : '';
+  return (
+    <>
+    {flash && <div class="flash ok" role="status">{flash}</div>}
+    <p class="muted">Nafnamyndir sem gætu verið sami keppandinn: stytt nafn, líkur ritháttur eða millinafn sem vantar. Nöfn sem kepptu á sama móti eru ekki talin með,
+      og í rithætti og millinöfnum þurfa keppendurnir að eiga félag eða grein sameiginlega og hafa keppt á svipuðum tíma. Við sameiningu heldur fulla nafnið sér og slóð þess.</p>
+    <nav class="chips">
+      <a href={qs({ tegund: '' })} class={!reason ? 'on' : ''}>Allt ({allGroups.length})</a>
+      {(Object.keys(DUPE_REASONS) as DupeReason[]).map((r) => <a href={qs({ tegund: r })} class={reason === r ? 'on' : ''}>{DUPE_REASONS[r]} ({counts.get(r) ?? 0})</a>)}
+    </nav>
+    {groups.length === 0
+      ? <p class="muted">Engar mögulegar tvískráningar fundust.</p>
+      : <table class="tbl dupes" data-no-sort>
+        <thead><tr><th>Nafnamynd</th><th>Nafnamynd</th><th>Ástæða</th><th></th></tr></thead>
+        <tbody>{groups.slice((cur - 1) * PER, cur * PER).map((g) => {
+          const reasons = <>{g.reasons.map((r) => <span class="pill">{DUPE_REASONS[r]}</span>)}</>;
+          const dismiss = (
+            <form method="post" action="/stjorn/keppendur-tviskraning" class="inline">
+              {g.pairs.map((p) => <input type="hidden" name="pair" value={`${p.a.key}|${p.b.key}`} />)}
+              <input type="hidden" name="back" value={back} />
+              <button class="btn small ghost" name="action" value="dismiss">Ekki tvískráning</button>
+            </form>
+          );
+          if (g.members.length > 2) {
+            // Hópur: fleiri en tvær nafnamyndir sem tengjast. Sameinað í einu lagi undir því nafni sem er valið.
+            const keepKeyG = g.keep;
+            const linked = (m: DupeKey) => m.key === keepKeyG || isShortForm(m.key, keepKeyG) || g.pairs.some((p) => (p.a.key === m.key && p.b.key === keepKeyG) || (p.b.key === m.key && p.a.key === keepKeyG));
+            const fid = 'grp-' + keepKeyG;
+            return (
+              <tr class="dupe-group">
+                <td colspan={2}>
+                  <p class="dupe-group-head">{g.members.length} nafnamyndir sem tengjast. Veldu nafnið sem heldur sér og hakaðu við þær sem á að sameina við það.</p>
+                  <ul class="dupe-members">{g.members.map((m) => (
+                    <li>
+                      <label class="check small"><input type="radio" name="keep" value={m.key} form={fid} checked={m.key === keepKeyG} /> Halda</label>
+                      <label class="check small"><input type="checkbox" name="member" value={m.key} form={fid} checked={linked(m)} /> Sameina</label>
+                      {side(m)}
+                    </li>
+                  ))}</ul>
+                </td>
+                <td>{reasons}</td>
+                <td class="dupe-actions">
+                  <form method="post" action="/stjorn/keppendur-tviskraning" class="inline" id={fid}>
+                    <input type="hidden" name="back" value={back} />
+                    <button class="btn small" name="action" value="merge-group">Sameina valin</button>
+                  </form>
+                  {dismiss}
+                </td>
+              </tr>
+            );
+          }
+          const [pa, pb] = g.members;
+          const short = isShortForm(pa.key, pb.key) ? pa : isShortForm(pb.key, pa.key) ? pb : null;
+          const btn = (keep: DupeKey, lose: DupeKey, label: string) => (
+            <form method="post" action="/stjorn/keppendur-tviskraning" class="inline">
+              <input type="hidden" name="from" value={lose.key} /><input type="hidden" name="into" value={keep.key} /><input type="hidden" name="back" value={back} />
+              <button class="btn small" name="action" value="merge">{label}</button>
+            </form>
+          );
+          return (
+            <tr>
+              <td>{side(pa)}</td><td>{side(pb)}</td>
+              <td>{reasons}</td>
+              <td class="dupe-actions">
+                {short
+                  ? btn(short === pa ? pb : pa, short, 'Sameina')
+                  : <>{btn(pa, pb, `Sameina undir „${pa.name}“`)}{btn(pb, pa, `Sameina undir „${pb.name}“`)}</>}
+                {dismiss}
+              </td>
+            </tr>
+          );
+        })}</tbody>
+      </table>}
+    {pages > 1 && (
+      <nav class="pager">
+        {cur > 1 ? <a href={qs({ s: String(cur - 1) })}><Icon name="chevronLeft" />Fyrri</a> : <span></span>}
+        <span>Síða {cur} af {pages}</span>
+        {cur < pages ? <a href={qs({ s: String(cur + 1) })}>Næsta<Icon name="chevronRight" /></a> : <span></span>}
+      </nav>
+    )}
+    </>
+  );
+}
+
+/** Leiðréttingar á keppandasíðum */
+export async function fixesView(db: D1Database): Promise<Child> {
+  const fixes = await all<AthleteOverride & { club: string | null; target: string | null }>(db,
+    `SELECT o.*, cl.name AS club, (SELECT max(name) FROM result_entries WHERE name_key = o.merge_into) AS target FROM athlete_overrides o LEFT JOIN clubs cl ON cl.id = o.club_id ORDER BY o.updated_at DESC LIMIT 500`);
+  return (
+    <>
+    {fixes.length === 0
+      ? <p class="muted">Engar leiðréttingar hafa verið gerðar.</p>
+      : <table class="tbl">
+        <thead><tr><th>Keppandi</th><th>Leiðrétting</th><th>Breytt</th></tr></thead>
+        <tbody>{fixes.map((f) => (
+          <tr>
+            <td><a href={`/stjorn/keppendur/${f.name_key}`}><strong>{f.display_name || f.name_key}</strong></a></td>
+            <td>{[
+              f.merge_into && `Sameinaður við ${f.target ?? f.merge_into}`,
+              f.hidden && 'Falinn á vefnum',
+              f.club && `Félag: ${f.club}`,
+              f.display_name && `Nafn: ${f.display_name}`,
+              f.note && `Athugasemd: ${f.note}`,
+            ].filter(Boolean).join(' · ')}</td>
+            <td>{dateLong(f.updated_at)}{f.updated_by && <small class="muted"> · {f.updated_by}</small>}</td>
+          </tr>
+        ))}</tbody>
+      </table>}
+    </>
+  );
+}
+
 app.get('/keppendur', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const db = c.env.DB;
@@ -1281,147 +1429,8 @@ app.get('/keppendur', async (c) => {
     ));
   }
 
-  if (tab === 'tviskraning') {
-    const keys = await all<DupeKey>(db,
-      `SELECT e.name_key AS key, max(e.name) AS name, group_concat(DISTINCT e.result_id) AS rids, group_concat(DISTINCT e.club_id) AS clubs,
-         group_concat(DISTINCT r.sport) AS sports, min(r.date) AS first, max(r.date) AS last
-       FROM result_entries e JOIN results r ON r.id = e.result_id WHERE e.kind = 'person' AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key`);
-    const dismissed = new Set((await all<{ k: string }>(db, "SELECT key_a || '|' || key_b AS k FROM athlete_not_dupes")).map((r) => r.k));
-    const reason = (c.req.query('tegund') || '') as DupeReason | '';
-    const allGroups = groupDupes(findDupes(keys, dismissed));
-    const counts = new Map<string, number>();
-    for (const g of allGroups) for (const r of g.reasons) counts.set(r, (counts.get(r) ?? 0) + 1);
-    const groups = reason ? allGroups.filter((g) => g.reasons.includes(reason)) : allGroups;
-    const PER = 50;
-    const pages = Math.max(1, Math.ceil(groups.length / PER));
-    const cur = Math.min(pages, Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1));
-    const clubNames = new Map((await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs')).map((r) => [String(r.id), r.name]));
-    const nmeets = (k: DupeKey) => (k.rids ? k.rids.split(',').length : 0);
-    const years = (k: DupeKey) => { const a = k.first?.slice(0, 4), b = k.last?.slice(0, 4); return a === b ? a : `${a}–${b}`; };
-    const side = (k: DupeKey) => (
-      <div class="dupe-side">
-        <a href={`/stjorn/keppendur/${k.key}`}><strong>{k.name}</strong></a>
-        <small class="muted">{nmeets(k)} mót · {years(k)}</small>
-        <small class="muted">{[(k.clubs ?? '').split(',').map((id) => clubNames.get(id) ?? '').filter(Boolean).join(', '), (k.sports ?? '').split(',').filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small>
-      </div>
-    );
-    const back = `/stjorn/keppendur?flipi=tviskraning${reason ? '&tegund=' + reason : ''}${cur > 1 ? '&s=' + cur : ''}`;
-    const qs = (patch: Record<string, string>) => {
-      const u = new URLSearchParams({ flipi: 'tviskraning' });
-      const v = { tegund: reason, s: '', ...patch };
-      for (const [k, x] of Object.entries(v)) if (x && !(k === 's' && x === '1')) u.set(k, x);
-      return '/stjorn/keppendur?' + u.toString();
-    };
-    const flash = c.req.query('m') === 'sameinad' ? 'Sameinað.' : c.req.query('m') === 'ekki' ? 'Merkt sem ekki tvískráning.' : '';
-    return page(c, 'Keppendur', 'keppendur', (
-      <>
-        <h1>Keppendur</h1>{lead}{tabs}
-        {flash && <div class="flash ok" role="status">{flash}</div>}
-        <p class="muted">Nafnamyndir sem gætu verið sami keppandinn: stytt nafn, líkur ritháttur eða millinafn sem vantar. Nöfn sem kepptu á sama móti eru ekki talin með,
-          og í rithætti og millinöfnum þurfa keppendurnir að eiga félag eða grein sameiginlega og hafa keppt á svipuðum tíma. Við sameiningu heldur fulla nafnið sér og slóð þess.</p>
-        <nav class="chips">
-          <a href={qs({ tegund: '' })} class={!reason ? 'on' : ''}>Allt ({allGroups.length})</a>
-          {(Object.keys(DUPE_REASONS) as DupeReason[]).map((r) => <a href={qs({ tegund: r })} class={reason === r ? 'on' : ''}>{DUPE_REASONS[r]} ({counts.get(r) ?? 0})</a>)}
-        </nav>
-        {groups.length === 0
-          ? <p class="muted">Engar mögulegar tvískráningar fundust.</p>
-          : <table class="tbl dupes" data-no-sort>
-            <thead><tr><th>Nafnamynd</th><th>Nafnamynd</th><th>Ástæða</th><th></th></tr></thead>
-            <tbody>{groups.slice((cur - 1) * PER, cur * PER).map((g) => {
-              const reasons = <>{g.reasons.map((r) => <span class="pill">{DUPE_REASONS[r]}</span>)}</>;
-              const dismiss = (
-                <form method="post" action="/stjorn/keppendur-tviskraning" class="inline">
-                  {g.pairs.map((p) => <input type="hidden" name="pair" value={`${p.a.key}|${p.b.key}`} />)}
-                  <input type="hidden" name="back" value={back} />
-                  <button class="btn small ghost" name="action" value="dismiss">Ekki tvískráning</button>
-                </form>
-              );
-              if (g.members.length > 2) {
-                // Hópur: fleiri en tvær nafnamyndir sem tengjast. Sameinað í einu lagi undir því nafni sem er valið.
-                const keepKeyG = g.keep;
-                const linked = (m: DupeKey) => m.key === keepKeyG || isShortForm(m.key, keepKeyG) || g.pairs.some((p) => (p.a.key === m.key && p.b.key === keepKeyG) || (p.b.key === m.key && p.a.key === keepKeyG));
-                const fid = 'grp-' + keepKeyG;
-                return (
-                  <tr class="dupe-group">
-                    <td colspan={2}>
-                      <p class="dupe-group-head">{g.members.length} nafnamyndir sem tengjast. Veldu nafnið sem heldur sér og hakaðu við þær sem á að sameina við það.</p>
-                      <ul class="dupe-members">{g.members.map((m) => (
-                        <li>
-                          <label class="check small"><input type="radio" name="keep" value={m.key} form={fid} checked={m.key === keepKeyG} /> Halda</label>
-                          <label class="check small"><input type="checkbox" name="member" value={m.key} form={fid} checked={linked(m)} /> Sameina</label>
-                          {side(m)}
-                        </li>
-                      ))}</ul>
-                    </td>
-                    <td>{reasons}</td>
-                    <td class="dupe-actions">
-                      <form method="post" action="/stjorn/keppendur-tviskraning" class="inline" id={fid}>
-                        <input type="hidden" name="back" value={back} />
-                        <button class="btn small" name="action" value="merge-group">Sameina valin</button>
-                      </form>
-                      {dismiss}
-                    </td>
-                  </tr>
-                );
-              }
-              const [pa, pb] = g.members;
-              const short = isShortForm(pa.key, pb.key) ? pa : isShortForm(pb.key, pa.key) ? pb : null;
-              const btn = (keep: DupeKey, lose: DupeKey, label: string) => (
-                <form method="post" action="/stjorn/keppendur-tviskraning" class="inline">
-                  <input type="hidden" name="from" value={lose.key} /><input type="hidden" name="into" value={keep.key} /><input type="hidden" name="back" value={back} />
-                  <button class="btn small" name="action" value="merge">{label}</button>
-                </form>
-              );
-              return (
-                <tr>
-                  <td>{side(pa)}</td><td>{side(pb)}</td>
-                  <td>{reasons}</td>
-                  <td class="dupe-actions">
-                    {short
-                      ? btn(short === pa ? pb : pa, short, 'Sameina')
-                      : <>{btn(pa, pb, `Sameina undir „${pa.name}“`)}{btn(pb, pa, `Sameina undir „${pb.name}“`)}</>}
-                    {dismiss}
-                  </td>
-                </tr>
-              );
-            })}</tbody>
-          </table>}
-        {pages > 1 && (
-          <nav class="pager">
-            {cur > 1 ? <a href={qs({ s: String(cur - 1) })}><Icon name="chevronLeft" />Fyrri</a> : <span></span>}
-            <span>Síða {cur} af {pages}</span>
-            {cur < pages ? <a href={qs({ s: String(cur + 1) })}>Næsta<Icon name="chevronRight" /></a> : <span></span>}
-          </nav>
-        )}
-      </>
-    ));
-  }
-
-  if (tab === 'leidrettingar') {
-    return page(c, 'Keppendur', 'keppendur', (
-      <>
-        <h1>Keppendur</h1>{lead}{tabs}
-        {fixes.length === 0
-          ? <p class="muted">Engar leiðréttingar hafa verið gerðar.</p>
-          : <table class="tbl">
-            <thead><tr><th>Keppandi</th><th>Leiðrétting</th><th>Breytt</th></tr></thead>
-            <tbody>{fixes.map((f) => (
-              <tr>
-                <td><a href={`/stjorn/keppendur/${f.name_key}`}><strong>{f.display_name || f.name_key}</strong></a></td>
-                <td>{[
-                  f.merge_into && `Sameinaður við ${f.target ?? f.merge_into}`,
-                  f.hidden && 'Falinn á vefnum',
-                  f.club && `Félag: ${f.club}`,
-                  f.display_name && `Nafn: ${f.display_name}`,
-                  f.note && `Athugasemd: ${f.note}`,
-                ].filter(Boolean).join(' · ')}</td>
-                <td>{dateLong(f.updated_at)}{f.updated_by && <small class="muted"> · {f.updated_by}</small>}</td>
-              </tr>
-            ))}</tbody>
-          </table>}
-      </>
-    ));
-  }
+  if (tab === 'tviskraning') return page(c, 'Keppendur', 'keppendur', <><h1>Keppendur</h1>{lead}{tabs}{await dupesView(c, '/stjorn/keppendur')}</>);
+  if (tab === 'leidrettingar') return page(c, 'Keppendur', 'keppendur', <><h1>Keppendur</h1>{lead}{tabs}{await fixesView(db)}</>);
 
   const PER = 50;
   const q = (c.req.query('q') || '').trim().slice(0, 80);
@@ -1768,8 +1777,10 @@ app.get('/einstaklingar.json', async (c) => {
   const u = c.get('user')!;
   const scope = isStaff(u) || u.areas ? null : (u.club_id ?? -1);
   const rows = await searchPersons(c.env.DB, (c.req.query('q') || '').slice(0, 80), scope);
-  return c.json(rows.map((r) => ({ id: r.id, name: r.name, gender: r.gender,
-    info: [r.birth_date ? `f. ${dmyKt(r.birth_date)}` : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar'].filter(Boolean).join(' · ') })));
+  return c.json(rows.map((r) => ({ id: r.id, key: r.key, kind: r.kind, similar: r.similar, name: r.name, gender: r.gender, has_kt: !!r.has_kt,
+    info: (r.kind === 'person'
+      ? [r.birth_date ? `f. ${dmyKt(r.birth_date)}` : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar']
+      : ['í úrslitum', r.club ?? '', r.born ? `f. ${r.born}` : '', r.last ? `síðast ${r.last.slice(0, 4)}` : '']).filter(Boolean).join(' · ') })));
 });
 
 app.get('/keppendur.json', async (c) => {

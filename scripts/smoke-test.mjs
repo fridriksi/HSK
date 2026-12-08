@@ -786,6 +786,45 @@ try {
   ok(delRows === 5 && await club.locator(`input[name=main_name][value="Fulltrúi Tvö ${stamp}"]`).count() === 1, 'Formaður skráir kjörbréf: kvóti 5 fulltrúar úr skilum ársins á undan');
   ok(!(await club.content()).includes(dkt) && /^Skráð \(f\. \d\d\.\d\d\.1985\)$/.test(await club.locator('input[name=main_kt]').nth(0).getAttribute('placeholder')), 'Kjörbréf: kennitala vistuð, formaður sér aðeins fæðingardag');
   ok((await club.locator('.flash.err').allTextContents()).some((t) => t.includes(`Kennitölu vantar fyrir: Fulltrúi Tvö ${stamp}`)), 'Kjörbréf: bent á fulltrúa sem vantar kennitölu');
+  // Einstaklingaskrá: leit finnur keppanda úr úrslitum (Sólveig úr úrslitum hér að ofan) og skráning tengist keppandasíðunni
+  const sj = await (await admin.request.get(`${BASE}/stjorn/einstaklingar.json?q=${encodeURIComponent('Sólveig Prufudóttir')}`)).json();
+  ok(sj.some((p) => p.key === 'solveig-prufudottir' && (p.kind === 'keppandi' ? p.info.includes('í úrslitum') : true)), 'Leit í einstaklingaskrá finnur keppanda úr úrslitum');
+  const sim = await (await admin.request.get(`${BASE}/stjorn/einstaklingar.json?q=${encodeURIComponent('Sólrún Prufudóttir')}`)).json();
+  ok(sim.some((p) => p.key === 'solveig-prufudottir' && p.similar), 'Leit sýnir líkt nafn (sama föðurnafn, svipað fornafn)');
+  await admin.goto(`${BASE}/stjorn/felog/${clubId}/thing`);
+  await admin.locator('input[name=alt_name]').nth(1).pressSequentially('Sólveig Prufud', { delay: 20 });
+  await admin.locator('.mot-psuggest button:has-text("Sólveig Prufudóttir")').first().click();
+  await Promise.all([admin.waitForURL(/thing\?m=vistad/), admin.click('button:has-text("Vista kjörbréf")')]);
+  const sj2 = await (await admin.request.get(`${BASE}/stjorn/einstaklingar.json?q=${encodeURIComponent('Sólveig Prufudóttir')}`)).json();
+  ok(sj2.some((p) => p.kind === 'person' && p.key === 'solveig-prufudottir'), 'Val á keppanda úr úrslitum býr til einstakling tengdan keppandasíðunni');
+
+  // Yfirferð gagna: ein síða fyrir misræmi, tvískráningar, leiðréttingar, tengingar og hreinsun
+  await admin.goto(`${BASE}/stjorn/yfirferd`);
+  ok(await admin.locator('.side a[href="/stjorn/yfirferd"]').count() === 1 && await admin.locator('.mis-item').count() > 0, 'Yfirferð gagna: í valmynd, misræmi úr skjalinu birtist');
+  const mis = admin.locator('.mis-item').first();
+  const misTitle = await mis.locator('h3').textContent();
+  await mis.locator('summary:has-text("Afgreiða")').click();
+  await mis.locator('input[name=status][value=stadfest]').check();
+  await mis.locator('textarea[name=note]').fill(`Prófun ${stamp}`);
+  await Promise.all([admin.waitForURL(/m=mis-vistad/), mis.locator('button:has-text("Vista")').click()]);
+  ok(await admin.locator(`.mis-item h3:text-is("${misTitle}")`).count() === 0, 'Staðfest misræmi hverfur úr óafgreiddum');
+  await admin.goto(`${BASE}/stjorn/yfirferd?flipi=misraemi&stada=stadfest`);
+  const done = admin.locator(`.mis-item:has(h3:text-is("${misTitle}"))`);
+  ok(await done.count() === 1 && (await done.textContent()).includes(`Prófun ${stamp}`), 'Staðfest misræmi sést með athugasemd');
+  await done.locator('summary:has-text("Afgreiða")').click();
+  await done.locator('input[name=status][value=opid]').check();
+  await done.locator('textarea[name=note]').fill('');
+  await Promise.all([admin.waitForURL(/m=mis-vistad/), done.locator('button:has-text("Vista")').click()]);
+  await admin.goto(`${BASE}/stjorn/yfirferd?flipi=tengingar`);
+  ok(await admin.locator(`td:has-text("Fulltrúi Tvö ${stamp}")`).count() === 1, 'Óvissar tengingar: þingfulltrúi án kennitölu er ótengdur');
+  await Promise.all([admin.waitForURL(/tengt=/), admin.click('button:has-text("Tengja sjálfkrafa")')]);
+  ok(await admin.locator(`td:has-text("Fulltrúi Tvö ${stamp}")`).count() === 0 && (await admin.locator('.flash.ok').textContent()).includes('Tengdir'), 'Sjálfvirk tenging tengir ótvíræð nöfn');
+  for (const t of ['tviskraning', 'leidrettingar']) {
+    await admin.goto(`${BASE}/stjorn/yfirferd?flipi=${t}`);
+    ok(await admin.locator(`.subtabs a.on[href$="${t}"]`).count() === 1, `Yfirferð gagna: flipinn ${t} birtist`);
+  }
+  ok((await club.request.get(`${BASE}/stjorn/yfirferd`)).status() === 403, 'Yfirferð gagna er aðeins fyrir starfsmenn HSK');
+
   await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar`);
   const thingRow = admin.locator(`.skil-table tr:has(a[href="/stjorn/felog/${clubId}/thing"])`);
   await thingRow.locator('label:has-text("Fulltrúi Eitt") input').check();
@@ -806,7 +845,8 @@ try {
   ok(listi2.includes(`<td>Óvæntur Varamaður ${stamp}</td>`) && !listi2.includes(`<td>Varamaður ${stamp}</td>`), 'Varamaður utan kjörbréfs skráður í stað aðalfulltrúa');
 
   // Hreinsun prufugagna: listi, staðfesting krafist, eyðir aðeins völdu
-  await admin.goto(`${BASE}/stjorn/hreinsun`);
+  // Hreinsunarlistinn getur verið hægur á prufugagnagrunni með mörgum skrám
+  await admin.goto(`${BASE}/stjorn/hreinsun`, { timeout: 90000 });
   const subRow = admin.locator(`tr:has-text("Óvæntur Varamaður ${stamp}")`);
   ok(await subRow.count() === 1 && await admin.locator('h2:has-text("Þingfulltrúar og mæting")').count() === 1, 'Hreinsun sýnir prufugögn flokkuð');
   const clubFetch = await club.request.get(`${BASE}/stjorn/hreinsun`);
@@ -814,7 +854,7 @@ try {
   await admin.evaluate(() => document.querySelectorAll('input[name=x]').forEach((b) => { b.checked = false; }));
   await subRow.locator('input[name=x]').check();
   await admin.fill('#hr-ok', 'EYÐA');
-  await Promise.all([admin.waitForURL(/hreinsun\?.*m=/), admin.click('button:has-text("Eyða völdum atriðum")')]);
+  await Promise.all([admin.waitForURL(/flipi=hreinsun.*m=/, { timeout: 90000 }), admin.click('button:has-text("Eyða völdum atriðum")', { timeout: 90000 })]);
   ok((await admin.locator('.flash.ok').textContent()).includes('1 þingfulltrúum'), 'Hreinsun eyðir völdu atriði og segir frá');
   const listi3 = await (await admin.request.get(`${BASE}/stjorn/heradsthing/${thingId}/fulltruar/listi`)).text();
   ok(!listi3.includes(`Óvæntur Varamaður ${stamp}`) && listi3.includes(`Fulltrúi Eitt`), 'Hreinsun eyddi aðeins völdum fulltrúa');

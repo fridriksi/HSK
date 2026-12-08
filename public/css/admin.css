@@ -815,3 +815,20 @@ form.inline { display: inline; }
 .kt-panel dt { color: var(--muted); }
 .kt-panel code { font-size: 1.05rem; letter-spacing: .03em; }
 .kt-log { font-size: .85rem; color: var(--muted); }
+
+/* Yfirferð gagna: misræmi */
+.mis-section h2 { margin-top: 1.5rem; font-size: 1.1rem; }
+.mis-item { margin: .6rem 0; }
+.mis-item p { margin: .35rem 0; }
+.mis-head { display: flex; gap: .75rem; align-items: flex-start; justify-content: space-between; }
+.mis-head h3 { margin: 0; font-size: 1rem; }
+.mis-head .pill { flex: none; }
+.mis-stadfest, .mis-lokid { opacity: .8; }
+.mis-note { background: var(--bg-soft, #f5f7fa); padding: .4rem .6rem; border-radius: 6px; }
+.mis-edit summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.mis-edit form { margin-top: .5rem; }
+.mis-status { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border: 0; padding: 0; margin: 0 0 .5rem; }
+.mis-status legend { font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
+.mis-edit label:not(.check) { display: block; margin: .5rem 0; }
+.mis-edit label:not(.check) > span { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .2rem; }
+.mis-edit textarea, .mis-edit input:not([type=radio]) { width: 100%; max-width: 48rem; }

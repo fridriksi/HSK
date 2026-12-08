@@ -457,7 +457,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
                 <label>Kennitala<input name="kt" inputmode="numeric" autocomplete="off" placeholder="000000-0000" size={12} data-kt /></label>
                 <label>Kyn<select name="gender"><option value="kk">Karl / piltur</option><option value="kvk">Kona / stúlka</option></select></label>
               </div>
-              <input type="hidden" name="person_id" value="" data-person-id />
+              <input type="hidden" name="person_id" value="" data-person-id /><input type="hidden" name="person_key" value="" data-person-key />
               <div class="mot-psuggest" data-psuggest hidden></div>
               <p class="help" data-ppicked hidden></p>
               <div class="mot-row">
@@ -510,13 +510,15 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     ));
   });
 
-  async function addAthlete(c: Context<AppEnv>, m: Meet, a: { name: string; kt?: string; person_id?: number | null; no_kt?: boolean; birth_date?: string; gender: Gender; club_id: number | null; club_name: string; team: string; bib: string }, eventIds: number[]) {
+  async function addAthlete(c: Context<AppEnv>, m: Meet, a: { name: string; kt?: string; person_id?: number | null; person_key?: string; no_kt?: boolean; birth_date?: string; gender: Gender; club_id: number | null; club_name: string; team: string; bib: string }, eventIds: number[]) {
     const db = c.env.DB;
     const u = c.get('user')!;
-    const r = await resolvePerson(c.env, { name: a.name, kt: a.kt, personId: a.person_id, noKt: a.no_kt, birthDate: a.birth_date, clubId: a.club_id, gender: a.gender },
+    const r = await resolvePerson(c.env, { name: a.name, kt: a.kt, personId: a.person_id, personKey: a.person_key, noKt: a.no_kt, birthDate: a.birth_date, clubId: a.club_id, gender: a.gender },
       u.name || u.email, canManage(c) ? null : u.club_id);
     if (!r.person) return { id: null, problems: [r.error ?? 'Ekki tókst að skrá keppandann.'] };
     const p = r.person;
+    // Aldur ræður greinum og flokkum: án kennitölu (eða fæðingardags) er ekki hægt að skrá á mót
+    if (!p.birth_date) return { id: null, problems: [`Kennitölu vantar fyrir ${p.name}. Hún þarf að fylgja skráningu á mót svo aldurinn sé réttur.`] };
     const year = p.birth_date ? Number(p.birth_date.slice(0, 4)) : null;
     const existing = await one<{ id: number }>(db, 'SELECT id FROM meet_athletes WHERE meet_id = ? AND (person_id = ? OR (person_id IS NULL AND lower(name) = lower(?)))', m.id, p.id, p.name);
     const id = existing?.id ?? Number((await run(db, `INSERT INTO meet_athletes (meet_id, name, birth_year, gender, club_id, club_name, team, bib, guest, registered_by, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -539,7 +541,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     if (!name) return c.redirect(`/stjorn/mot/${m.id}/keppendur`);
     const gender: Gender = str(f, 'gender') === 'kvk' ? 'kvk' : 'kk';
     const club = manage ? num(f.get('club_id')) : u.club_id;
-    const { problems } = await addAthlete(c, m, { name, kt: str(f, 'kt', 20), person_id: num(f.get('person_id')), no_kt: f.get('no_kt') === '1', birth_date: str(f, 'birth_date', 10),
+    const { problems } = await addAthlete(c, m, { name, kt: str(f, 'kt', 20), person_id: num(f.get('person_id')), person_key: str(f, 'person_key', 120), no_kt: f.get('no_kt') === '1', birth_date: str(f, 'birth_date', 10),
       gender, club_id: club, club_name: club == null ? str(f, 'club_name', 80) : '', team: manage ? str(f, 'team', 80) : '', bib: manage ? str(f, 'bib', 10) : '' },
       f.getAll(`ev_${gender}`).map(Number));
     await logMeet(c.env.DB, m.id, null, userName(c), 'skráði keppanda', name);

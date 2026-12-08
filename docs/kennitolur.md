@@ -33,7 +33,16 @@ nr. 90/2018, þar sem notkun kennitölu er heimil ef hún á sér málefnalegan 
 ## Áður en vefurinn fer á hsk.is
 
 1. Búa til nýjan lykil sem eigandi vefsins geymir í lykilorðaskrá, t.d. með `openssl rand -base64 36`, og setja hann með
-   `npx wrangler secret put KT_KEY`. Lykillinn á prufuvefnum var búinn til sjálfvirkt og á ekki að nota áfram.
-   Kennitölur á prufuvefnum eru prufugögn.
+   `npx wrangler secret put KT_KEY`. Lykillinn hefur ekki enn verið settur á prufuvefinn, svo þar er ekki hægt að vista kennitölur fyrr en það er gert.
+   Kennitölur á prufuvefnum eru prufugögn og lykillinn þar á ekki að fara áfram á hsk.is.
 2. Uppfæra persónuverndarstefnu HSK: tilgangur (aldursflokkar, tenging við met og úrslit, kjörbréf), hverjir sjá og hve lengi gögnin eru geymd.
 3. Ákveða hve lengi kennitölur eru geymdar, t.d. hvort þeim sé eytt af einstaklingum sem hafa ekki keppt eða setið þing í tiltekinn árafjölda.
+
+## Tengingar við eldri gögn
+
+- **Leit við skráningu** (mót og kjörbréf) finnur einstaklinga í skránni, keppendur úr úrslitum sem eru ekki enn í skránni og líkt nafn
+  (sama föðurnafn og byrjun fornafns, eða sama fornafn og byrjun föðurnafns). Þegar keppandi úr úrslitum er valinn verður til einstaklingur
+  tengdur keppandasíðu hans; kennitalan bætist við þegar hún er slegin inn. Á mót þarf samt kennitölu (eða fæðingardag erlendra) svo aldurinn sé réttur.
+- **Eldri þingfulltrúar** eru tengdir í einni keyrslu á síðunni *Yfirferð gagna › Óvissar tengingar*: einn með nafnið í félaginu er tengdur,
+  enginn með nafnið verður nýr einstaklingur án kennitölu. Annað (fleiri en einn, eða aðeins í öðru félagi) bíður þar sem
+  starfsmenn velja „Sami einstaklingur“ eða „Nýr einstaklingur“.

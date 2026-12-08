@@ -29,7 +29,7 @@ async function freeNameKey(db: D1Database, name: string, birth: string | null): 
 }
 
 export type PersonInput = {
-  name: string; kt?: string; personId?: number | null; noKt?: boolean; birthDate?: string;
+  name: string; kt?: string; personId?: number | null; personKey?: string; noKt?: boolean; birthDate?: string;
   clubId: number | null; gender?: string;
 };
 
@@ -44,6 +44,26 @@ export async function resolvePerson(env: Env, p: PersonInput, who: string, clubS
   if (p.personId) {
     const found = await one<Person>(db, 'SELECT * FROM persons WHERE id = ?', p.personId);
     if (found && (clubScope == null || found.club_id == null || found.club_id === clubScope)) return { person: await fill(db, found, p) };
+  }
+  // Keppandi úr úrslitum valinn í leitinni: einstaklingur tengdur keppandasíðunni (kennitala bætist við síðar ef hún er ekki slegin inn)
+  if (p.personKey && /^[a-z0-9-]{2,120}$/.test(p.personKey)) {
+    const known = await one<Person>(db, 'SELECT * FROM persons WHERE name_key = ?', p.personKey);
+    if (known && !(p.kt && p.kt.trim())) return { person: await fill(db, known, p) };
+    if (!known && await one(db, "SELECT 1 FROM result_entries WHERE name_key = ? AND kind = 'person' LIMIT 1", p.personKey)) {
+      const res = p.kt && p.kt.trim() ? await resolvePerson(env, { ...p, personKey: undefined }, who, clubScope) : null;
+      if (res?.error) return res;
+      if (res?.person) {
+        if (!res.person.name_key || res.person.name_key === nameKey(res.person.name)) {
+          await run(db, "UPDATE persons SET name_key = ?, updated_at = datetime('now') WHERE id = ?", p.personKey, res.person.id);
+          res.person.name_key = p.personKey;
+        }
+        return res;
+      }
+      const r = await run(db, 'INSERT INTO persons (name, name_key, gender, club_id, created_by) VALUES (?, ?, ?, ?, ?)', name, p.personKey, p.gender ?? '', p.clubId, who);
+      const id = Number(r.meta.last_row_id);
+      await personLog(db, id, who, 'tengdi við keppanda úr úrslitum');
+      return { person: (await one<Person>(db, 'SELECT * FROM persons WHERE id = ?', id))! };
+    }
   }
   if (p.kt && p.kt.trim()) {
     const kt = parseKt(p.kt);
@@ -107,15 +127,52 @@ export async function revealKt(env: Env, person: Person, who: string): Promise<s
   return kt;
 }
 
-/** Leit í einstaklingaskrá (nafn, fæðingarár, félag). Formaður sér aðeins einstaklinga síns félags. */
-export async function searchPersons(db: D1Database, q: string, clubScope: number | null, limit = 12) {
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4);
+export type SearchHit = {
+  kind: 'person' | 'keppandi'; similar: boolean; id: number | null; key: string | null; name: string;
+  birth_date: string | null; club: string | null; has_kt: number; gender: string; last: string | null; born: number | null;
+};
+
+/**
+ * Leit í einstaklingaskrá (nafn, fæðingardagur, félag) og meðal keppenda í úrslitum sem eru ekki enn í skránni.
+ * Líkt nafn (sama föðurnafn og byrjun fornafns, eða sama fornafn og byrjun föðurnafns) er líka sýnt svo réttur einstaklingur sé valinn.
+ * Formaður sér aðeins einstaklinga síns félags og keppendur sem hafa keppt fyrir það.
+ */
+export async function searchPersons(db: D1Database, q: string, clubScope: number | null, limit = 12): Promise<SearchHit[]> {
+  const words = nameKey(q).split('-').filter(Boolean).slice(0, 4);
   if (!words.length || q.trim().length < 2) return [];
-  const cond = words.map(() => 'lower(p.name) LIKE ?').join(' AND ');
-  return all<{ id: number; name: string; birth_date: string | null; club: string | null; has_kt: number; gender: string }>(db,
-    `SELECT p.id, p.name, p.birth_date, c.name AS club, (p.kt_hash IS NOT NULL) AS has_kt, p.gender FROM persons p LEFT JOIN clubs c ON c.id = p.club_id
-     WHERE ${cond} ${clubScope != null ? 'AND (p.club_id = ? OR p.club_id IS NULL)' : ''} ORDER BY p.name LIMIT ?`,
-    ...words.map((w) => `%${w}%`), ...(clubScope != null ? [clubScope] : []), limit);
+  const pkey = "coalesce(p.name_key, '')";
+  const exact = words.map(() => `(${pkey} LIKE ? OR lower(p.name) LIKE ?)`).join(' AND ');
+  const exactArgs = words.flatMap((w) => [`%${w}%`, `%${w}%`]);
+  // Líkt nafn: aðeins ef bæði fornafn og föðurnafn eru slegin inn
+  const first = words[0], last = words.length > 1 ? words[words.length - 1] : '';
+  const simKey = (col: string) => `((${col} LIKE ? AND (${col} LIKE ? OR ${col} LIKE ?)) OR (${col} LIKE ? AND (${col} LIKE ? OR ${col} LIKE ?)))`;
+  const simArgs = last ? [`${first.slice(0, 3)}%`, `%-${last}`, `%-${last}-%`, `${first}-%`, `%-${last.slice(0, 5)}%`, `%-${last.slice(0, 5)}%`] : [];
+  const scope = clubScope != null ? 'AND (p.club_id = ? OR p.club_id IS NULL)' : '';
+  const scopeArgs = clubScope != null ? [clubScope] : [];
+  type Row = { id: number; key: string | null; name: string; birth_date: string | null; club: string | null; has_kt: number; gender: string; ex: number };
+  const persons = await all<Row>(db,
+    `SELECT p.id, p.name_key AS key, p.name, p.birth_date, c.name AS club, (p.kt_hash IS NOT NULL) AS has_kt, p.gender, (${exact}) AS ex
+     FROM persons p LEFT JOIN clubs c ON c.id = p.club_id
+     WHERE ((${exact})${last ? ` OR ${simKey(pkey)}` : ''}) ${scope} ORDER BY ex DESC, p.name LIMIT ?`,
+    ...exactArgs, ...exactArgs, ...simArgs, ...scopeArgs, limit);
+  const out: SearchHit[] = persons.map((r) => ({ kind: 'person', similar: !r.ex, id: r.id, key: r.key, name: r.name, birth_date: r.birth_date, club: r.club, has_kt: r.has_kt, gender: r.gender, last: null, born: null }));
+  if (out.length >= limit) return out;
+  // Keppendur úr úrslitum sem eru ekki enn í einstaklingaskránni (sameinaðar og faldar nafnamyndir ekki með)
+  const ekey = 'e.name_key';
+  const exactE = words.map(() => `${ekey} LIKE ?`).join(' AND ');
+  const exactEArgs = words.map((w) => `%${w}%`);
+  type KRow = { key: string; name: string; club: string | null; last: string | null; born: number | null; ex: number };
+  const kepp = await all<KRow>(db,
+    `SELECT e.name_key AS key, max(e.name) AS name, group_concat(DISTINCT cl.name) AS club, max(r.date) AS last, max(e.born) AS born, (${exactE}) AS ex
+     FROM result_entries e JOIN results r ON r.id = e.result_id LEFT JOIN clubs cl ON cl.id = e.club_id
+     WHERE e.kind = 'person' AND ((${exactE})${last ? ` OR ${simKey(ekey)}` : ''})
+       AND e.name_key NOT IN (SELECT name_key FROM persons WHERE name_key IS NOT NULL)
+       AND e.name_key NOT IN (SELECT name_key FROM athlete_overrides WHERE merge_into IS NOT NULL OR hidden = 1)
+     GROUP BY e.name_key ${clubScope != null ? 'HAVING sum(e.club_id = ?) > 0' : ''} ORDER BY ex DESC, count(*) DESC LIMIT ?`,
+    ...exactEArgs, ...exactEArgs, ...simArgs, ...scopeArgs, limit - out.length);
+  for (const k of kepp) out.push({ kind: 'keppandi', similar: !k.ex, id: null, key: k.key, name: k.name, birth_date: null, club: k.club?.split(',')[0] ?? null, has_kt: 0, gender: '', last: k.last, born: k.born });
+  // Nákvæm samsvörun fyrst, líkt nafn á eftir
+  return out.sort((a, b) => Number(a.similar) - Number(b.similar));
 }
 
 /** Setur eða breytir kennitölu einstaklings (stjórnandi á keppandasíðu) */
@@ -130,4 +187,67 @@ export async function setPersonKt(env: Env, person: Person, input: string, who: 
     hash, await encryptKt(env.KT_KEY, kt), birthDate(kt), person.id);
   await personLog(env.DB, person.id, who, person.kt_hash ? 'breytti kennitölu' : 'skráði kennitölu');
   return null;
+}
+
+/** Sami einstaklingur eftir nafni: nafnalykill eða nafn (óháð há- og lágstöfum) */
+const SAME_NAME = '(name_key = ? OR lower(name) = lower(?))';
+
+/** Stofnar einstakling án kennitölu, tengdan keppandasíðu með sama nafni ef hún er til og laus */
+export async function createNamedPerson(db: D1Database, name: string, clubId: number | null, who: string, note: string): Promise<number> {
+  const key = nameKey(name);
+  const free = !(await one(db, 'SELECT id FROM persons WHERE name_key = ?', key));
+  const r = await run(db, 'INSERT INTO persons (name, name_key, club_id, created_by) VALUES (?, ?, ?, ?)', name, free ? key : await freeNameKey(db, name, null), clubId, who);
+  const id = Number(r.meta.last_row_id);
+  await personLog(db, id, who, note);
+  return id;
+}
+
+/**
+ * Tengir eldri þingfulltrúa við einstaklingaskrána eftir nafni, í einni keyrslu.
+ * Einn með sama nafn í félaginu: tengt. Enginn með nafnið neins staðar: nýr einstaklingur (án kennitölu).
+ * Annars (fleiri en einn, eða aðeins í öðru félagi) er tengingin óviss og bíður yfirferðar starfsmanna.
+ */
+export async function linkDelegatesByName(db: D1Database, who: string): Promise<{ linked: number; created: number; uncertain: number }> {
+  const rows = await all<{ id: number; name: string; club_id: number | null }>(db,
+    "SELECT id, trim(name) AS name, club_id FROM assembly_delegates WHERE person_id IS NULL AND trim(name) <> '' ORDER BY id");
+  let linked = 0, created = 0, uncertain = 0;
+  for (const d of rows) {
+    const key = nameKey(d.name);
+    const inClub = d.club_id != null ? await all<{ id: number }>(db, `SELECT id FROM persons WHERE ${SAME_NAME} AND club_id = ?`, key, d.name, d.club_id) : [];
+    let pid: number | null = inClub.length === 1 ? inClub[0].id : null;
+    if (!pid && inClub.length === 0) {
+      const anywhere = await all<{ id: number; club_id: number | null }>(db, `SELECT id, club_id FROM persons WHERE ${SAME_NAME}`, key, d.name);
+      if (anywhere.length === 0) { pid = await createNamedPerson(db, d.name, d.club_id, who, 'stofnaður úr eldri þingfulltrúaskráningu'); created++; }
+      else if (anywhere.length === 1 && (d.club_id == null || anywhere[0].club_id == null)) pid = anywhere[0].id;
+    }
+    if (pid) { await run(db, 'UPDATE assembly_delegates SET person_id = ? WHERE id = ?', pid, d.id); linked++; }
+    else uncertain++;
+  }
+  return { linked, created, uncertain };
+}
+
+export type UncertainLink = {
+  name: string; club_id: number | null; club: string | null; ids: string; things: string; n: number;
+  candidates: { id: number; name: string; club: string | null; birth_date: string | null; has_kt: number; things: number }[];
+};
+
+/** Þingfulltrúar sem eru ekki tengdir einstaklingaskránni, með einstaklingum sem gætu átt við (sama eða líkt nafn) */
+export async function uncertainLinks(db: D1Database): Promise<UncertainLink[]> {
+  const groups = await all<Omit<UncertainLink, 'candidates'>>(db,
+    `SELECT trim(d.name) AS name, d.club_id, cl.name AS club, group_concat(d.id) AS ids, group_concat(DISTINCT a.title) AS things, count(*) AS n
+     FROM assembly_delegates d JOIN assemblies a ON a.id = d.assembly_id LEFT JOIN clubs cl ON cl.id = d.club_id
+     WHERE d.person_id IS NULL AND trim(d.name) <> '' GROUP BY lower(trim(d.name)), d.club_id ORDER BY trim(d.name) LIMIT 300`);
+  const out: UncertainLink[] = [];
+  for (const g of groups) {
+    const words = nameKey(g.name).split('-').filter(Boolean);
+    const first = words[0] ?? '', last = words.length > 1 ? words[words.length - 1] : '';
+    const candidates = await all<UncertainLink['candidates'][number]>(db,
+      `SELECT p.id, p.name, cl.name AS club, p.birth_date, (p.kt_hash IS NOT NULL) AS has_kt, (SELECT count(*) FROM assembly_delegates x WHERE x.person_id = p.id) AS things
+       FROM persons p LEFT JOIN clubs cl ON cl.id = p.club_id
+       WHERE p.name_key = ? OR lower(p.name) = lower(?) ${last ? "OR (p.name_key LIKE ? AND (p.name_key LIKE ? OR p.name_key LIKE ?))" : ''}
+       ORDER BY (p.club_id IS ?) DESC, p.name LIMIT 8`,
+      nameKey(g.name), g.name, ...(last ? [`${first.slice(0, 3)}%`, `%-${last}`, `%-${last}-%`] : []), g.club_id);
+    out.push({ ...g, candidates });
+  }
+  return out;
 }

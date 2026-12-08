@@ -20,4 +20,4 @@ Vinnustundir eru skráðar í https://claude.ai/artifact/7A9p43iC6jBcpgngCAci98 
 
 ## Misræmi í gögnum HSK
 
-Misræmi sem HSK þarf að staðfesta (lög og samþykktir, héraðsmet o.fl.) er skráð í `docs/misraemi-til-skodunar.md`. Bættu við nýju misræmi sem finnst og merktu við það sem HSK staðfestir. Gögnum er ekki breytt á vefnum nema HSK staðfesti.
+Misræmi sem HSK þarf að staðfesta (lög og samþykktir, héraðsmet o.fl.) er skráð á síðunni **Yfirferð gagna** í vefumsjón (`/stjorn/yfirferd`, taflan `misraemi`). Þar merkja starfsmenn hvert atriði *Staðfest*, *Þarf að leiðrétta* (með athugasemd) eða *Lokið*. Nýtt misræmi sem finnst er skráð þar: í vefumsjón („Skrá nýtt misræmi“) eða með migration. Gögnum er ekki breytt á vefnum nema HSK staðfesti; athugaðu stöðu og athugasemdir á síðunni áður en gögnum er breytt. `docs/misraemi-til-skodunar.md` er upphaflegi listinn og er ekki uppfærður lengur.
