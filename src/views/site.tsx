@@ -68,7 +68,7 @@ export const Layout: FC<{
         <header class="site-header">
           <div class="wrap header-inner">
             <a class="brand" href="/">
-              <img src="/img/hsk-merki.svg" alt="" width="40" height="66" />
+              <img src="/img/hsk-merki.svg" alt="" width="40" height="68" />
               <span>Héraðssambandið<br />Skarphéðinn<small>Stofnað 1910</small></span>
             </a>
             <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="valmynd" aria-label="Opna valmynd">
