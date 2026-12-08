@@ -1032,15 +1032,16 @@ app.get('/stillingar', async (c) => {
             <datalist id="hero-links">{heroEvents.map((e) => <option value={'/vidburdur/' + e.id}>{e.title} ({e.starts_at.slice(8, 10)}.{e.starts_at.slice(5, 7)}.{e.starts_at.slice(0, 4)})</option>)}{tilePages.map((p) => <option value={'/' + p.path}>{p.title}</option>)}</datalist>
             <small class="help">Veldu úr listanum eða skrifaðu slóð, t.d. https://…</small></div>
           <div class="field wide"><label for="hero_image">Mynd</label>
-            <div class="upload-field" data-kind="image">
+            <div class="upload-field" data-kind="image" data-min-width="1600">
               <img class="preview" src={(await s('hero_image')) || undefined} alt="" hidden={!(await s('hero_image'))} />
               <div class="upload-row">
                 <input id="hero_image" name="hero_image" type="text" value={await s('hero_image')} placeholder="Slóð á mynd" />
                 <label class="btn small ghost">Hlaða upp<input type="file" accept="image/*" hidden /></label>
                 <button type="button" class="btn small ghost" data-clear>Fjarlægja</button>
               </div>
+              <small class="size-warn" role="status" aria-live="polite" hidden></small>
             </div>
-            <small class="help">Breið ljósmynd (helst 2000 px á breidd). Texti birtist neðst á myndinni.</small>
+            <small class="help">Breið ljósmynd, minnst 1600 px og helst 2400 px á breidd. Texti birtist neðst á myndinni.</small>
           </div>
           <div class="field wide"><label for="notice">Tilkynningaborði efst á öllum síðum</label>
             <textarea id="notice" name="notice" class="rte rte-small" rows={3}>{await s('notice')}</textarea>

@@ -947,7 +947,26 @@ app.get('/sitemap.xml', async (c) => {
 app.get('/rss.xml', async (c) => {
   const rows = await all<NewsRow>(c.env.DB, "SELECT slug, title, excerpt, body, image, published_at, kind, author FROM news WHERE status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC LIMIT 30");
   const site = c.env.SITE_URL;
+  // Opnað beint í vafra: læsileg síða í stað hrás XML (fréttalesarar senda ekki Sec-Fetch-Dest: document)
+  if (c.req.header('sec-fetch-dest') === 'document') {
+    c.header('Vary', 'Sec-Fetch-Dest');
+    return render(c, 'Fréttaveita HSK (RSS)', (
+      <>
+        <PageHead title="Fréttaveita HSK (RSS)" lead="Nýjustu fréttir HSK beint í fréttalesarann þinn." />
+        <div class="wrap block">
+          <div class="rss-about">
+            <p><strong>Svona gerist þú áskrifandi:</strong> afritaðu slóðina hér fyrir neðan og settu hana inn í fréttalesara, t.d. Feedly, Inoreader eða Outlook. Nýjar fréttir birtast þar sjálfkrafa.</p>
+            <p><code>{site}/rss.xml</code></p>
+          </div>
+          <h2>Nýjustu fréttir í veitunni</h2>
+          <div class="news-grid">{rows.slice(0, 12).map((n) => <NewsCard n={n} />)}</div>
+          <p><a href="/frettir">Allar fréttir</a></p>
+        </div>
+      </>
+    ), { description: 'Fréttaveita HSK (RSS) fyrir fréttalesara.' });
+  }
   const items = rows.map((n) => `<item><title>${escapeHtml(n.title)}</title><link>${site}/frett/${n.slug}</link><guid>${site}/frett/${n.slug}</guid><pubDate>${new Date(n.published_at.replace(' ', 'T') + 'Z').toUTCString()}</pubDate><description>${escapeHtml(n.excerpt || plainText(n.body, 300))}</description></item>`).join('');
+  c.header('Vary', 'Sec-Fetch-Dest');
   return c.body(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Fréttir HSK</title><link>${site}</link><description>Fréttir frá Héraðssambandinu Skarphéðni</description><language>is</language>${items}</channel></rss>`, 200, { 'content-type': 'application/rss+xml; charset=utf-8' });
 });
 

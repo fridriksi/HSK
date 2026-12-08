@@ -810,3 +810,9 @@ details.record[open] { padding-bottom: 12px; }
   .footer-list { row-gap: 0; }
   .btn.small { min-height: 40px; }
 }
+
+/* RSS-slóðin opnuð í vafra */
+.rss-about { padding: 16px 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--tint); margin-bottom: 32px; }
+.rss-about p { margin: 0 0 8px; }
+.rss-about p:last-child { margin: 0; }
+.rss-about code { word-break: break-all; }

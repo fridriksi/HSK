@@ -389,6 +389,18 @@
     const file = box.querySelector('input[type=file]');
     const preview = box.querySelector('img.preview');
     const sync = () => { if (preview) { preview.src = text.value; preview.hidden = !text.value; } };
+    // Of lítil mynd verður óskýr þegar hún er teygð yfir breiðan borða (t.d. forsíðuborðinn)
+    const minW = Number(box.dataset.minWidth || 0), warn = box.querySelector('.size-warn');
+    if (preview && minW && warn) {
+      const check = () => {
+        const w = preview.naturalWidth;
+        warn.hidden = !(text.value && w && w < minW);
+        if (!warn.hidden) warn.textContent = `Myndin er aðeins ${w} px á breidd og verður óskýr á borðanum. Notaðu mynd sem er minnst ${minW} px á breidd, helst 2400 px.`;
+      };
+      preview.addEventListener('load', check);
+      text.addEventListener('input', () => { if (!text.value) warn.hidden = true; });
+      if (preview.complete) check();
+    }
     text.addEventListener('input', sync);
     box.querySelector('[data-clear]').addEventListener('click', () => { text.value = ''; sync(); });
     // Staða upphleðslu birtist við reitinn (ekki í sprettiglugga sem vafrinn getur lokað á)
