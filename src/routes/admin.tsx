@@ -13,7 +13,7 @@ import { sendMail, notifyAdmins } from '../mail';
 import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap, todayIso } from '../grant';
 import { archivedRecords } from '../record-catalogue-data';
 import { catalogueRows } from '../record-rows';
-import { currentRecords } from '../record-catalogue';
+import { currentRecords, groupLabel } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
 import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
@@ -2827,7 +2827,7 @@ app.get('/met-gild', async (c) => {
   const low = (v: string) => v.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('is');
   const event = low(c.req.query('grein') ?? '');
   const catLabel = RECORD_CATEGORIES[c.req.query('flokkur') ?? ''] ?? '';
-  const group = low(c.req.query('aldur') ?? '');
+  const group = low(groupLabel(c.req.query('aldur') ?? ''));
   const self = Number(c.req.query('id') || 0);
   if (!event || !catLabel) return c.json({ status: 'tomt' });
   const all_ = (await catalogueRows(c.env)).filter((r) => !(self && r.entry === self));
@@ -2899,7 +2899,7 @@ async function recordSuggestions(db: D1Database) {
   const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'is', { numeric: true })).map((label, id) => ({ id, label }));
   return {
     record_events: uniq([...archivedRecords.map((r) => r.event), ...added.map((r) => r.event)]),
-    record_groups: uniq([...archivedRecords.flatMap((r) => r.groups), ...added.map((r) => r.age_group)]),
+    record_groups: uniq([...archivedRecords.flatMap((r) => r.groups), ...added.map((r) => r.age_group)].map(groupLabel)),
     record_places: uniq([...archivedRecords.map((r) => r.place), ...added.map((r) => r.place)]),
   };
 }
@@ -3334,6 +3334,7 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
       case 'multiselect': data[field.name] = f.getAll(field.name).map((x) => String(x).trim()).filter(Boolean).join(', '); break;
       case 'url': data[field.name] = v && !/^(https?:|mailto:|\/)/.test(v) ? 'https://' + v : v; break;
       case 'board': data[field.name] = boardFromForm(f, field.roles ?? BOARD_ROLES); break;
+      case 'suggest': data[field.name] = field.suggest === 'record_groups' ? groupLabel(v) : v; break;
       default: data[field.name] = v;
     }
   }

@@ -80,9 +80,12 @@ export function recordKey(setting: string, event: string, result: string, athlet
   return JSON.stringify([setting, eventKey(event), resultKey(result), lower(athlete).replace(/[.*]/g, ''), date, date ? '' : lower(place)]);
 }
 
-function groupLabel(value: string) {
-  return clean(value).replace(/\s*·\s*\d+ met\s*$/i, '').replace(/\b(\d+)\s*[-–]\s*(\d+)/g, '$1–$2').replace(/(\d)ára\b/g, '$1 ára')
+/** Aldursflokkur á einu formi: „Karlar 40-44“ og „Karlar 40–44 ára“ verða bæði „Karlar 40–44 ára“.
+ *  Notað á eldri metaskrár, ný met í vefumsjón og samanburð við gild met. */
+export function groupLabel(value: string) {
+  const g = clean(value).replace(/\s*·\s*\d+ met\s*$/i, '').replace(/^\d+ met$/i, '').replace(/\b(\d+)\s*[-–]\s*(\d+)/g, '$1–$2').replace(/(\d)ára\b/g, '$1 ára')
     .replace(/^(Karlaflokkur|Kvennaflokkur)$/i, (v) => /^karl/i.test(v) ? 'Karlar' : 'Konur');
+  return /^(Karlar|Konur|Piltar|Stúlkur|Drengir|Telpur|Bæði kyn)\s+\d+(–\d+)?$/i.test(g) ? g + ' ára' : g;
 }
 
 const PLACEHOLDER = /^(?:enginn|engin|ekkert|vantar|óþekkt)\b/i;

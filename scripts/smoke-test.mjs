@@ -411,7 +411,12 @@ try {
   await admin.fill('#f_date', '2030-01-01');
   await admin.waitForSelector('.record-check.info:has-text("Gilt met núna")');
   ok(await admin.locator('.record-check .ok').count() > 0, 'Formið sýnir gilt met og að nýja metið leysi það af');
+  // „Piltar 11“ án „ára“ er sami flokkur og „Piltar 11 ára“
   await admin.fill('#f_age_group', 'Piltar 11');
+  await admin.waitForTimeout(600);
+  await admin.waitForSelector('.record-check.info:has-text("Gilt met núna")');
+  ok(true, 'Aldursflokkur án „ára“ þekkist sem sami flokkur');
+  await admin.fill('#f_age_group', 'Piltar 10');
   await admin.waitForSelector('.record-check.warn:has-text("Ekkert met finnst")');
   await admin.click('.record-check [data-pick-group="Piltar 11 ára"]');
   await admin.waitForSelector('.record-check.info');

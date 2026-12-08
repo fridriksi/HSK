@@ -1,4 +1,5 @@
 // Allar línur í töflunni HSK met: met úr eldri metaskrám, innfluttum Excel-skrám og met skráð í vefumsjón
+import { groupLabel } from './record-catalogue';
 import { type Env, all } from './lib';
 import { RECORD_CATEGORIES } from './content-types';
 import { uploadedRecordKey, type RecordSheet } from './record-books';
@@ -25,7 +26,7 @@ export async function catalogueRows(env: Env): Promise<RecordResult[]> {
     return {
       key: JSON.stringify(['vefumsjon', e.id]), event: e.event, result: e.result, athlete: e.athlete, place: e.place,
       date: `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`, dateKey: y * 10000 + m * 100 + d,
-      categories: [RECORD_CATEGORIES[e.category] ?? RECORD_CATEGORIES.annad], groups: e.age_group ? [e.age_group] : [],
+      categories: [RECORD_CATEGORIES[e.category] ?? RECORD_CATEGORIES.annad], groups: groupLabel(e.age_group ?? '') ? [groupLabel(e.age_group)] : [],
       book: '', sheet: 0, entry: e.id, teammates: [e.club, e.note].filter(Boolean).join(' · ') || undefined,
     };
   });
