@@ -72,18 +72,16 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
     viewAs = { current, label, clubs };
   }
   const flash = MESSAGES[c.req.query('m') || ''];
-  // Eigandinn getur falið viðbæturnar (Samskipti, Mótakerfi) úr eigin valmynd, t.d. þegar vefumsjónin er sýnd öðrum
   const isOwner = samskiptiOwner(c.env, realUser ?? user ?? null);
-  const hideExtras = isOwner && getCookie(c, EXTRAS_COOKIE) === 'fela';
-  const samskipti = !hideExtras && await samskiptiAccess(c.env, user ?? null, !!realUser);
-  const motakerfi = !hideExtras && await motAccess(c.env, user ?? null, !!realUser);
+  const samskipti = await samskiptiAccess(c.env, user ?? null, !!realUser);
+  const motakerfi = await motAccess(c.env, user ?? null, !!realUser);
   // Master: hlutar sem slökkt er á sjást ekki í valmynd (eigandinn sér allt nema hann noti „Sýn“)
   const flags = await featureFlags(c.env.DB);
-  const features: Record<string, boolean> = masterView(c) ? Object.fromEntries(FEATURES.map((f) => [f.key, !(hideExtras && f.extra)])) : flags;
+  const features: Record<string, boolean> = masterView(c) ? Object.fromEntries(FEATURES.map((f) => [f.key, true])) : flags;
   const yfirferd = features.yfirferd && user && !user.areas && (user.role === 'admin' || user.role === 'editor') ? await yfirferdBadge(c.env.DB) : null;
   c.header('Cache-Control', 'no-store');
   return c.html('<!doctype html>' + (
-    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} features={features} master={isOwner} extras={isOwner ? (hideExtras ? 'falid' : 'synilegt') : undefined} yfirferd={yfirferd} viewAs={viewAs}>{body}</AdminLayout>
+    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} features={features} master={isOwner} yfirferd={yfirferd} viewAs={viewAs}>{body}</AdminLayout>
   ).toString(), (opts.status ?? 200) as 200);
 }
 
@@ -347,15 +345,6 @@ registerYfirferd(app, page, { dupes: (c, path) => dupesView(c, path), fixes: (db
 registerMot(app, page);
 
 // „Sýn“: stjórnandi skoðar vefumsjónina sem ritstjóri eða félagsaðgangur tiltekins félags
-// Eigandi: fela eða sýna viðbætur (Samskipti, Mótakerfi) í valmynd. Aðeins valmyndin breytist; slóðirnar virka áfram.
-const EXTRAS_COOKIE = 'hsk_vidbaetur';
-app.post('/vidbaetur', async (c) => {
-  if (!samskiptiOwner(c.env, c.get('realUser') ?? c.get('user') ?? null)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
-  if ((await c.req.formData()).get('fela') === '1') setCookie(c, EXTRAS_COOKIE, 'fela', { httpOnly: true, sameSite: 'Lax', path: '/stjorn', maxAge: 60 * 60 * 24 * 365, secure: c.env.SITE_URL.startsWith('https') });
-  else deleteCookie(c, EXTRAS_COOKIE, { path: '/stjorn' });
-  return c.redirect('/stjorn');
-});
-
 app.post('/syn', async (c) => {
   const real = c.get('realUser') ?? c.get('user')!;
   if (real.role !== 'admin') return c.text('Þú hefur ekki aðgang að þessu.', 403);
