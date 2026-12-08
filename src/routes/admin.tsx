@@ -2920,7 +2920,7 @@ app.get('/:type', async (c) => {
           <div class="title-row"><h1>Styrktaraðilar og auglýsingar</h1><a class="btn" href={`/stjorn/${t.key}/nytt`}>{t.key === 'styrktaradilar' ? 'Skrá styrktaraðila' : 'Skrá auglýsingu'}</a></div>
           <nav class="subtabs"><a href="/stjorn/styrktaradilar" class={t.key === 'styrktaradilar' ? 'on' : ''}>Styrktaraðilar</a><a href="/stjorn/auglysingar" class={t.key === 'auglysingar' ? 'on' : ''}>Auglýsingar</a></nav>
           <p class="lead">{t.key === 'styrktaradilar'
-            ? 'Merki styrktar- og samstarfsaðila birtast neðst á öllum síðum vefsins, í þeirri röð sem hér er.'
+            ? 'Merki birtast neðst á öllum síðum vefsins, í þeirri röð sem hér er: styrktaraðilar stærri efst og samstarfsaðilar minni fyrir neðan.'
             : 'Auglýsingar birtast í auglýsingaplássum á forsíðunni. Veldu pláss og hladdu upp mynd í stærðinni sem plássið gefur upp.'}</p>
         </>
       ) : (
@@ -2948,10 +2948,12 @@ app.get('/:type', async (c) => {
         <button class="btn small">Leita</button>
       </form>
       {dragging && <p class="muted small sort-hint">Dragðu línu í handfanginu <Icon name="grip" /> til að breyta röðinni, eða notaðu örvarnar. Röðin vistast strax og birtist eins á vefnum. <span role="status" data-sort-status></span></p>}
+      {(dragging && t.groupBy ? Object.entries(t.groupLabels ?? {}).map(([g, label]) => [label, rows.filter((r) => String(r[t.groupBy!] ?? '') === g)] as const) : [[null, rows.slice(0, per)] as const]).map(([label, list]) => (<>
+      {label && <h2>{label}</h2>}
       <table class="tbl">
         <thead><tr>{dragging && <th class="drag-col"><span class="sr">Röð</span></th>}{t.listColumns.map((col) => <th>{col.label}</th>)}</tr></thead>
         <tbody data-sortable={dragging ? `/stjorn/${t.key}/rod` : undefined}>
-          {rows.slice(0, per).map((r) => (
+          {list.map((r) => (
             <tr data-id={dragging ? String(r.id) : undefined} draggable={dragging ? 'true' : undefined}>
               {dragging && <td class="drag-col"><span class="drag-handle" title="Dragðu til að raða" aria-hidden="true"><Icon name="grip" /></span>
                 <button type="button" class="sort-btn" data-move="-1" aria-label={`Færa ${String(r[t.titleField] ?? '')} upp`}><Icon name="arrowUp" /></button>
@@ -2961,6 +2963,8 @@ app.get('/:type', async (c) => {
           ))}
         </tbody>
       </table>
+      {label && list.length === 0 && <p class="muted">Enginn skráður.</p>}
+      </>))}
       {rows.length === 0 && <p class="muted">Ekkert fannst.</p>}
       <nav class="pager">
         {pageNo > 1 ? <a href={qs({ s: String(pageNo - 1) })}><Icon name="chevronLeft" />Fyrri</a> : <span></span>}

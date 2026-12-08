@@ -106,18 +106,25 @@ export const Layout: FC<{
         <main id="efni">{children}</main>
         <footer class="site-footer">
           {chrome.sponsors.length > 0 && (
-            <section class="sponsors" aria-label="Styrktaraðilar">
+            <section class="sponsors" aria-label="Styrktar- og samstarfsaðilar">
               <div class="wrap">
-                <h2 class="eyebrow">Styrktar- og samstarfsaðilar</h2>
-                <ul>
-                  {chrome.sponsors.map((s) => (
-                    <li>
-                      <a href={s.url || '/styrktaradilar'} rel="noopener" target={s.url ? '_blank' : undefined} title={s.name}>
-                        {s.logo ? <img src={s.logo} alt={s.name} loading="lazy" /> : <span>{s.name}</span>}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                {([['styrktaradili', 'Styrktaraðilar', 'sponsors-main'], ['samstarfsadili', 'Samstarfsaðilar', 'sponsors-partners']] as const).map(([tier, label, cls]) => {
+                  const list = chrome.sponsors.filter((s) => (s.tier === 'samstarfsadili') === (tier === 'samstarfsadili'));
+                  return list.length > 0 && (
+                    <div class={'sponsor-group ' + cls}>
+                      <h2 class="eyebrow">{label}</h2>
+                      <ul>
+                        {list.map((s) => (
+                          <li>
+                            <a href={s.url || '/styrktaradilar'} rel="noopener" target={s.url ? '_blank' : undefined} title={s.name}>
+                              {s.logo ? <img src={s.logo} alt={s.name} loading="lazy" /> : <span>{s.name}</span>}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}

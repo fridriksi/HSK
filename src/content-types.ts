@@ -50,6 +50,9 @@ export type ContentType = {
   filters?: { field: string; label: string }[];
   /** Röð stillt með því að draga línur í listanum (dálkurinn sort); reiturinn „Röð“ er ekki í forminu */
   dragSort?: boolean;
+  /** Listi í vefumsjón skiptist í hluta eftir þessum reit (hver hluti með sína röðun); heiti hlutanna í groupLabels */
+  groupBy?: string;
+  groupLabels?: Record<string, string>;
   /** Fjöldi á hverri síðu í lista vefumsjónar (sjálfgefið 50) */
   perPage?: number;
 };
@@ -225,9 +228,10 @@ export const contentTypes: ContentType[] = [
   },
   {
     key: 'styrktaradilar', table: 'sponsors', label: 'Styrktaraðilar', singular: 'styrktaraðila', titleField: 'name', order: 'sort, name', dragSort: true,
+    groupBy: 'tier', groupLabels: { styrktaradili: 'Styrktaraðilar', samstarfsadili: 'Samstarfsaðilar' },
     fields: [
       { name: 'name', label: 'Nafn', type: 'text', required: true },
-      { name: 'tier', label: 'Flokkur', type: 'select', options: { adalstyrktaradili: 'Aðalstyrktaraðili', styrktaradili: 'Styrktaraðili', samstarfsadili: 'Samstarfsaðili' } },
+      { name: 'tier', label: 'Flokkur', type: 'select', options: { styrktaradili: 'Styrktaraðili', samstarfsadili: 'Samstarfsaðili' }, help: 'Styrktaraðilar birtast stærri efst; samstarfsaðilar minni fyrir neðan.' },
       { name: 'logo', label: 'Merki', type: 'image', help: 'Helst SVG eða PNG með gegnsæjum bakgrunni.' },
       { name: 'url', label: 'Vefsíða', type: 'url' },
       { name: 'active_from', label: 'Birtist frá', type: 'date' },

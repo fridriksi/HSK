@@ -1534,8 +1534,8 @@ app.get('/*', async (c) => {
       break;
     }
     case 'sponsors': {
-      const rows = await all<{ name: string; logo: string; url: string; tier: string }>(c.env.DB, "SELECT name, logo, url, tier FROM sponsors ORDER BY CASE tier WHEN 'adalstyrktaradili' THEN 0 WHEN 'styrktaradili' THEN 1 ELSE 2 END, sort, name");
-      const tiers: Record<string, string> = { adalstyrktaradili: 'Aðalstyrktaraðilar', styrktaradili: 'Styrktaraðilar', samstarfsadili: 'Samstarfsaðilar' };
+      const rows = await all<{ name: string; logo: string; url: string; tier: string }>(c.env.DB, "SELECT name, logo, url, tier FROM sponsors ORDER BY CASE tier WHEN 'styrktaradili' THEN 0 ELSE 1 END, sort, name");
+      const tiers: Record<string, string> = { styrktaradili: 'Styrktaraðilar', samstarfsadili: 'Samstarfsaðilar' };
       moduleView = Object.entries(tiers).map(([k, label]) => {
         const list = rows.filter((r) => r.tier === k);
         return list.length ? (
