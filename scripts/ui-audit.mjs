@@ -1,5 +1,5 @@
 // Úttekt á útliti: flakkar um vefinn (eða vefumsjón) á staðbundnum þjóni og flokkar
-// reiti, töflur og hnappa eftir reiknuðu útliti. Hver flokkur á að vera einn af
+// reiti, töflur, hnappa, fyrirsagnir og bil eftir reiknuðu útliti. Hver flokkur á að vera einn af
 // þeim sem docs/stadall.md lýsir; frávik sjást sem fámennir flokkar.
 //
 // Notkun (með `npx wrangler dev --port 8787` í gangi):
@@ -24,7 +24,7 @@ if (admin) {
 }
 
 const seen = new Set(), queue = [START], patSeen = new Map();
-const groups = { reitir: new Map(), toflur: new Map(), hnappar: new Map() };
+const groups = { reitir: new Map(), toflur: new Map(), hnappar: new Map(), fyrirsagnir: new Map(), bil: new Map() };
 const pattern = (u) => u.replace(/\/\d+/g, '/:id').replace(/\?.*$/, '') + (u.match(/flipi=[^&]*/)?.[0] ?? '');
 const skip = /utskra|eyda|csv|\.json|\/media\/|innskra|listi$|saga\/|\.(pdf|jpg|png|xlsx|docx?)$/i;
 const add = (kind, sig, page, ex) => {
@@ -50,6 +50,14 @@ while (queue.length && seen.size < MAX) {
     for (const el of document.querySelectorAll('button, a.btn, input[type=submit], .btn-hero')) {
       if (!vis(el)) continue; const c = getComputedStyle(el);
       out.push(['hnappar', `bg${c.backgroundColor} fg${c.color} b${c.borderTopWidth} r${c.borderTopLeftRadius} p${c.paddingTop}/${c.paddingLeft} fs${c.fontSize} fw${c.fontWeight}`, `${el.tagName}.${el.className} „${el.textContent.trim().slice(0, 20)}“`]);
+    }
+    for (const el of document.querySelectorAll('h1, h2, h3, h4')) {
+      if (!vis(el) || el.closest('.prose, .eb-mail, .rte-content, footer')) continue; const c = getComputedStyle(el);
+      out.push(['fyrirsagnir', `${el.tagName} ${c.fontFamily.split(',')[0]} ${c.fontSize} fw${c.fontWeight} lh${c.lineHeight} m${c.marginTop}/${c.marginBottom} ${c.color}`, `${el.tagName}.${el.className} „${el.textContent.trim().slice(0, 20)}“ í .${el.parentElement.className.split(' ')[0]}`]);
+    }
+    for (const el of document.querySelectorAll('.panel, .form-section, .card, .camp-card, section, .mis-item, .flash, .title-row, .toolbar, .form-grid, .btn-row, .subtabs, .chips')) {
+      if (!vis(el)) continue; const c = getComputedStyle(el);
+      out.push(['bil', `.${el.className.split(' ')[0] || el.tagName} p${c.paddingTop}/${c.paddingRight}/${c.paddingBottom} m${c.marginTop}/${c.marginBottom} gap${c.rowGap}/${c.columnGap} r${c.borderTopLeftRadius} b${c.borderTopWidth}`, `${el.tagName}.${el.className}`.slice(0, 50)]);
     }
     return out;
   });

@@ -19,6 +19,54 @@ Breytur á `:root` í báðum CSS-skrám:
 
 Fyrirsagnir nota `--display` (Archivo) og meginmál `--body` (Source Sans 3). Ekki nota harðkóðaða liti þar sem breyta er til.
 
+## Fyrirsagnir
+
+Stærðir eru breytur á `:root` (`--h-page`, `--h-section`, `--h-sub`, `--h-card`). Ný regla vísar í breytuna, aldrei í fasta stærð. Fyrirsögn velst eftir **hlutverki**, ekki eftir því hvaða stærð lítur vel út.
+
+**Opinberi vefurinn** (`site.css`, allar í Archivo 700):
+
+| Hlutverk | Merki | Stærð | Dæmi |
+|---|---|---|---|
+| Síðutitill | `h1` | `--h-page` = clamp(1.7rem, 4vw, 2.5rem) | „Fréttir“, „Lög og reglugerðir“ |
+| Kafli á síðu | `h2` | `--h-section` = 1.45rem | „Fréttir“ og „Framundan“ á forsíðu, „Lög“, „Starfsfólk“, kaflar í efni |
+| Undirkafli eða hópur | `h3` (eða `h2` í lista) | `--h-sub` = 1.15rem | mánuðir í mótalista, metaflokkar, ár á keppandasíðu |
+| Titill á korti | `h3` | `--h-card` = 1.1rem | fréttakort, línur í fréttalista |
+| Smáfyrirsögn | `h4` | 1rem | |
+
+Undantekningar: fyrirsögn á forsíðumynd (`.h2-hero h1`, `.hero-txt h2`) og stóra fréttakortið á forsíðu (`.news-card.big h3`). Smáyfirskrift í hástöfum (t.d. „Eldri fréttir“) er gráir hástafir í `--body`, ekki fyrirsagnarstærð.
+
+**Vefumsjón** (`admin.css`):
+
+| Hlutverk | Merki | Stærð | Letur |
+|---|---|---|---|
+| Síðutitill | `h1` í `.title-row` | `--h-page` = 1.7rem | Archivo |
+| Kafli, spjald, kort | `h2` | `--h-section` = 1.15rem | Archivo |
+| Atriði í spjaldi eða lista | `h3` | `--h-sub` = 1rem | Source Sans 3 |
+| Smáfyrirsögn | `h4` | .92rem | Source Sans 3 |
+
+Bil: `h2` á síðu er `24px 0 12px` og `h3` er `20px 0 8px`. Í hausum (`.panel-head`, `.camp-card-head`, `.mis-head` o.fl.) er bilið 0 og haus-einingin sér um bilið. Kaflafyrirsögn á vefnum hefur 12px bil niður að efninu.
+
+## Bil og horn
+
+Bil eru tekin úr kvarðanum **4 · 8 · 12 · 16 · 20 · 24 · 32 · 48 px**. Ekki nota gildi utan hans, t.d. 10px, 14px, .6rem eða 1.3em, í nýjum reglum.
+
+| Staður | Bil |
+|---|---|
+| Milli hnappa (`.btn-row`, `.panel-actions`, `.toolbar`) | 8px |
+| Milli reita í `.form-grid` | 16px lóðrétt, 24px lárétt |
+| Síunarstika | 12px milli reita, 16px niður að töflu |
+| Milli korta eða spjalda í lista (`.mis-item`, `.camp-card`) | 12px |
+| Spjald (`.panel`) | 20px innan, 20px á milli |
+| Undir síðutitli (`.title-row`) | 16px |
+| Kaflar á opinberu síðunni | 32px á milli, 48px milli stórra banda á forsíðu |
+
+Horn:
+
+- Kassar, spjöld, kort, töflur og myndarammar eru með **6px** radíus.
+- Hnappar og reitir eru með **4px** radíus.
+- Merki og flögur (`.pill`, `.badge`, `.chip`) eru alveg ávöl (99px).
+- Valmyndaratriði og táknhnappar í hliðarvalmynd mega hafa eigin radíus.
+
 ## Hnappar
 
 Einn hnappaklasi: `.btn`. Hann er eins á vefnum og í vefumsjón.
@@ -105,5 +153,5 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 
 1. Keyra `npm run static`. CSS breytist ekki á staðbundna þjóninum fyrr en það hefur verið keyrt.
 2. Taka skjáskot af nýju síðunni við hlið eldri síðu af sömu gerð og bera þau saman.
-3. Keyra `node scripts/ui-audit.mjs /stjorn 200` (vefumsjón) og `node scripts/ui-audit.mjs / 200` (vefur), með `npx wrangler dev --port 8787` í gangi. Forritið flokkar reiti, töflur og hnappa eftir reiknuðu útliti. Nýr fámennur flokkur bendir á frávik frá staðlinum.
+3. Keyra `node scripts/ui-audit.mjs /stjorn 200` (vefumsjón) og `node scripts/ui-audit.mjs / 200` (vefur), með `npx wrangler dev --port 8787` í gangi. Forritið flokkar reiti, töflur, hnappa, fyrirsagnir og bil eftir reiknuðu útliti. Nýr fámennur flokkur bendir á frávik frá staðlinum.
 4. Opinberar síður: athuga `og:image` (sjá CLAUDE.md).

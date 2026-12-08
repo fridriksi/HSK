@@ -12,6 +12,7 @@
   --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
   --wrap: 1180px;
   --radius: 4px;
+  --h-page: clamp(1.7rem, 4vw, 2.5rem); --h-section: 1.45rem; --h-sub: 1.15rem; --h-card: 1.1rem;
   --filter-width: 12rem;
 }
 
@@ -29,6 +30,10 @@ a { color: var(--blue); }
 a:hover { color: var(--blue-2); }
 :focus-visible { outline: 3px solid var(--blue-2); outline-offset: 2px; }
 h1, h2, h3, h4 { font-family: var(--display); line-height: 1.15; text-wrap: balance; color: var(--ink); }
+h1 { font-size: var(--h-page); }
+h2 { font-size: var(--h-section); }
+h3 { font-size: var(--h-sub); }
+h4 { font-size: 1rem; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 0; background: var(--blue); color: #fff; padding: 8px 14px; z-index: 50; }
 .skip:focus { left: 8px; }
@@ -100,7 +105,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .news-card .thumb img.ph, .album-card .thumb img.ph { width: 28%; height: auto; opacity: .25; object-fit: contain; }
 .news-card a:hover img:not(.ph) { transform: scale(1.03); }
 .news-card .txt { padding-top: 12px; }
-.news-card h3 { font-size: 1.12rem; margin: 4px 0 0; }
+.news-card h3 { font-size: var(--h-card); margin: 4px 0 0; }
 .news-card a:hover h3 { color: var(--blue); }
 .news-card p { color: var(--muted); margin: 8px 0 0; }
 
@@ -129,7 +134,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 
 /* Undirsíður */
 .page-head { background: var(--tint); border-bottom: 1px solid var(--line); padding-block: 28px 30px; }
-.page-head h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); margin: 0; }
+.page-head h1 { font-size: var(--h-page); margin: 0; }
 .page-head .lead { color: var(--muted); font-size: 1.1rem; margin: 8px 0 0; }
 .crumbs { font-size: .88rem; color: var(--muted); }
 .crumbs a { color: var(--muted); text-decoration: none; }
@@ -145,8 +150,8 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .lead-img img { width: 100%; border-radius: var(--radius); }
 
 .prose { overflow-wrap: break-word; }
-.prose h2 { font-size: 1.5rem; margin: 1.6em 0 .5em; }
-.prose h3 { font-size: 1.2rem; margin: 1.4em 0 .4em; }
+.prose h2 { font-size: var(--h-section); margin: 1.6em 0 .5em; }
+.prose h3 { font-size: var(--h-sub); margin: 1.4em 0 .4em; }
 .prose img { border-radius: var(--radius); }
 .prose figure { margin: 1.5em 0; }
 .prose figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
@@ -232,7 +237,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 
 .ics-link { display: inline-flex; align-items: center; font-size: .95rem; text-decoration: none; }
 .ics-link:hover { text-decoration: underline; }
-.month-group h2 { font-size: 1.15rem; margin: 28px 0 4px; }
+.month-group h2 { font-size: var(--h-sub); margin: 28px 0 4px; }
 .month-group h2::first-letter { text-transform: uppercase; }
 
 .pager a { display: inline-flex; align-items: center; text-decoration: none; font-weight: 600; }
@@ -255,7 +260,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 
 .committee-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; }
 .committee { border-top: 1px solid var(--line); padding-top: 8px; }
-.committee h2 { font-size: 1.15rem; }
+.committee h2 { font-size: var(--h-sub); }
 .record { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; padding: 0 16px; }
 .record summary { cursor: pointer; padding: 14px 0; }
 .doc-list { list-style: none; margin: 0; padding: 0; }
@@ -264,7 +269,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .doc-list a { display: inline-flex; align-items: center; }
 .doc-list a, .doc-list details { flex: 1; min-width: 200px; }
 
-.sponsor-section h2 { font-size: 1.2rem; }
+.sponsor-section h2 { font-size: var(--h-sub); }
 .sponsor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px; }
 .sponsor-grid a { display: grid; place-items: center; min-height: 110px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; }
 .sponsor-grid img { max-height: 70px; width: auto; }
@@ -377,7 +382,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .btn-hero:hover { color: var(--blue-dark); background: var(--tint); }
 .h2-block { padding-top: 48px; }
 .h2-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 18px; }
-.h2-head h2 { margin: 0; font-size: 1.45rem; }
+.h2-head h2 { margin: 0; font-size: var(--h-section); }
 .h2-head a { font-weight: 600; text-decoration: none; white-space: nowrap; }
 .h2-head a:hover { text-decoration: underline; }
 .h2-dates { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
@@ -394,7 +399,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .h2-links a:hover { color: var(--blue); }
 .h2-finder { display: grid; gap: 18px; background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 32px; }
 @media (max-width: 640px) { .h2-finder { padding: 22px 18px; } }
-.h2-finder h2 { font-size: 1.7rem; margin: 0 0 8px; }
+.h2-finder h2 { font-size: var(--h-section); margin: 0 0 12px; }
 .h2-finder p { margin: 0; color: var(--muted); }
 .h2-find { margin-bottom: 0; }
 .h2-photos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
@@ -450,7 +455,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 /* HSK met */
 .record-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; margin: 20px 0 32px; }
 .record-card { border: 1px solid var(--line); border-top: 3px solid var(--blue); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
-.record-card h2 { font-size: 1.15rem; margin: 0 0 10px; }
+.record-card h2 { font-size: var(--h-sub); margin: 0 0 10px; }
 .record-latest { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; text-decoration: none; }
 .record-latest:hover { text-decoration: underline; }
 .record-older { margin-top: 10px; max-width: var(--filter-width); }
@@ -483,7 +488,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .toc { max-width: none; margin-bottom: 28px; }
 .toc h2 { font-size: 1.05rem; color: var(--muted); margin: 0 0 6px; }
 .merged { max-width: none; scroll-margin-top: 90px; padding-top: 8px; margin-bottom: 36px; }
-.merged > h2 { font-size: 1.45rem; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin: 0 0 14px; }
+.merged > h2 { font-size: var(--h-section); padding-bottom: 8px; border-bottom: 1px solid var(--line); margin: 0 0 12px; }
 .older-h { font-size: 1.15rem; margin: 8px 0 12px; }
 details.record { max-width: none; scroll-margin-top: 90px; }
 details.record[open] { padding-bottom: 12px; }
@@ -501,8 +506,8 @@ details.record[open] { padding-bottom: 12px; }
 .acc-body { padding: 0 2px 18px; }
 @media (prefers-reduced-motion: reduce) { .acc summary .icon { transition: none; } }
 .acc-group { max-width: none; margin-bottom: 28px; }
-.acc-group > h2 { font-size: 1.3rem; margin: 8px 0 10px; }
-.acc-body h3 { font-size: 1.05rem; margin: 18px 0 6px; }
+.acc-group > h2 { font-size: var(--h-section); margin: 8px 0 12px; }
+.acc-body h3 { font-size: var(--h-sub); margin: 18px 0 6px; }
 .doc-main { flex: 1; min-width: 200px; }
 .doc-desc { color: var(--muted); font-size: .95rem; margin-top: 4px; }
 .doc-desc p { margin: 0 0 4px; }
@@ -510,7 +515,7 @@ details.record[open] { padding-bottom: 12px; }
 .cat-intro .prose > :last-child { margin-bottom: 0; }
 /* Umsóknarform Verkefnasjóðs */
 .grant { max-width: none; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); scroll-margin-top: 90px; }
-.grant h2 { font-size: 1.45rem; margin: 0 0 6px; }
+.grant h2 { font-size: var(--h-section); margin: 0 0 12px; }
 .grant-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; margin-top: 18px; align-items: start; }
 .gf { grid-column: 1 / -1; display: grid; gap: 5px; min-width: 0; }
 .gf > .btn { justify-self: start; }
@@ -554,7 +559,7 @@ details.record[open] { padding-bottom: 12px; }
 .hn-row .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .hn-row .thumb img.ph { width: 40%; height: auto; opacity: .25; object-fit: contain; }
 .hn-row time, .hn-more time { font-size: .85rem; color: var(--muted); }
-.hn-row h3 { font-size: 1.05rem; line-height: 1.3; margin: 3px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hn-row h3 { font-size: var(--h-card); line-height: 1.3; margin: 3px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hn-row a:hover h3, .hn-more a:hover span { color: var(--blue); }
 .hn-more-h { font: 700 .78rem var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 4px 0 6px; }
 .hn-more ul { list-style: none; margin: 0; padding: 0; }
@@ -603,6 +608,7 @@ details.record[open] { padding-bottom: 12px; }
 
 /* Stjórn á síðu félags */
 .club-board { margin: 32px 0; }
+.club-board > h2 { font-size: var(--h-section); margin: 0 0 12px; }
 .board-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .board-list li { display: grid; gap: 2px; align-content: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); font-size: .95rem; }
 .board-list strong { font-size: 1.05rem; margin-bottom: 2px; }
@@ -623,8 +629,8 @@ details.record[open] { padding-bottom: 12px; }
 
 /* Úrslit sem lesin voru úr skjölum (Word, Excel, PDF) */
 .urslit { margin-top: 8px; }
-.urslit h2 { font-size: 1.35rem; margin: 1.6em 0 .4em; }
-.urslit h3 { font-size: 1.12rem; margin: 1.4em 0 .4em; }
+.urslit h2 { font-size: var(--h-section); margin: 1.6em 0 .4em; }
+.urslit h3 { font-size: var(--h-sub); margin: 1.4em 0 .4em; }
 .urslit p { margin: .35em 0; }
 .urslit table { display: block; overflow-x: auto; max-width: 100%; width: max-content; min-width: 0; border-collapse: collapse; font-size: .92rem; margin: .6em 0 1.4em; }
 .urslit td, .urslit th { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; white-space: nowrap; }
@@ -642,7 +648,7 @@ details.record[open] { padding-bottom: 12px; }
 .place.p1 { background: #f6e7a8; color: #5c4700; }
 .place.p2 { background: #e3e7ee; color: #39414f; }
 .place.p3 { background: #f0d6c0; color: #6b3a14; }
-.athlete-facts { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0 0 18px; padding: 16px 20px; background: var(--tint); border-radius: 8px; }
+.athlete-facts { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0 0 18px; padding: 16px 20px; background: var(--tint); border-radius: 6px; }
 .athlete-facts div { min-width: 8rem; }
 .athlete-facts dt { font-size: .85rem; color: var(--muted); }
 .athlete-facts dd { margin: 0; font-weight: 600; }
@@ -651,10 +657,10 @@ details.record[open] { padding-bottom: 12px; }
 /* Hógværir tenglar í töflum og upplýsingaboxum: dökkur texti, blár og undirstrikaður þegar bent er á */
 .athlete-facts dd a, .podium-list a { color: var(--ink); text-decoration: none; }
 .athlete-facts dd a:hover, .athlete-facts dd a:focus-visible, .podium-list a:hover, .podium-list a:focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
-.athlete-year h3 { margin: 1.4em 0 .3em; font-size: 1.2rem; }
+.athlete-year h3 { margin: 1.4em 0 .3em; font-size: var(--h-sub); }
 .athlete-results td:nth-child(3), .athlete-results td:nth-child(4) { white-space: nowrap; }
 .athlete-list { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-.athlete-list a { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--ink); height: 100%; box-sizing: border-box; }
+.athlete-list a { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; color: var(--ink); height: 100%; box-sizing: border-box; }
 .athlete-list a:hover { border-color: var(--blue-2); }
 .athlete-list strong { display: block; color: var(--blue); }
 .athlete-list span, .athlete-list small { display: block; color: var(--muted); font-size: .9rem; }
@@ -663,7 +669,7 @@ details.record[open] { padding-bottom: 12px; }
 .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 .chip .n { opacity: .7; font-size: .85em; margin-inline-start: 4px; }
 .search-filter { margin-top: 18px; }
-.club-result h2 { font-size: 1.15rem; margin: 1.4em 0 .3em; }
+.club-result h2 { font-size: var(--h-sub); margin: 1.4em 0 .3em; }
 .club-result h2 small { font: 400 .9rem var(--body); color: var(--muted); }
 .podium-list { list-style: none; padding: 0; margin: 10px 0 14px; }
 .podium-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -754,7 +760,7 @@ details.record[open] { padding-bottom: 12px; }
 /* ---------- Mótakerfi: úrslit (bæði á vef og í vefumsjón) ---------- */
 .mot-ev { margin: 0 0 26px; }
 .mot-ev-head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; justify-content: space-between; border-top: 3px solid #01279a; padding-top: 8px; margin-bottom: 6px; }
-.mot-ev-head h3 { margin: 0; font-size: 1.1rem; }
+.mot-ev-head h3 { margin: 0; font-size: var(--h-sub); }
 .mot-heat-label { margin: 8px 0 4px; font-weight: 600; }
 .mot-res-tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 .mot-res-tbl .nowrap { white-space: nowrap; }
@@ -770,7 +776,7 @@ details.record[open] { padding-bottom: 12px; }
 .mot-team-detail { margin: 10px 0 0; }
 .mot-live { display: inline-block; background: #c00000; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: .8rem; font-weight: 700; margin-left: 8px; }
 .mot-pub-list { list-style: none; padding: 0; display: grid; gap: 10px; }
-.mot-pub-list a { display: grid; gap: 2px; border: 1px solid #d6dbe8; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; }
+.mot-pub-list a { display: grid; gap: 2px; border: 1px solid #d6dbe8; border-radius: 6px; padding: 14px 16px; text-decoration: none; color: inherit; }
 .mot-pub-list span { color: #5b6582; }
 .mot-pub-team { margin: 0 0 28px; }
 .mot-pub-filter { margin: 0 0 18px; }
