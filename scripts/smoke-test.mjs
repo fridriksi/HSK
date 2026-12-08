@@ -432,6 +432,20 @@ try {
   ok(asClub && await admin.locator('.view-banner').count() === 0 && await admin.locator('a:has-text("Notendur")').count() > 0,
     'Sýn: stjórnandi skoðar sem félagsaðgangur og fer aftur í eigin aðgang');
 
+  // 3m2. Master: eigandinn slekkur á hluta fyrir alla; sjálfur sér hann hann áfram nema með „Sýn“
+  await admin.goto(`${BASE}/stjorn/master`);
+  ok(await admin.locator('.side a[href="/stjorn/master"]').count() === 1 && await admin.locator('#feat_umsoknir').isChecked(), 'Master: síðan opnast og Umsóknir eru virkar');
+  await admin.uncheck('#feat_umsoknir');
+  await Promise.all([admin.waitForURL(/master\?m=vistad/), admin.click('form[action="/stjorn/master"] button')]);
+  const ownerSees = await admin.locator('.side a[href="/stjorn/umsoknir"]').count() === 1;
+  await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.selectOption('#syn', 'editor')]);
+  const editorHidden = await admin.locator('.side a[href="/stjorn/umsoknir"]').count() === 0 && (await admin.request.get(`${BASE}/stjorn/umsoknir`)).status() === 404;
+  await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.click('.view-banner button')]);
+  await admin.goto(`${BASE}/stjorn/master`);
+  await admin.check('#feat_umsoknir');
+  await Promise.all([admin.waitForURL(/master\?m=vistad/), admin.click('form[action="/stjorn/master"] button')]);
+  ok(ownerSees && editorHidden, 'Master: Umsóknir faldar öðrum en eigandanum sér þær áfram');
+
   // 3n. Samskipti: tengiliðir fluttir inn, útsending búin til, prufupóstur, sending og niðurstöður (þróunarhamur sendir ekki í raun)
   await admin.goto(`${BASE}/stjorn/samskipti/tengilidir`);
   const campClub = await admin.$eval('#c-club option:nth-child(2)', (o) => ({ id: o.value, name: o.textContent.trim() }));

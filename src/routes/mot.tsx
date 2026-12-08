@@ -1,9 +1,9 @@
 // Mótakerfi HSK í vefumsjón: mót, greinar, keppendur, skráning árangurs, greinastjórar, stigakeppni og CSV.
-// Viðbót sem sést aðeins eiganda þar til opnað er fyrir hana (sjá motAccess í lib.ts).
+// Viðbót sem sést aðeins eiganda þar til opnað er fyrir hana á Master-síðunni (sjá motAccess í lib.ts og features.ts).
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import type { Child } from 'hono/jsx';
 import { raw } from 'hono/html';
-import { type AppEnv, type User, all, one, run, getSetting, setSetting, motAccess, motOwner, today, slugify, dateLong } from '../lib';
+import { type AppEnv, type User, all, one, run, getSetting, motAccess, motOwner, today, slugify, dateLong } from '../lib';
 import {
   CATALOGUE, GENDER_LABEL, KIND_LABEL, type EventKind, type Gender, type MeetAthlete, type MeetEvent, attemptsCsv, defaultCode,
   eventTitleIs, resultsCsv, teamCsv, teamScores, athleteLabel, scheduleOrder, rankEvent,
@@ -71,7 +71,7 @@ const Athugid = ({ q }: { q?: string }) => q ? (
 ) : null;
 
 export function registerMot(app: Hono<AppEnv>, page: PageFn) {
-  const guard: MiddlewareHandler<AppEnv> = async (c, next) => (await motAccess(c.env, c.get('user') ?? null)) ? next() : c.notFound();
+  const guard: MiddlewareHandler<AppEnv> = async (c, next) => (await motAccess(c.env, c.get('user') ?? null, !!c.get('realUser'))) ? next() : c.notFound();
   app.use('/mot', guard);
   app.use('/mot/*', guard);
 
@@ -99,13 +99,9 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         <h1>Mótakerfi</h1>
         <p class="lead">Innanfélagsmót HSK í frjálsíþróttum: skráning keppenda, árangur á mótsdegi, lifandi úrslit, stigakeppni félaga og CSV-útflutningur í sama sniði og Roster.</p>
         {owner && (
-          <form method="post" action="/stjorn/mot/rofi" class="panel mot-switch">
-            <h2>Sýnileiki viðbótarinnar</h2>
-            <p class="help">Aðeins þú sérð þennan rofa. Meðan slökkt er sér enginn annar mótakerfið.</p>
-            <label class="check"><input type="checkbox" name="opid" value="1" checked={opid === '1'} /> Opið í vefumsjón fyrir starfsfólk HSK og aðildarfélög</label>
-            <label class="check"><input type="checkbox" name="vefur" value="1" checked={vefur === '1'} /> <span>Mótasíður og lifandi úrslit sýnileg á vefnum (<a href="/mot/beint" target="_blank">/mot/beint</a>)</span></label>
-            <button class="btn">Vista</button>
-          </form>
+          <div class="owner-box">
+            <p><strong>{opid === '1' ? 'Mótakerfið er opið starfsfólki HSK og aðildarfélögum.' : 'Aðeins þú sérð mótakerfið.'}</strong> {vefur === '1' ? 'Mótasíðurnar eru sýnilegar á vefnum.' : 'Mótasíðurnar eru faldar á vefnum.'} Sýnileika er stýrt á <a href="/stjorn/master">Master-síðunni</a>.</p>
+          </div>
         )}
         {manage && (
           <details class="panel" open={meets.length === 0}>
@@ -132,14 +128,6 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         </table></div>
       </>
     ));
-  });
-
-  app.post('/mot/rofi', async (c) => {
-    if (!motOwner(c.env, c.get('realUser') ?? c.get('user')!)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
-    const f = await c.req.formData();
-    await setSetting(c.env.DB, 'motakerfi_opid', f.get('opid') === '1' ? '1' : '0');
-    await setSetting(c.env.DB, 'motakerfi_vefur', f.get('vefur') === '1' ? '1' : '0');
-    return c.redirect('/stjorn/mot?m=vistad');
   });
 
   app.post('/mot', async (c) => {

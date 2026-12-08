@@ -34,6 +34,7 @@ import { registerHreinsun } from './hreinsun';
 import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerMot } from './mot';
 import { AREAS, areaAllows, parseAreas } from '../access';
+import { FEATURES, featureFlags, featureForPath, isMaster, masterView, setFeature } from '../features';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
 import { type Person, canSeeKt, personLog, revealKt, searchPersons, setPersonKt } from '../persons';
 import { dmy as dmyKt, maskKt } from '../kennitala';
@@ -54,7 +55,7 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   const user = c.get('user');
   let pending = 0;
   let applications = 0;
-  if (user && (user.role === 'admin' || user.role === 'editor')) {
+  if (user && (user.role === 'admin' || user.role === 'editor') && (masterView(c) || (await featureFlags(c.env.DB)).umsoknir)) {
     applications = (await one<{ n: number }>(c.env.DB, "SELECT count(*) AS n FROM applications WHERE status = 'ny'"))?.n ?? 0;
   }
   if (user?.role === 'admin') {
@@ -74,12 +75,15 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   // Eigandinn getur falið viðbæturnar (Samskipti, Mótakerfi) úr eigin valmynd, t.d. þegar vefumsjónin er sýnd öðrum
   const isOwner = samskiptiOwner(c.env, realUser ?? user ?? null);
   const hideExtras = isOwner && getCookie(c, EXTRAS_COOKIE) === 'fela';
-  const samskipti = !hideExtras && await samskiptiAccess(c.env, user ?? null);
-  const motakerfi = !hideExtras && await motAccess(c.env, user ?? null);
-  const yfirferd = user && !user.areas && (user.role === 'admin' || user.role === 'editor') ? await yfirferdBadge(c.env.DB) : null;
+  const samskipti = !hideExtras && await samskiptiAccess(c.env, user ?? null, !!realUser);
+  const motakerfi = !hideExtras && await motAccess(c.env, user ?? null, !!realUser);
+  // Master: hlutar sem slökkt er á sjást ekki í valmynd (eigandinn sér allt nema hann noti „Sýn“)
+  const flags = await featureFlags(c.env.DB);
+  const features: Record<string, boolean> = masterView(c) ? Object.fromEntries(FEATURES.map((f) => [f.key, !(hideExtras && f.extra)])) : flags;
+  const yfirferd = features.yfirferd && user && !user.areas && (user.role === 'admin' || user.role === 'editor') ? await yfirferdBadge(c.env.DB) : null;
   c.header('Cache-Control', 'no-store');
   return c.html('<!doctype html>' + (
-    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} extras={isOwner ? (hideExtras ? 'falid' : 'synilegt') : undefined} yfirferd={yfirferd} viewAs={viewAs}>{body}</AdminLayout>
+    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} features={features} master={isOwner} extras={isOwner ? (hideExtras ? 'falid' : 'synilegt') : undefined} yfirferd={yfirferd} viewAs={viewAs}>{body}</AdminLayout>
   ).toString(), (opts.status ?? 200) as 200);
 }
 
@@ -265,6 +269,58 @@ app.get('/stika', async (c) => {
 // Allt hér fyrir neðan krefst innskráningar
 app.use('*', requireUser);
 
+// Hlutar sem slökkt er á (Master) svara „ekki virkt“, nema eigandanum í eigin aðgangi
+app.use('*', async (c, next) => {
+  const f = featureForPath(new URL(c.req.url).pathname.replace(/^\/stjorn/, ''));
+  if (!f || masterView(c) || (await featureFlags(c.env.DB))[f.key]) return next();
+  return page(c, 'Ekki virkt', '', <><h1>Ekki virkt</h1><p class="lead">{f.label} er ekki virkt í vefumsjóninni.</p></>, { status: 404 });
+});
+
+// ---------- Master: hvað allir sjá í vefumsjón ----------
+
+function masterOnly(c: Context<AppEnv>) {
+  return isMaster(c.env, c.get('realUser') ?? c.get('user')) ? null : c.text('Þú hefur ekki aðgang að þessu.', 403);
+}
+
+app.get('/master', async (c) => {
+  const deny = masterOnly(c); if (deny) return deny;
+  const flags = await featureFlags(c.env.DB);
+  const row = (f: (typeof FEATURES)[number]) => (
+    <tr>
+      <td><label class="check"><input type="checkbox" name={'feat_' + f.key} id={'feat_' + f.key} value="1" checked={flags[f.key]} /> <span><strong>{f.label}</strong>{f.extra && <> <span class="pill">Viðbót</span></>}</span></label></td>
+      <td class="muted">{f.help}</td>
+    </tr>
+  );
+  return page(c, 'Master', 'master', (
+    <>
+      <h1>Master</h1>
+      <p class="lead">Veldu hvaða hlutar vefumsjónarinnar eru virkir fyrir starfsfólk HSK og aðildarfélög. Það sem ekki er hakað við hverfur úr valmyndinni og slóðir þess svara „ekki virkt“. Aðeins þú sérð þessa síðu, og þú sérð alltaf allt nema þú skoðir vefumsjónina með „Sýn“.</p>
+      <form method="post" action="/stjorn/master">
+        <h2>Vefumsjón</h2>
+        <div class="table-wrap"><table class="tbl" data-no-sort>
+          <thead><tr><th>Virkt</th><th>Lýsing</th></tr></thead>
+          <tbody>{FEATURES.filter((f) => !f.web).map(row)}</tbody>
+        </table></div>
+        <h2>Opni vefurinn</h2>
+        <div class="table-wrap"><table class="tbl" data-no-sort>
+          <thead><tr><th>Virkt</th><th>Lýsing</th></tr></thead>
+          <tbody>{FEATURES.filter((f) => f.web).map(row)}</tbody>
+        </table></div>
+        <button class="btn">Vista</button>
+      </form>
+      <p class="muted small">Til að sjá vefumsjónina eins og aðrir: veldu „Ritstjóri“ eða félag undir „Sýn“ neðst í valmyndinni.</p>
+    </>
+  ));
+});
+
+app.post('/master', async (c) => {
+  const deny = masterOnly(c); if (deny) return deny;
+  const form = await c.req.formData();
+  for (const f of FEATURES) await setFeature(c.env.DB, f, form.get('feat_' + f.key) === '1');
+  await logRevision(c.env.DB, 'settings', 0, (c.get('realUser') ?? c.get('user'))!.id, 'update', { master: Object.fromEntries(FEATURES.map((f) => [f.key, form.get('feat_' + f.key) === '1'])) });
+  return c.redirect('/stjorn/master?m=vistad');
+});
+
 // Notandi með hlutverk (t.d. Ljósmyndari) sér aðeins svæði hlutverksins; yfirlitið vísar á fyrsta svæðið
 app.use('*', async (c, next) => {
   const u = c.get('user');
@@ -279,16 +335,9 @@ app.use('*', async (c, next) => {
 });
 
 // Samskipti: fjöldapóstur (útsendingar, tengiliðir, niðurstöður). Viðbót sem sést aðeins þeim sem hafa aðgang (sjá samskiptiAccess).
-const samskiptiGuard: MiddlewareHandler<AppEnv> = async (c, next) => (await samskiptiAccess(c.env, c.get('user') ?? null)) ? next() : c.notFound();
+const samskiptiGuard: MiddlewareHandler<AppEnv> = async (c, next) => (await samskiptiAccess(c.env, c.get('user') ?? null, !!c.get('realUser'))) ? next() : c.notFound();
 app.use('/samskipti', samskiptiGuard);
 app.use('/samskipti/*', samskiptiGuard);
-// Eigandi viðbótarinnar opnar eða lokar Samskiptum fyrir starfsfólk HSK
-app.post('/samskipti/synileiki', async (c) => {
-  if (!samskiptiOwner(c.env, c.get('user') ?? null)) return c.notFound();
-  const open = (await c.req.formData()).get('opid') === '1';
-  await run(c.env.DB, "INSERT INTO settings (key, value) VALUES ('samskipti_opid', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", open ? '1' : '0');
-  return c.redirect('/stjorn/samskipti');
-});
 app.route('/samskipti', samskiptiRoutes(page));
 app.route('/skil', skilRoutes(page));
 registerClubSkil(app, page);
@@ -359,7 +408,7 @@ app.get('/', async (c) => {
     (SELECT count(*) FROM events WHERE status = 'published' AND starts_at >= date('now')) AS upcoming,
     (SELECT count(*) FROM results) AS results, (SELECT count(*) FROM pages) AS pages,
     (SELECT count(*) FROM clubs) AS clubs, (SELECT count(*) FROM photos) AS photos`);
-  const newApps = await all<{ id: number; title: string; created_at: string }>(db, "SELECT id, title, created_at FROM applications WHERE status = 'ny' ORDER BY created_at");
+  const newApps = masterView(c) || (await featureFlags(db)).umsoknir ? await all<{ id: number; title: string; created_at: string }>(db, "SELECT id, title, created_at FROM applications WHERE status = 'ny' ORDER BY created_at") : [];
   const recent = await all<{ entity: string; entity_id: number; action: string; created_at: string; who: string | null; data: string }>(db,
     'SELECT r.entity, r.entity_id, r.action, r.created_at, u.email AS who, r.data FROM revisions r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 12');
   return page(c, 'Yfirlit', 'home', (
@@ -2930,7 +2979,7 @@ app.get('/:type', async (c) => {
         // Styrktaraðilar og auglýsingar: ein síða í vefumsjón með flipum; aðskilið á vefnum
         <>
           <div class="title-row"><h1>Styrktaraðilar og auglýsingar</h1><a class="btn" href={`/stjorn/${t.key}/nytt`}>{t.key === 'styrktaradilar' ? 'Skrá styrktaraðila' : 'Skrá auglýsingu'}</a></div>
-          <nav class="subtabs"><a href="/stjorn/styrktaradilar" class={t.key === 'styrktaradilar' ? 'on' : ''}>Styrktaraðilar</a><a href="/stjorn/auglysingar" class={t.key === 'auglysingar' ? 'on' : ''}>Auglýsingar</a></nav>
+          {(masterView(c) || (await featureFlags(c.env.DB)).auglysingar) && <nav class="subtabs"><a href="/stjorn/styrktaradilar" class={t.key === 'styrktaradilar' ? 'on' : ''}>Styrktaraðilar</a><a href="/stjorn/auglysingar" class={t.key === 'auglysingar' ? 'on' : ''}>Auglýsingar</a></nav>}
           <p class="lead">{t.key === 'styrktaradilar'
             ? 'Merki birtast neðst á öllum síðum vefsins, í þeirri röð sem hér er: styrktaraðilar stærri efst og samstarfsaðilar minni fyrir neðan.'
             : 'Auglýsingar birtast í auglýsingaplássum á forsíðunni. Veldu pláss og hladdu upp mynd í stærðinni sem plássið gefur upp.'}</p>

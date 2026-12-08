@@ -9,12 +9,12 @@ import { AREAS } from '../access';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
-export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; extras?: 'falid' | 'synilegt'; yfirferd?: number | null; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, extras, yfirferd, viewAs, children }) => {
+export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; features?: Record<string, boolean>; master?: boolean; extras?: 'falid' | 'synilegt'; yfirferd?: number | null; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, features = {}, master, extras, yfirferd, viewAs, children }) => {
   const staff = user && (user.role === 'admin' || user.role === 'editor');
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
     samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
-    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders',
   };
   const link = (href: string, label: string, key: string | string[], badge?: number) => {
     const k = ([] as string[]).concat(key);
@@ -50,7 +50,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
               <nav>
                 {user.areas ? (
                   // Notandi með hlutverk sér aðeins svæði hlutverksins
-                  <ul>{AREAS.filter((a) => user.areas!.includes(a.key) && (a.key !== 'mot' || motakerfi)).map((a) => (
+                  <ul>{AREAS.filter((a) => user.areas!.includes(a.key) && (a.key !== 'mot' || motakerfi) && features[a.key] !== false).map((a) => (
                     <li><a href={a.href} class={a.key === active || (a.key === 'met' && active === 'ny-met') ? 'on' : ''}><Icon name={a.icon} /><span class="side-label">{a.label}</span></a></li>
                   ))}</ul>
                 ) : staff ? (
@@ -70,7 +70,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/vidburdir', 'Mót og viðburðir', 'vidburdir')}
                       {link('/stjorn/urslit', 'Úrslit', 'urslit')}
                       {link('/stjorn/ny-met', 'HSK met', ['ny-met', 'met'])}
-                      {link('/stjorn/keppendur', 'Keppendur', 'keppendur')}
+                      {features.keppendur !== false && link('/stjorn/keppendur', 'Keppendur', 'keppendur')}
                       {motakerfi && link('/stjorn/mot', 'Mótakerfi', 'mot')}
                     </ul>
                     <h3 class="side-h">Aðildarfélög</h3>
@@ -82,21 +82,24 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <ul>
                       {link('/stjorn/nefndir', 'Stjórn, nefndir og ráð', 'nefndir')}
                       {link('/stjorn/skjol', 'Fundargerðir og skjöl', 'skjol')}
-                      {link('/stjorn/heradsthing', 'Héraðsþing', 'heradsthing')}
+                      {features.heradsthing !== false && link('/stjorn/heradsthing', 'Héraðsþing', 'heradsthing')}
                     </ul>
                     <h3 class="side-h">Vefurinn</h3>
                     <ul>
                       {link('/stjorn/sidur', 'Síður og valmynd', 'sidur')}
                       {link('/stjorn/stillingar', 'Forsíða og stillingar', 'stillingar')}
-                      {link('/stjorn/styrktaradilar', 'Styrktaraðilar og auglýsingar', ['styrktaradilar', 'auglysingar'])}
+                      {link('/stjorn/styrktaradilar', features.auglysingar !== false ? 'Styrktaraðilar og auglýsingar' : 'Styrktaraðilar', ['styrktaradilar', 'auglysingar'])}
                       {link('/stjorn/skrar', 'Myndir og skjöl', 'skrar')}
                       {user.role === 'admin' && link('/stjorn/notendur', 'Notendur', 'notendur')}
                     </ul>
-                    <h3 class="side-h">Umsóknir og skil</h3>
-                    <ul>
-                      {link('/stjorn/skil', 'Skil félaga', 'skil')}
-                      {link('/stjorn/umsoknir', 'Umsóknir í Verkefnasjóð', 'umsoknir', applications)}
-                    </ul>
+                    {(features.skil !== false || features.umsoknir !== false) && <>
+                      <h3 class="side-h">Umsóknir og skil</h3>
+                      <ul>
+                        {features.skil !== false && link('/stjorn/skil', 'Skil félaga', 'skil')}
+                        {features.umsoknir !== false && link('/stjorn/umsoknir', 'Umsóknir í Verkefnasjóð', 'umsoknir', applications)}
+                      </ul>
+                    </>}
+                    {master && <ul class="side-master">{link('/stjorn/master', 'Master', 'master')}</ul>}
                   </>
                 ) : (
                   <ul>

@@ -72,17 +72,10 @@ export function samskiptiRoutes(page: PageFn) {
             <form method="post" action="/stjorn/samskipti/nytt" class="inline"><button class="btn">Senda tölvupóst</button></form>
           </div>
         </div>
-        {samskiptiOwner(c.env, user) && (await getSetting(db, 'samskipti_opid', '0')) !== '1' && (
-          <form method="post" action="/stjorn/samskipti/synileiki" class="owner-box">
-            <p><strong>Aðeins þú sérð Samskipti.</strong> Starfsfólk HSK og aðildarfélög sjá hvorki valmyndina né síðurnar.</p>
-            <button class="btn small ghost" name="opid" value="1" data-confirm-btn="Opna Samskipti fyrir öllu starfsfólki HSK?">Opna fyrir starfsfólk HSK</button>
-          </form>
-        )}
-        {samskiptiOwner(c.env, user) && (await getSetting(db, 'samskipti_opid', '0')) === '1' && (
-          <form method="post" action="/stjorn/samskipti/synileiki" class="owner-box">
-            <p><strong>Samskipti eru opin starfsfólki HSK.</strong> Aðildarfélög sjá þau ekki.</p>
-            <button class="btn small ghost" name="opid" value="0">Loka aftur (aðeins ég)</button>
-          </form>
+        {samskiptiOwner(c.env, c.get('realUser') ?? user) && (
+          <div class="owner-box">
+            <p><strong>{(await getSetting(db, 'samskipti_opid', '0')) === '1' ? 'Samskipti eru opin starfsfólki HSK.' : 'Aðeins þú sérð Samskipti.'}</strong> Aðildarfélög sjá þau aldrei. Sýnileika er stýrt á <a href="/stjorn/master">Master-síðunni</a>.</p>
+          </div>
         )}
         {!mailReady(c.env) && <div class="flash err" role="status">Póstþjónusta (Postmark) er ekki tengd. Hægt er að skrifa drög og velja viðtakendur, en ekki senda.</div>}
         <nav class="subtabs">{TABS.map(([k, l]) => <a href={'/stjorn/samskipti' + qs({ tab: k })} class={tab === k ? 'on' : ''}>{l}</a>)}<a href="/stjorn/samskipti/tengilidir">Tengiliðir</a></nav>

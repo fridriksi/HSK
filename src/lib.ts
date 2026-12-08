@@ -193,12 +193,13 @@ export function fmtNum(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/** Samskipti (fjöldapóstur) er viðbót: sést aðeins netföngum í SAMSKIPTI_EMAILS þar til opnað er fyrir starfsfólk HSK. Aðildarfélög sjá það aldrei. */
+/** Samskipti (fjöldapóstur) er viðbót: sést aðeins netföngum í SAMSKIPTI_EMAILS þar til opnað er fyrir starfsfólk HSK á Master-síðunni.
+ *  Aðildarfélög sjá það aldrei. `viewing`: eigandinn skoðar vefumsjónina með „Sýn“ og á þá að sjá það sama og aðrir. */
 export const samskiptiOwner = (env: Env, user: User | null) =>
   !!user && (env.SAMSKIPTI_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(user.email.toLowerCase());
-export async function samskiptiAccess(env: Env, user: User | null): Promise<boolean> {
+export async function samskiptiAccess(env: Env, user: User | null, viewing = false): Promise<boolean> {
   if (!user || (user.role !== 'admin' && user.role !== 'editor')) return false;
-  if (samskiptiOwner(env, user)) return true;
+  if (!viewing && samskiptiOwner(env, user)) return true;
   return (await getSetting(env.DB, 'samskipti_opid', '0')) === '1';
 }
 
@@ -207,9 +208,9 @@ export async function samskiptiAccess(env: Env, user: User | null): Promise<bool
  * opnað hefur verið fyrir það (motakerfi_opid). Vefsíður mótanna sjást almenningi aðeins ef motakerfi_vefur er á.
  */
 export const motOwner = (env: Env, user: User | null) => samskiptiOwner(env, user);
-export async function motAccess(env: Env, user: User | null): Promise<boolean> {
+export async function motAccess(env: Env, user: User | null, viewing = false): Promise<boolean> {
   if (!user) return false;
-  if (motOwner(env, user)) return true;
+  if (!viewing && motOwner(env, user)) return true;
   if ((await getSetting(env.DB, 'motakerfi_opid', '0')) !== '1') return false;
   if (user.areas) return user.areas.includes('mot');
   return user.role === 'admin' || user.role === 'editor' || (user.role === 'club' && !!user.club_id);
