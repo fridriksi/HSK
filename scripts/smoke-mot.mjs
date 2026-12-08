@@ -44,21 +44,36 @@ await page.goto(`${BASE}/stjorn/mot/${id}/keppendur`);
 const opts = await page.locator('.mot-athlete-form [name=club_id] option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
 const realClubs = opts.filter(([v]) => v);
 const people = [['Anna Prufa', '2015', 'kvk', 0], ['Bára Prufa', '2015', 'kvk', 1], ['Dísa Prufa', '2015', 'kvk', 0], ['Gestur Gestsson', '2015', 'kk', -1], ['Jón Prufa', '2015', 'kk', 1]];
-for (const [n, y, g, ci] of people) {
-  await page.goto(`${BASE}/stjorn/mot/${id}/keppendur`);
-  await openDet(page, '.mot-athlete-form');
-  await page.fill('.mot-athlete-form [name=name]', n);
-  await page.fill('.mot-athlete-form [name=birth_year]', y);
-  await page.selectOption('.mot-athlete-form [name=gender]', g);
-  await page.selectOption('.mot-athlete-form [name=club_id]', ci < 0 ? '' : realClubs[ci][0]);
-  if (ci < 0) await page.fill('.mot-athlete-form [name=club_name]', 'FH');
-  const boxes = page.locator(`.mot-evpick[data-gender=${g}] input`);
+const register = async (pg, mid, [n, y, g, ci]) => {
+  await pg.goto(`${BASE}/stjorn/mot/${mid}/keppendur`);
+  await openDet(pg, '.mot-athlete-form');
+  await pg.fill('.mot-athlete-form [name=name]', n);
+  await pg.fill('.mot-athlete-form [name=birth_year]', y);
+  await pg.selectOption('.mot-athlete-form [name=gender]', g);
+  await pg.selectOption('.mot-athlete-form [name=club_id]', ci < 0 ? '' : realClubs[ci][0]);
+  if (ci < 0) await pg.fill('.mot-athlete-form [name=club_name]', 'FH');
+  const boxes = pg.locator(`.mot-evpick[data-gender=${g}] input`);
   for (let i = 0; i < await boxes.count(); i++) await boxes.nth(i).check();
-  await page.click('.mot-athlete-form button');
-  await page.waitForLoadState();
+  await pg.click('.mot-athlete-form button');
+  await pg.waitForLoadState();
+};
+for (const p of people) {
+  await register(page, id, p);
+  if (p[3] < 0) {
+    // 6. gr. reglugerðar: gestir aðeins með samþykki stjórnar frjálsíþróttaráðs
+    ok(/6\. gr/.test(await page.locator('.mot-athugid').textContent().catch(() => '')), 'Gestur ekki skráður í greinar án samþykkis (6. gr.)');
+    await page.goto(`${BASE}/stjorn/mot/${id}/stillingar`);
+    await page.check('[name=guests_allowed]');
+    await Promise.all([page.waitForNavigation(), page.click('.mot-settings button')]);
+    await register(page, id, p);
+    ok(await page.locator('.mot-athugid').count() === 0, 'Gestur skráður þegar gestir eru leyfðir');
+  }
 }
+// 5. gr.: ekki keppt upp fyrir sig í aldri
+await register(page, id, ['Yngri Prufa', '2016', 'kk', 0]);
+ok(/5\. gr/.test(await page.locator('.mot-athugid').textContent().catch(() => '')), 'Ellefu ára ekki skráður í 12 ára flokk (5. gr.)');
 await page.goto(`${BASE}/stjorn/mot/${id}/keppendur`);
-ok((await page.locator('tbody tr').count()) === 5, 'Fimm keppendur skráðir');
+ok((await page.locator('tbody tr:has-text("Prufa"), tbody tr:has-text("Gestur")').count()) >= 5, 'Keppendur skráðir');
 // 60m kvk
 await page.goto(`${BASE}/stjorn/mot/${id}`);
 await page.click('a:has-text("60m kvk · 12 ára")');
@@ -163,6 +178,22 @@ ok(await pub.locator('.mot-ev').count() === 8, 'Lifandi úrslit: allar greinar')
 const og = await pub.locator('meta[property="og:image"]').getAttribute('content');
 ok(og?.startsWith('http'), 'og:image með fullri slóð: ' + og);
 if (SHOT) await pub.screenshot({ path: SHOT + 'vefur-simi.png', fullPage: true });
+// Greinar samkvæmt reglugerð (3. gr. a) og hámark greina (4. gr.)
+await page.goto(`${BASE}/stjorn/mot`);
+await openDet(page, '.mot-new');
+await page.fill('.mot-new [name=name]', 'Héraðsmót utanhúss ' + Date.now().toString(36));
+await page.selectOption('.mot-new [name=kind]', 'heradsmot');
+await page.fill('.mot-new [name=start_date]', '2027-07-10');
+await page.click('.mot-new button');
+await page.waitForURL(/\/stjorn\/mot\/\d+/);
+const id3 = page.url().match(/mot\/(\d+)/)[1];
+await page.selectOption('.mot-reg [name=variant]', 'uti');
+await page.click('.mot-reg button');
+await page.waitForLoadState();
+ok(await page.locator('a.btn:has-text("Skrá árangur")').count() === 31, 'Héraðsmót utanhúss: 31 grein samkvæmt reglugerð');
+await register(page, id3, ['Margreyndur Prufa', '1995', 'kk', 0]);
+ok(/4\. gr/.test(await page.locator('.mot-athugid').textContent().catch(() => '')), 'Héraðsmót: skráning í fleiri en 6 greinar stöðvuð (4. gr.)');
+
 // Roster-innlestur: Héraðsmót inni 2026
 await page.goto(`${BASE}/stjorn/mot`);
 await openDet(page, '.mot-new'); await page.fill('.mot-new [name=name]', 'Héraðsmót innanhúss (Roster) ' + Date.now().toString(36));

@@ -51,6 +51,9 @@ export const CATALOGUE: { name: string; en: string; kind: EventKind; wind?: bool
   { name: 'Langstökk', en: 'Long Jump', kind: 'stokk', wind: true },
   { name: 'Svæðislangstökk', en: 'Long Jump (Zone)', kind: 'stokk' },
   { name: 'Þrístökk', en: 'Triple Jump', kind: 'stokk', wind: true },
+  { name: 'Langstökk án atrennu', en: 'Standing Long Jump', kind: 'stokk' },
+  { name: 'Þrístökk án atrennu', en: 'Standing Triple Jump', kind: 'stokk' },
+  { name: 'Hástökk án atrennu', en: 'Standing High Jump', kind: 'har' },
   { name: 'Kúluvarp', en: 'Shot Put', kind: 'kast', spec: { kk: '7.26kg', kvk: '4kg' } },
   { name: 'Kringlukast', en: 'Discus Throw', kind: 'kast', spec: { kk: '2kg', kvk: '1kg' } },
   { name: 'Sleggjukast', en: 'Hammer Throw', kind: 'kast', spec: { kk: '7.26kg', kvk: '4kg' } },
@@ -196,14 +199,15 @@ export function parsePoints(s: string | null | undefined): number[] {
   return p.length ? p : DEFAULT_POINTS;
 }
 
-export type EventPoints = { athlete: Map<number, number>; club: Map<number, number> };
+/** wins: fjöldi sigurvegara (efsta sæti meðal þeirra sem fá stig) á félag – ræður röð félaga sem eru jöfn að stigum (8. gr. reglugerðar) */
+export type EventPoints = { athlete: Map<number, number>; club: Map<number, number>; wins: Map<number, number> };
 
 /**
  * Stig í einni grein. Aðeins keppendur aðildarfélaga HSK (ekki gestir) fá stig og stig gesta færast niður.
  * Jöfn sæti deila stigunum sem sætin hefðu gefið, t.d. þrjár jafnar í 6. sæti fá (1+0+0)/3.
  */
 export function eventPoints<E extends MeetEntry>(ev: MeetEvent, ranked: Ranked<E>[], athletes: Map<number, MeetAthlete>, rules: ScoringRules, relayClub?: (e: E) => number | null): EventPoints {
-  const out: EventPoints = { athlete: new Map(), club: new Map() };
+  const out: EventPoints = { athlete: new Map(), club: new Map(), wins: new Map() };
   if (!ev.scoring) return out;
   const clubOf = (e: E): number | null => {
     if (ev.kind === 'bod') return relayClub ? relayClub(e) : null;
@@ -222,6 +226,7 @@ export function eventPoints<E extends MeetEntry>(ev: MeetEvent, ranked: Ranked<E
     const share = (sum / (j - i + 1)) * factor;
     for (let p = i; p <= j; p++) {
       const r = elig[p], club = clubOf(r)!;
+      if (i === 0) out.wins.set(club, (out.wins.get(club) ?? 0) + 1);
       if (share) {
         out.club.set(club, (out.club.get(club) ?? 0) + share);
         if (r.athlete_id != null) out.athlete.set(r.athlete_id, (out.athlete.get(r.athlete_id) ?? 0) + share);
@@ -253,7 +258,7 @@ export function withQualification<E extends MeetEntry>(ev: MeetEvent, entries: E
 
 export type TeamTable = {
   events: MeetEvent[];
-  rows: { club_id: number; total: number; perEvent: number[]; perCategory: Record<string, number> }[];
+  rows: { club_id: number; total: number; wins: number; perEvent: number[]; perCategory: Record<string, number> }[];
   athletes: { athlete_id: number; gender: Gender; total: number }[];
 };
 
@@ -267,6 +272,7 @@ export function teamScores<E extends MeetEntry>(events: MeetEvent[], entriesByEv
   const per = new Map<number, number[]>();
   const perCat = new Map<number, Record<string, number>>();
   const ath = new Map<number, number>();
+  const wins = new Map<number, number>();
   for (const id of clubIds) { per.set(id, scored.map(() => 0)); perCat.set(id, {}); }
   scored.forEach((ev, idx) => {
     const ranked = withQualification(ev, entriesByEvent.get(ev.id) ?? [], events, entriesByEvent);
@@ -283,9 +289,10 @@ export function teamScores<E extends MeetEntry>(events: MeetEvent[], entriesByEv
       cat[ev.category] = (cat[ev.category] ?? 0) + p;
     }
     for (const [a, p] of pts.athlete) ath.set(a, (ath.get(a) ?? 0) + p);
+    for (const [club, w] of pts.wins) wins.set(club, (wins.get(club) ?? 0) + w);
   });
-  const rows = [...per.entries()].map(([club_id, perEvent]) => ({ club_id, perEvent, total: round2(perEvent.reduce((s, x) => s + x, 0)), perCategory: perCat.get(club_id)! }))
-    .sort((a, b) => b.total - a.total);
+  const rows = [...per.entries()].map(([club_id, perEvent]) => ({ club_id, perEvent, total: round2(perEvent.reduce((s, x) => s + x, 0)), wins: wins.get(club_id) ?? 0, perCategory: perCat.get(club_id)! }))
+    .sort((a, b) => b.total - a.total || b.wins - a.wins);
   const athletesOut = [...ath.entries()].map(([athlete_id, total]) => ({ athlete_id, gender: athletes.get(athlete_id)?.gender ?? 'kk', total: round2(total) }))
     .sort((a, b) => b.total - a.total);
   return { events: scored, rows, athletes: athletesOut };
@@ -478,4 +485,21 @@ export function defaultCode(name: string, gender: Gender, category: string): str
   const u = category.match(/^U\s?(\d+)/i);
   if (u) return `${abbr}${g}U${u[1]}`;
   return /^(senior|fullorðnir|)$/i.test(category.trim()) ? `${abbr}${g}` : `${abbr}${g}_${category.replace(/\s+/g, '')}`;
+}
+
+/**
+ * Aldursbil flokks eftir aldri á keppnisárinu: „12 ára“ → [12, 12], „16-17 ára“ → [16, 17],
+ * „10 ára og yngri“ → [0, 10], „U18“ → [0, 17]. Fullorðnir: null (reglan fer eftir tegund móts).
+ */
+export function categoryAges(category: string): [number, number] | null {
+  const c = category.trim();
+  let m = c.match(/^(\d+)\s*ára og yngri/i);
+  if (m) return [0, Number(m[1])];
+  m = c.match(/^(\d+)\s*[-–]\s*(\d+)\s*ára/i);
+  if (m) return [Number(m[1]), Number(m[2])];
+  m = c.match(/^(\d+)\s*ára/i);
+  if (m) return [Number(m[1]), Number(m[1])];
+  m = c.match(/^U\s?(\d+)$/i);
+  if (m) return [0, Number(m[1]) - 1];
+  return null;
 }

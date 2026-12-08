@@ -808,3 +808,4 @@ form.inline { display: inline; }
 .mot-res-tbl th { font-size: .8rem; font-weight: 600; color: #5b6582; background: #f4f6fb; white-space: nowrap; }
 .mot-ev .table-wrap, .mot-team-wrap, .mot-res-tbl { max-width: 100%; }
 .mot-ev .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.mot-athugid { font-weight: 400; } .mot-athugid p { font-weight: 600; margin: 0 0 4px; } .mot-athugid ul { margin: 0; padding-left: 20px; }

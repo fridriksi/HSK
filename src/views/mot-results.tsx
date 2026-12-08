@@ -83,23 +83,27 @@ export const EventResults: FC<{ ev: MeetEvent; entries: DbEntry[]; athletes: Map
   );
 };
 
-export const TeamTableView: FC<{ t: TeamTable; clubs: Map<number, string>; athletes: Map<number, MeetAthlete> }> = ({ t, clubs, athletes }) => {
+export const TeamTableView: FC<{ t: TeamTable; clubs: Map<number, string>; athletes: Map<number, MeetAthlete>; showTop?: boolean }> = ({ t, clubs, athletes, showTop = true }) => {
   const rows = t.rows.filter((r) => r.total > 0 || t.rows.length <= 12);
   const cats = [...new Set(t.events.map((e) => e.category))];
-  let place = 0, prev: number | null = null;
+  let place = 0, prev: string | null = null;
+  // 8. gr. reglugerðar: félög jöfn að stigum raðast eftir fjölda sigurvegara
+  const tieBroken = rows.some((r, i) => i > 0 && r.total > 0 && r.total === rows[i - 1].total && r.wins !== rows[i - 1].wins);
   const top = (g: 'kk' | 'kvk') => t.athletes.filter((a) => a.gender === g).slice(0, 3);
   return (
     <>
       <div class="table-wrap"><table class="mot-res-tbl mot-team">
         <thead><tr><th class="num">Sæti</th><th>Félag</th><th class="num">Stig</th>{cats.length > 1 && cats.map((c) => <th class="num">{c}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => {
-          if (r.total !== prev) place = i + 1;
-          prev = r.total;
+          const k = `${r.total}/${r.wins}`;
+          if (k !== prev) place = i + 1;
+          prev = k;
           return <tr><td class="num">{r.total > 0 ? place : ''}</td><td>{shortClub(clubs.get(r.club_id) ?? '')}</td><td class="num"><strong>{fmtPoints(r.total)}</strong></td>
             {cats.length > 1 && cats.map((c) => <td class="num">{fmtPoints(r.perCategory[c] ?? 0)}</td>)}</tr>;
         })}</tbody>
       </table></div>
-      {t.athletes.length > 0 && (
+      {tieBroken && <p class="help">Félög sem eru jöfn að stigum raðast eftir fjölda sigurvegara á mótinu (8. gr. reglugerðar um héraðsmót HSK í frjálsíþróttum).</p>}
+      {showTop && t.athletes.length > 0 && (
         <div class="mot-top">
           {(['kk', 'kvk'] as const).map((g) => top(g).length > 0 && (
             <div><h3>{g === 'kk' ? 'Stigahæstu karlar' : 'Stigahæstu konur'}</h3>

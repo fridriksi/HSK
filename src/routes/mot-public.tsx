@@ -7,7 +7,7 @@ import { type AppEnv, all, motOwner, motPublic, dateLong } from '../lib';
 import { loadUser } from '../auth';
 import { nameKey } from '../result-entries';
 import { eventTitleIs, scheduleOrder, teamScores } from '../meet';
-import { type Meet, MEET_STATUS, meetData, relayClub, rulesOf } from '../mot-data';
+import { type Meet, MEET_STATUS, awardsTopAthletes, meetData, relayClub, rulesOf } from '../mot-data';
 import { EventResults, TeamTableView } from '../views/mot-results';
 import { PageHead } from '../views/site';
 
@@ -58,7 +58,7 @@ export function registerMotPublic(app: Hono<AppEnv>, render: RenderFn, notFound:
       <div id="mot-live" data-live={live ? '1' : '0'}>
         <p class="meta">{dates(m)}{m.location ? ` · ${m.location}` : ''} · {MEET_STATUS[m.status]}{live && <span class="mot-live"> Úrslitin uppfærast sjálfkrafa</span>}</p>
         {t && t.rows.some((r) => r.total > 0) && (
-          <section class="mot-pub-team"><h2>Stigakeppni félaga</h2><TeamTableView t={t} clubs={clubs} athletes={athletes} /></section>
+          <section class="mot-pub-team"><h2>Stigakeppni félaga</h2><TeamTableView t={t} clubs={clubs} athletes={athletes} showTop={awardsTopAthletes(m)} /></section>
         )}
         <form method="get" class="filter-row mot-pub-filter">
           <label>Grein <select name="grein" onchange="this.form.submit()"><option value="">Allar greinar</option>{[...d.events].sort(scheduleOrder).map((e) => <option value={e.id} selected={filter === String(e.id)}>{eventTitleIs(e)}</option>)}</select></label>

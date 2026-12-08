@@ -1,7 +1,8 @@
 // Próf á mótakerfinu: röðun og stigakeppni borin saman við „Team results“ í Roster-úrslitum HSK 2026
 import { readFileSync } from 'node:fs';
 import { parseRoster, rosterToMeet } from '../src/meet-roster';
-import { type MeetAthlete, type MeetEntry, type MeetEvent, DEFAULT_POINTS, fmtPoints, parseMark, formatMark, rankEvent, teamScores, resultsCsv, attemptsCsv, teamCsv, shortClub, heightStats } from '../src/meet';
+import { type Meet, REGLUGERD, entryProblem, regEvents } from '../src/mot-data';
+import { type MeetAthlete, type MeetEntry, type MeetEvent, CATALOGUE, categoryAges, defaultCode, DEFAULT_POINTS, fmtPoints, parseMark, formatMark, rankEvent, teamScores, resultsCsv, attemptsCsv, teamCsv, shortClub, heightStats } from '../src/meet';
 
 let fails = 0;
 // Þekkt frávik sem stafa af villum í uppsetningu Roster-mótanna, ekki af reglunum (sjá docs/misraemi-til-skodunar.md)
@@ -101,6 +102,51 @@ for (const file of ['frjalsar_heradsm_inni_2026_ursl.txt', 'frjalsar_unglm_inni_
   const mk = (id: number, heat: number, result: string, status = ''): MeetEntry => ({ id, event_id: 1, athlete_id: id, relay_name: '', heat, lane: id, ord: id, result, status: status as MeetEntry['status'], wind: '', reaction: '', flag: '', attempts: '[]', heights: '{}' });
   const r = rankEvent(ev, [mk(1, 1, '8.10'), mk(2, 2, '7.90'), mk(3, 1, '8.10'), mk(4, 2, '', 'DNS')]);
   eq(r.map((x) => [x.id, x.place, x.heatPlace]), [[2, 1, 1], [1, 2, 1], [3, 2, 1], [4, null, null]], 'röðun yfir riðla');
+}
+// Reglugerð um héraðsmót HSK í frjálsíþróttum
+{
+  eq(categoryAges('12 ára'), [12, 12], 'aldur: 12 ára');
+  eq(categoryAges('16-17 ára'), [16, 17], 'aldur: 16-17 ára');
+  eq(categoryAges('10 ára og yngri'), [0, 10], 'aldur: 10 ára og yngri');
+  eq(categoryAges('U18'), [0, 17], 'aldur: U18');
+  eq(categoryAges('Fullorðnir'), null, 'aldur: fullorðnir');
+  eq(defaultCode('Langstökk án atrennu', 'kvk', '13 ára'), 'WSLJ_13', 'kóði: langstökk án atrennu');
+  const count = (k: string, v: string) => regEvents(REGLUGERD[k].find((x) => x.key === v)!).length;
+  eq(count('heradsmot', 'inni-2'), 20, '2. gr. a: héraðsmót inni, tveir dagar (10 greinar × 2 kyn)');
+  eq(count('heradsmot', 'uti'), 31, '3. gr. a: héraðsmót úti (15 kvk + 16 kk)');
+  eq(count('aldursflokkamot', 'uti'), 56, '3. gr. c: aldursflokkamót úti');
+  eq(count('unglingamot', 'inni-an'), 28, '2. gr. b: unglingamót inni án atrennu');
+  for (const vs of Object.values(REGLUGERD)) for (const v of vs) for (const e of regEvents(v)) ok(CATALOGUE.some((c) => c.name === e.name), `grein úr reglugerð í greinalista: ${e.name}`);
+  const meet = (kind: string, indoor = 0, extra: Partial<Meet> = {}) => ({ kind, indoor, start_date: '2027-06-15', max_events: kind === 'heradsmot' ? 6 : null, scoring: 1, guests_allowed: 0, ...extra }) as Meet;
+  const ev = (name: string, category: string, kind = 'stokk', gender = 'kvk') => ({ name, category, kind, gender }) as MeetEvent;
+  const anna = { name: 'Anna', birth_year: 2014, club_id: 1 };
+  ok(entryProblem(meet('aldursflokkamot'), ev('Langstökk', '13 ára'), anna, 0) === null, '5. gr.: 13 ára í 13 ára flokki');
+  ok(/5\. gr/.test(entryProblem(meet('aldursflokkamot'), ev('Langstökk', '14 ára'), anna, 0) ?? ''), '5. gr.: má ekki keppa upp fyrir sig');
+  ok(entryProblem(meet('aldursflokkamot'), ev('4x100m boðhlaup', '14 ára', 'bod'), anna, 0) === null, '5. gr.: 4x100 m boðhlaup upp fyrir sig leyft');
+  ok(entryProblem(meet('heradsmot'), ev('Langstökk', 'Fullorðnir'), anna, 0) === null, '5. gr.: 13 ára á héraðsmóti');
+  ok(entryProblem(meet('heradsmot'), ev('Langstökk', 'Fullorðnir'), { ...anna, birth_year: 2015 }, 0) !== null, '5. gr.: 12 ára ekki á héraðsmóti');
+  ok(/4\. gr/.test(entryProblem(meet('heradsmot'), ev('Langstökk', 'Fullorðnir'), anna, 6) ?? ''), '4. gr.: sjöunda grein stöðvuð');
+  ok(entryProblem(meet('heradsmot'), ev('4x100m boðhlaup', 'Fullorðnir', 'bod'), anna, 6) === null, '4. gr.: boðhlaup auk 6 greina');
+  ok(entryProblem(meet('unglingamot'), ev('Langstökk', '15 ára'), { ...anna, birth_year: 2012 }, 9) === null, '4. gr.: engar hömlur á unglingamóti');
+  const gestur = { name: 'Gestur', birth_year: 1990, club_id: null };
+  ok(entryProblem(meet('heradsmot'), ev('5000m', 'Fullorðnir', 'hlaup', 'kk'), gestur, 0) === null, '6. gr.: gestir í Jónshlaupi');
+  ok(/6\. gr/.test(entryProblem(meet('heradsmot'), ev('1500m', 'Fullorðnir', 'hlaup', 'kk'), gestur, 0) ?? ''), '6. gr.: gestir annars ekki án samþykkis');
+  ok(entryProblem(meet('heradsmot', 0, { guests_allowed: 1 }), ev('1500m', 'Fullorðnir', 'hlaup', 'kk'), gestur, 0) === null, '6. gr.: stjórn leyfir gesti');
+  // 8. gr.: félög jöfn að stigum raðast eftir fjölda sigurvegara
+  const evs = [1, 2, 3].map((id) => ({ id, kind: 'kast', scoring: 1, day: '', time: '', sort: id, round: 'Úrslit', name: 'Kúluvarp', spec: '', gender: 'kk', category: String(id) }) as MeetEvent);
+  const ath = new Map<number, MeetAthlete>([[1, { id: 1, club_id: 10 } as MeetAthlete], [2, { id: 2, club_id: 20 } as MeetAthlete], [3, { id: 3, club_id: 20 } as MeetAthlete]]);
+  const e = (id: number, ev: number, a: number, r: string): MeetEntry => ({ id, event_id: ev, athlete_id: a, relay_name: '', heat: 1, lane: null, ord: id, result: r, status: '', wind: '', reaction: '', flag: '', attempts: JSON.stringify([{ r }]), heights: '{}' });
+  // Félag 10: 1. sæti í grein 1 og 2 (12 stig). Félag 20: 2. og 2. sæti, og 1. + 2. sæti í grein 3 (5+5+... ) – stillt þannig að jafnt verði
+  const by = new Map<number, MeetEntry[]>([
+    [1, [e(1, 1, 1, '10'), e(2, 1, 2, '9')]],
+    [2, [e(3, 2, 1, '10'), e(4, 2, 2, '9')]],
+    [3, [e(5, 3, 3, '10'), e(6, 3, 1, '5')]],
+  ]);
+  // Félag 10: 6 + 6 + 5 = 17, 2 sigrar. Félag 20: 5 + 5 + 6 = 16 → breyta stigum svo jafnt verði
+  const t = teamScores(evs, by, ath, { points: [6, 5], relayFactor: 1, maxEvents: null, guestsScore: false }, [10, 20]);
+  eq(t.rows.map((r) => [r.club_id, r.total, r.wins]), [[10, 17, 2], [20, 16, 1]], 'stig og sigrar');
+  const t2 = teamScores(evs, by, ath, { points: [6, 6], relayFactor: 1, maxEvents: null, guestsScore: false }, [20, 10]);
+  eq(t2.rows.map((r) => [r.club_id, r.total, r.wins]), [[10, 18, 2], [20, 18, 1]], '8. gr.: jöfn stig, fleiri sigurvegarar ofar');
 }
 console.log(fails ? `${fails} próf féllu` : 'Öll mótakerfispróf stóðust');
 process.exit(fails ? 1 : 0);

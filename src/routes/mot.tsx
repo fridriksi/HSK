@@ -11,7 +11,7 @@ import {
 import { parseRoster, rosterToMeet } from '../meet-roster';
 import {
   type DbEntry, type Meet, type Official, EVENT_STATUS, MEET_KINDS, MEET_STATUS, getMeet, logMeet, meetData, officialByToken, officialEvents,
-  randomToken, relayClub, rulesOf,
+  randomToken, relayClub, rulesOf, REGLUGERD, regEvents, entryProblem, awardsTopAthletes,
 } from '../mot-data';
 import { EntryForm, addToEvent, saveEventForm } from '../views/mot-entry';
 import { EventResults, TeamTableView } from '../views/mot-results';
@@ -43,6 +43,30 @@ const Tabs = ({ m, on }: { m: Meet; on: string }) => (
       <a href={`/stjorn/mot/${m.id}${p}`} class={on === p ? 'on' : ''} aria-current={on === p ? 'page' : undefined}>{l}</a>)}
   </nav>
 );
+
+/** Skráir keppanda í greinar en sleppir þeim sem brjóta gegn reglugerð (4.–6. gr.); skilar ástæðunum */
+async function addChecked(db: D1Database, m: Meet, athleteId: number, a: { name: string; birth_year: number | null; club_id: number | null }, eventIds: number[]) {
+  const events = new Map((await all<MeetEvent>(db, 'SELECT * FROM meet_events WHERE meet_id = ?', m.id)).map((e) => [e.id, e]));
+  const mine = await all<{ event_id: number }>(db, 'SELECT event_id FROM meet_entries WHERE athlete_id = ?', athleteId);
+  const already = new Set(mine.map((r) => r.event_id));
+  let count = mine.filter((r) => events.get(r.event_id)?.kind !== 'bod').length;
+  const problems: string[] = [];
+  for (const eid of eventIds) {
+    const ev = events.get(eid);
+    if (!ev || already.has(eid)) continue;
+    const p = entryProblem(m, ev, a, count);
+    if (p) { problems.push(`${eventTitleIs(ev)}: ${p}`); continue; }
+    await addToEvent(db, eid, athleteId);
+    already.add(eid);
+    if (ev.kind !== 'bod') count++;
+  }
+  return problems;
+}
+
+/** Skráningar sem reglugerðin leyfir ekki og var því sleppt */
+const Athugid = ({ q }: { q?: string }) => q ? (
+  <div class="flash err mot-athugid"><p>Eftirfarandi var ekki skráð:</p><ul>{q.split('\n').map((x) => <li>{x}</li>)}</ul></div>
+) : null;
 
 export function registerMot(app: Hono<AppEnv>, page: PageFn) {
   const guard: MiddlewareHandler<AppEnv> = async (c, next) => (await motAccess(c.env, c.get('user') ?? null)) ? next() : c.notFound();
@@ -122,15 +146,17 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const name = str(f, 'name');
     const start = str(f, 'start_date', 10);
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return c.redirect('/stjorn/mot');
-    const kind = MEET_KINDS[str(f, 'kind')] ?? MEET_KINDS.annad;
+    const kindKey = MEET_KINDS[str(f, 'kind')] ? str(f, 'kind') : 'annad';
+    const kind = MEET_KINDS[kindKey];
     const indoor = f.get('indoor') === '1';
     const base = slugify(`${name} ${start.slice(0, 4)}`) || 'mot';
     let slug = base;
     for (let i = 2; await one(c.env.DB, 'SELECT id FROM meets WHERE slug = ?', slug); i++) slug = `${base}-${i}`;
     const end = str(f, 'end_date', 10);
-    const r = await run(c.env.DB, `INSERT INTO meets (slug, name, location, start_date, end_date, indoor, scoring, attempts, max_events, guests_allowed, notes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, slug, name, str(f, 'location'), start, /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : start, indoor ? 1 : 0,
-      kind.scoring, kind.attempts, indoor ? null : kind.maxEvents, kind.guests, `Flokkar: ${kind.categories}`, c.get('user')!.id);
+    const cats = kindKey === 'unglingamot' && indoor ? '15 ára, 16-17 ára, 18-22 ára' : kind.categories;
+    const r = await run(c.env.DB, `INSERT INTO meets (slug, name, location, start_date, end_date, indoor, scoring, attempts, max_events, guests_allowed, notes, kind, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, slug, name, str(f, 'location'), start, /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : start, indoor ? 1 : 0,
+      kind.scoring, kind.attempts, kind.maxEvents, kind.guests, `Flokkar: ${cats}`, kindKey, c.get('user')!.id);
     const id = Number(r.meta.last_row_id);
     await logMeet(c.env.DB, id, null, userName(c), 'stofnaði mót', name);
     return c.redirect(`/stjorn/mot/${id}?m=vistad`);
@@ -178,6 +204,16 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
             </table></div>
           </section>
         ))}
+        {(REGLUGERD[m.kind] ?? []).some((v) => v.indoor === !!m.indoor) && (
+          <form method="post" action={`/stjorn/mot/${m.id}/reglugerd`} class="panel mot-reg">
+            <h2>Greinar samkvæmt reglugerð</h2>
+            <p class="help">Setur inn greinar og flokka {MEET_KINDS[m.kind]?.label.replace(/ \(.*\)$/, '').toLowerCase()}s eins og þeim er lýst í 2. og 3. gr. reglugerðar um héraðsmót HSK í frjálsíþróttum. Greinar sem eru þegar til bætast ekki við aftur. Tíma og dag hverrar greinar má síðan stilla.</p>
+            <div class="mot-row">
+              <label>Útgáfa<select name="variant">{REGLUGERD[m.kind].filter((v) => v.indoor === !!m.indoor).map((v) => <option value={v.key}>{v.label} ({regEvents(v).length} greinar)</option>)}</select></label>
+              <button class="btn">Setja inn greinar</button>
+            </div>
+          </form>
+        )}
         <details class="panel" open={d.events.length === 0}>
           <summary><strong>Bæta við greinum</strong></summary>
           <form method="post" action={`/stjorn/mot/${m.id}/greinar`} class="mot-add-events">
@@ -220,23 +256,42 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const cats = str(f, 'categories', 500).split(',').map((s) => s.trim()).filter(Boolean);
     const day = str(f, 'day', 10), time = str(f, 'time', 5);
     const attempts = Math.min(6, Math.max(1, Number(f.get('attempts')) || m.attempts));
+    const list: { name: string; gender: Gender; category: string }[] = [];
+    for (const n of names) for (const cat of cats.length ? cats : ['Fullorðnir']) for (const gender of genders) list.push({ name: n, gender, category: cat });
+    const n = await insertEvents(c, m, list, day, time, attempts);
+    await logMeet(c.env.DB, m.id, null, userName(c), 'bætti við greinum', `${n} greinar`);
+    return c.redirect(`/stjorn/mot/${m.id}?m=vistad`);
+  });
+
+  /** Greinar samkvæmt 2. og 3. gr. reglugerðar um héraðsmót HSK í frjálsíþróttum */
+  app.post('/mot/:id{[0-9]+}/reglugerd', async (c) => {
+    const m = await loadMeet(c);
+    if (!m || !canManage(c)) return c.notFound();
+    const f = await c.req.formData();
+    const v = (REGLUGERD[m.kind] ?? []).find((x) => x.key === str(f, 'variant'));
+    if (!v) return c.redirect(`/stjorn/mot/${m.id}`);
+    const existing = new Set((await all<{ k: string }>(c.env.DB, `SELECT name || '|' || gender || '|' || category AS k FROM meet_events WHERE meet_id = ?`, m.id)).map((r) => r.k));
+    const list = regEvents(v).filter((e) => !existing.has(`${e.name}|${e.gender}|${e.category}`));
+    const n = await insertEvents(c, m, list, m.start_date, '', m.attempts);
+    await logMeet(c.env.DB, m.id, null, userName(c), 'bætti við greinum samkvæmt reglugerð', `${v.label}: ${n} greinar`);
+    return c.redirect(`/stjorn/mot/${m.id}?m=vistad`);
+  });
+
+  async function insertEvents(c: Context<AppEnv>, m: Meet, list: { name: string; gender: Gender; category: string }[], day: string, time: string, attempts: number) {
     const maxSort = (await one<{ s: number }>(c.env.DB, 'SELECT coalesce(max(sort), 0) AS s FROM meet_events WHERE meet_id = ?', m.id))?.s ?? 0;
     const stmts: D1PreparedStatement[] = [];
     let sort = maxSort;
-    for (const n of names) {
-      const g = CATALOGUE.find((x) => x.name === n);
+    for (const e of list) {
+      const g = CATALOGUE.find((x) => x.name === e.name);
       if (!g) continue;
-      for (const cat of cats.length ? cats : ['Fullorðnir']) for (const gender of genders) {
-        const senior = /^(fullorðnir|senior)$/i.test(cat);
-        stmts.push(c.env.DB.prepare(`INSERT INTO meet_events (meet_id, code, name, name_en, kind, spec, gender, category, day, time, attempts, wind, scoring, sort)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(m.id, defaultCode(g.name, gender, cat), g.name, g.en, g.kind, senior ? g.spec?.[gender] ?? '' : '',
-          gender, cat, day, time, g.kind === 'stokk' || g.kind === 'kast' ? attempts : 0, g.wind && !m.indoor ? 1 : 0, m.scoring, ++sort));
-      }
+      const senior = /^(fullorðnir|senior)$/i.test(e.category);
+      stmts.push(c.env.DB.prepare(`INSERT INTO meet_events (meet_id, code, name, name_en, kind, spec, gender, category, day, time, attempts, wind, scoring, sort)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(m.id, defaultCode(g.name, e.gender, e.category), g.name, g.en, g.kind, senior ? g.spec?.[e.gender] ?? '' : '',
+        e.gender, e.category, day, time, g.kind === 'stokk' || g.kind === 'kast' ? attempts : 0, g.wind && !m.indoor ? 1 : 0, m.scoring, ++sort));
     }
     if (stmts.length) await c.env.DB.batch(stmts);
-    await logMeet(c.env.DB, m.id, null, userName(c), 'bætti við greinum', `${stmts.length} greinar`);
-    return c.redirect(`/stjorn/mot/${m.id}?m=vistad`);
-  });
+    return stmts.length;
+  }
 
   // ---------- Ein grein: stillingar og skráning árangurs ----------
   app.get('/mot/:id{[0-9]+}/grein/:eid{[0-9]+}', async (c) => {
@@ -253,6 +308,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
       <>
         <p><a href={`/stjorn/mot/${m.id}`}>← {m.name}</a></p>
         {c.req.query('vistad') != null && <p class="flash ok">Vistað. {c.req.query('vistad')} línur breyttust.</p>}
+        <Athugid q={c.req.query('athugid')} />
         <EntryForm ev={ev} entries={entries} athletes={new Map(d.athletes.map((a) => [a.id, a]))} clubs={clubs} action={`/stjorn/mot/${m.id}/grein/${ev.id}`} outdoor={outdoor(m)} addable={ev.kind === 'bod' ? undefined : addable} />
         {(ev.kind === 'hlaup' || ev.kind === 'bod') && entries.length > 0 && (
           <form method="post" action={`/stjorn/mot/${m.id}/grein/${ev.id}/ridlar`} class="panel mot-inline">
@@ -374,6 +430,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         <p><a href="/stjorn/mot">← Öll mót</a></p>
         <div class="title-row"><h1>{m.name}</h1><span class="muted">{meetDates(m)} · {m.location}</span></div>
         {manage && <Tabs m={m} on="/keppendur" />}
+        <Athugid q={c.req.query('athugid')} />
         {!manage && (regOpen(m)
           ? <p class="flash ok">Skráning er opin{m.reg_deadline ? ` til og með ${dateLong(m.reg_deadline)}` : ''}. Þú skráir keppendur {clubName.get(u.club_id ?? 0) ?? 'þíns félags'}.</p>
           : <p class="flash">Skráning er lokuð. Hafðu samband við mótsstjóra ef breyta þarf skráningu.</p>)}
@@ -440,10 +497,11 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const existing = await one<{ id: number }>(db, 'SELECT id FROM meet_athletes WHERE meet_id = ? AND lower(name) = lower(?) AND coalesce(birth_year, 0) = coalesce(?, 0)', m.id, a.name, a.birth_year);
     const id = existing?.id ?? Number((await run(db, `INSERT INTO meet_athletes (meet_id, name, birth_year, gender, club_id, club_name, team, bib, guest, registered_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       m.id, a.name, a.birth_year, a.gender, a.club_id, a.club_name, a.team, a.bib, a.club_id == null ? 1 : 0, c.get('user')!.id)).meta.last_row_id);
-    const valid = new Set((await all<{ id: number }>(db, 'SELECT id FROM meet_events WHERE meet_id = ?', m.id)).map((r) => r.id));
-    for (const e of eventIds) if (valid.has(e)) await addToEvent(db, e, id);
-    return id;
+    const problems = await addChecked(db, m, id, a, eventIds);
+    return { id, problems };
   }
+
+  const warn = (problems: string[]) => problems.length ? `athugid=${encodeURIComponent(problems.slice(0, 8).join('\n'))}` : '';
 
   app.post('/mot/:id{[0-9]+}/keppendur', async (c) => {
     const m = await loadMeet(c);
@@ -457,10 +515,11 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const gender: Gender = str(f, 'gender') === 'kvk' ? 'kvk' : 'kk';
     const club = manage ? num(f.get('club_id')) : u.club_id;
     const yr = num(f.get('birth_year'));
-    await addAthlete(c, m, { name, birth_year: yr && yr > 1900 && yr < 2100 ? yr : null, gender, club_id: club, club_name: club == null ? str(f, 'club_name', 80) : '', team: manage ? str(f, 'team', 80) : '', bib: manage ? str(f, 'bib', 10) : '' },
+    const { problems } = await addAthlete(c, m, { name, birth_year: yr && yr > 1900 && yr < 2100 ? yr : null, gender, club_id: club, club_name: club == null ? str(f, 'club_name', 80) : '', team: manage ? str(f, 'team', 80) : '', bib: manage ? str(f, 'bib', 10) : '' },
       f.getAll(`ev_${gender}`).map(Number));
     await logMeet(c.env.DB, m.id, null, userName(c), 'skráði keppanda', name);
-    return c.redirect(`/stjorn/mot/${m.id}/keppendur${manage && club != null ? `?felag=${club}` : ''}#skra`);
+    const q = [manage && club != null ? `felag=${club}` : '', warn(problems)].filter(Boolean).join('&');
+    return c.redirect(`/stjorn/mot/${m.id}/keppendur${q ? `?${q}` : ''}#skra`);
   });
 
   app.post('/mot/:id{[0-9]+}/keppendur/csv', async (c) => {
@@ -475,6 +534,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const sep = (text.split('\n')[0].match(/;/g)?.length ?? 0) >= (text.split('\n')[0].match(/,/g)?.length ?? 0) ? ';' : ',';
     const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
     let n = 0;
+    const problems: string[] = [];
     for (const line of text.split(/\r?\n/)) {
       const cols = line.split(sep).map((x) => x.trim().replace(/^"|"$/g, ''));
       if (!cols[0] || /^nafn$/i.test(cols[0])) continue;
@@ -484,11 +544,12 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
       let club = manage ? null : c.get('user')!.club_id;
       if (manage && cols[4]) club = d.clubs.find((x) => norm(x.name) === norm(cols[4]))?.id ?? null;
       const yr = num(cols[1]);
-      await addAthlete(c, m, { name: cols[0].slice(0, 120), birth_year: yr && yr > 1900 ? yr : null, gender, club_id: club, club_name: club == null ? (cols[4] ?? '') : '', team: '', bib: '' }, evIds);
+      const r = await addAthlete(c, m, { name: cols[0].slice(0, 120), birth_year: yr && yr > 1900 ? yr : null, gender, club_id: club, club_name: club == null ? (cols[4] ?? '') : '', team: '', bib: '' }, evIds);
+      problems.push(...r.problems);
       n++;
     }
     await logMeet(c.env.DB, m.id, null, userName(c), 'las inn keppendur úr CSV', `${n} keppendur`);
-    return c.redirect(`/stjorn/mot/${m.id}/keppendur?m=vistad`);
+    return c.redirect(`/stjorn/mot/${m.id}/keppendur?m=vistad${problems.length ? `&${warn(problems)}` : ''}`);
   });
 
   app.post('/mot/:id{[0-9]+}/keppendur/:aid{[0-9]+}/eyda', async (c) => {
@@ -635,6 +696,8 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
             <label>Síðasti dagur<input type="date" name="end_date" value={m.end_date} /></label>
             <label>Skráningarfrestur félaga<input type="date" name="reg_deadline" value={m.reg_deadline} /></label>
           </div>
+          <label>Tegund móts<select name="kind">{Object.entries(MEET_KINDS).map(([k, v]) => <option value={k} selected={m.kind === k}>{v.label}</option>)}</select></label>
+          <p class="help">Tegundin ræður reglum úr reglugerð um héraðsmót HSK í frjálsíþróttum: aldursflokkum (5. gr.), gestum (6. gr.) og sérverðlaunum (9. gr.).</p>
           <label>Staða<select name="status">{Object.entries(MEET_STATUS).map(([k, v]) => <option value={k} selected={m.status === k}>{v}</option>)}</select></label>
           <p class="help">„Skráning opin“: formenn aðildarfélaga sjá mótið í vefumsjón og skrá keppendur síns félags fram að fresti.</p>
           <label class="check"><input type="checkbox" name="indoor" value="1" checked={!!m.indoor} /> Innanhúss</label>
@@ -646,7 +709,9 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
             <label>Margfaldari í boðhlaupi<input name="relay_factor" value={String(m.relay_factor)} inputmode="decimal" size={4} /></label>
             <label>Hámark greina á keppanda<input name="max_events" value={m.max_events ?? ''} inputmode="numeric" size={4} placeholder="ekkert" /></label>
           </div>
-          <p class="help">Sjálfgefið 6–5–4–3–2–1 eins og í Roster og Þór. Jöfn sæti deila stigunum. Keppendur utan HSK (gestir) fá ekki stig og stig færast niður. Hámark greina: á Héraðsmóti utanhúss safnar keppandi stigum í mest 6 greinum utan boðhlaups.</p>
+          <p class="help">Sjálfgefið 6–5–4–3–2–1 eins og í Roster og Þór. Jöfn sæti deila stigunum. Keppendur utan HSK (gestir) fá ekki stig og stig færast niður. Hámark greina: á héraðsmóti fullorðinna er heimilt að keppa í 6 greinum auk boðhlaups (4. gr.); skráning í fleiri greinar er stöðvuð.</p>
+          <label class="check"><input type="checkbox" name="guests_allowed" value="1" checked={!!m.guests_allowed} /> Gestir utan HSK leyfðir í öllum greinum</label>
+          <p class="help">Samkvæmt 6. gr. eru gestir aðeins heimilir í 5000 m hlaupi karla á héraðsmóti utanhúss (Jónshlaupi). Önnur gestaþátttaka er háð samþykki stjórnar frjálsíþróttaráðs HSK. Gestir fá aldrei stig.</p>
           <label>Sjálfgefinn fjöldi tilrauna<input type="number" name="attempts" value={m.attempts} min={1} max={6} /></label>
           <label>Athugasemdir<textarea name="notes" rows={3}>{m.notes}</textarea></label>
           <button class="btn">Vista</button>
@@ -666,10 +731,11 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const date = (k: string) => { const v = str(f, k, 10); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
     const status = Object.keys(MEET_STATUS).includes(str(f, 'status')) ? str(f, 'status') : m.status;
     await run(c.env.DB, `UPDATE meets SET name = ?, location = ?, start_date = ?, end_date = ?, reg_deadline = ?, status = ?, indoor = ?, published = ?, scoring = ?, points = ?,
-      relay_factor = ?, max_events = ?, attempts = ?, notes = ?, updated_at = datetime('now') WHERE id = ?`,
+      relay_factor = ?, max_events = ?, attempts = ?, notes = ?, kind = ?, guests_allowed = ?, updated_at = datetime('now') WHERE id = ?`,
       str(f, 'name') || m.name, str(f, 'location'), date('start_date') || m.start_date, date('end_date') || date('start_date') || m.end_date, date('reg_deadline'), status,
       f.get('indoor') === '1' ? 1 : 0, f.get('published') === '1' ? 1 : 0, f.get('scoring') === '1' ? 1 : 0, str(f, 'points', 60) || '6,5,4,3,2,1',
-      Number(String(f.get('relay_factor') ?? '1').replace(',', '.')) || 1, num(f.get('max_events')), Math.min(6, Math.max(1, Number(f.get('attempts')) || 6)), str(f, 'notes', 2000), m.id);
+      Number(String(f.get('relay_factor') ?? '1').replace(',', '.')) || 1, num(f.get('max_events')), Math.min(6, Math.max(1, Number(f.get('attempts')) || 6)), str(f, 'notes', 2000),
+      MEET_KINDS[str(f, 'kind')] ? str(f, 'kind') : m.kind, f.get('guests_allowed') === '1' ? 1 : 0, m.id);
     await logMeet(c.env.DB, m.id, null, userName(c), 'breytti stillingum');
     return c.redirect(`/stjorn/mot/${m.id}/stillingar?m=vistad`);
   });
@@ -723,13 +789,15 @@ export async function saveEvent(c: Context<AppEnv>, m: Meet, eventId: number, wh
   const f = await c.req.formData();
   const entries = await all<DbEntry>(db, 'SELECT * FROM meet_entries WHERE event_id = ?', ev.id);
   const n = await saveEventForm(db, ev, entries, f, who);
+  let problems: string[] = [];
   if (f.get('do') === 'add') {
     const aid = Number(f.get('add_athlete'));
-    if (aid && await one(db, 'SELECT id FROM meet_athletes WHERE id = ? AND meet_id = ?', aid, m.id)) await addToEvent(db, ev.id, aid);
+    const a = aid ? await one<MeetAthlete>(db, 'SELECT * FROM meet_athletes WHERE id = ? AND meet_id = ?', aid, m.id) : null;
+    if (a) problems = await addChecked(db, m, a.id, a, [ev.id]);
   }
   if (n) await logMeet(db, m.id, ev.id, who, `skráði árangur í ${ev.code || eventTitleIs(ev)}`, `${n} línur`);
-  if (c.req.header('x-mot-fetch') === '1') return c.json({ ok: true, changed: n });
-  return c.redirect(`${back}?vistad=${n}`);
+  if (c.req.header('x-mot-fetch') === '1') return c.json({ ok: true, changed: n, problems });
+  return c.redirect(`${back}?vistad=${n}${problems.length ? `&athugid=${encodeURIComponent(problems.join('\n'))}` : ''}`);
 }
 
 /** Greinastjórar: skráning án innskráningar með tímabundnum tengli (utan /stjorn) */
@@ -766,6 +834,7 @@ export function registerMotOfficials(app: Hono<AppEnv>) {
     const html = (<>
       <p><a href={`/motaskraning/${x.o.token}`}>← Greinar</a></p>
       {c.req.query('vistad') != null && <p class="flash ok">Vistað.</p>}
+      <Athugid q={c.req.query('athugid')} />
       <EntryForm ev={ev} entries={d.entries.filter((e) => e.event_id === ev.id)} athletes={new Map(d.athletes.map((a) => [a.id, a]))} clubs={new Map(d.clubs.map((y) => [y.id, y.name]))}
         action={`/motaskraning/${x.o.token}/${ev.id}`} outdoor={!x.m.indoor} />
     </>);

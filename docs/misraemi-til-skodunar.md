@@ -65,3 +65,14 @@ Fundið þegar mótakerfi HSK var prófað gegn stigatöflum („Team results“
 - [ ] **Unglingamót innanhúss 2026: tvær greinar með sama kóða „SPMU18“.** Kúluvarp 15 ára (4 kg) og kúluvarp U18 (5 kg) fengu sama kóða. Í stigatöflunni er aðeins einn dálkur SPMU18, svo U18-greinin virðist ekki talin: Íþrf. Dímon missir 10 stig og Umf. Selfoss 5. Í stigatöflunni er heldur enginn dálkur fyrir kúluvarp 15 ára pilta. Staðfesta þarf hvort lokastaðan (Selfoss 246,5, Dímon 57,5) sé rétt.
 - [ ] **Aldursflokkamót innanhúss 2026: tvær greinar með sama kóða „WLJ_12“.** Hástökk og langstökk stúlkna 12 ára. Báðar eru í stigatöflunni, en kóðarnir ættu að vera ólíkir.
 - [ ] **Aldursflokkamót innanhúss 2026, hástökk stúlkna 11 ára.** Tvær úr Umf. Biskupstungna urðu jafnar í 3. sæti. Samkvæmt reglunni fá þær (4 + 3) / 2 = 3,5 stig hvor (7 alls) og Selfoss 9 stig. Roster gefur Biskupstungum 7,5 og Selfossi 8,5. Ekki er ljóst hvaða regla Roster notar hér.
+
+## Mót 2026 og reglugerð um héraðsmót HSK í frjálsíþróttum
+
+Borið saman við reglugerðina á gamla vefnum (samþykkt 2010, síðast breytt á aðalfundi frjálsíþróttaráðs 2018). Mótakerfið getur sett inn greinar eftir reglugerðinni, en mót eru ekki bundin við þær. Staðfesta þarf hvort reglugerðinni hafi verið breytt síðar eða hvort mótin víki frá henni viljandi:
+
+- [ ] **Héraðsmót innanhúss 2026.** Keppt var í 60 m, 60 m grind, hástökki, langstökki, stangarstökki og kúluvarpi. Samkvæmt 2. gr. a (aukin aðstaða, einn dagur) á að keppa í 800 m hlaupi en ekki stangarstökki. Stangarstökk er aðeins í tveggja daga útgáfunni, og þar bætast líka við þrístökk, 200 m og 4x200 m boðhlaup.
+- [ ] **Unglingamót innanhúss 2026: aldursflokkar.** Keppt var í flokkunum 15 ára, U18, U20 og U23. Samkvæmt 2. gr. b eru flokkarnir 15 ára, 16–17 ára og 18–22 ára. Skiptingin hefur áhrif á stigakeppnina, því fleiri flokkar þýða fleiri greinar sem gefa stig.
+- [ ] **Unglingamót innanhúss 2026: greinar.** Ekki var keppt í 800 m hlaupi, sem á að vera í öllum flokkum samkvæmt 2. gr. b.
+- [ ] **Aldursflokkamót innanhúss 2026.** Ekki var keppt í 600 m hlaupi, sem á að vera í öllum flokkum samkvæmt 2. gr. c. 60 m grindahlaup pilta 12 ára vantaði líka.
+- [ ] **Reglugerðin, 3. gr. b, unglingamót utanhúss.** Piltar 18–19 ára eiga að keppa í „100 m gr. hlaupi“, en piltar 20–22 ára í 110 m. Er það rétt, eða á að standa 110 m grindahlaup? Mótakerfið fylgir textanum eins og hann er.
+- [ ] **Reglugerðin, 9. gr.** Ekki kemur fram hvernig stigahæsta kona og stigahæsti karl á héraðsmóti utanhúss eru fundin. Mótakerfið leggur saman stig hvers keppanda úr greinum hans.
