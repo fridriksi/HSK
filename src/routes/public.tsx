@@ -5,7 +5,7 @@ import {
   fmtNum,
 } from '../lib';
 import {
-  Layout, PageHead, SectionTabs, NewsCard, EventItem, ResultItem, DateBox, Pager, Prose,
+  Layout, PageHead, SectionTabs, NewsCard, EventItem, ResultItem, DateBox, Pager, Prose, Phone, Email,
   type MenuItem, type SiteChrome, type NewsRow, type EventRow,
 } from '../views/site';
 import { Icon } from '../views/icons';
@@ -738,8 +738,7 @@ const BoardCards = ({ members }: { members: BoardMember[] }) => (
         <span class="board-role-tag">{m.role}</span>
         <strong>{m.name}</strong>
         {m.address && <span>{m.address}</span>}
-        {m.phone && <a href={'tel:' + m.phone.split('/')[0].replace(/[^\d+]/g, '')}>s. {m.phone}</a>}
-        {m.email && <a href={'mailto:' + m.email}>{m.email}</a>}
+        {(m.phone || m.email) && <span class="contact-lines"><Phone value={m.phone} /><Email value={m.email} /></span>}
       </li>
     ))}
   </ul>
@@ -780,8 +779,8 @@ app.get('/felag/:slug', async (c) => {
           <dl class="facts-list">
             {f.sports && <div><dt>Íþróttagreinar</dt><dd>{f.sports}</dd></div>}
             {f.area && <div><dt>Sveitarfélag</dt><dd>{f.area}</dd></div>}
-            {f.email && <div><dt>Netfang</dt><dd><a href={'mailto:' + f.email}>{f.email}</a></dd></div>}
-            {f.phone && <div><dt>Sími</dt><dd>{f.phone}</dd></div>}
+            {f.email && <div><dt>Netfang</dt><dd><Email value={f.email} plain /></dd></div>}
+            {f.phone && <div><dt>Sími</dt><dd class="contact-lines"><Phone value={f.phone} plain /></dd></div>}
             {f.website && <div><dt>Vefur</dt><dd><a href={f.website} rel="noopener">{f.website.replace(/^https?:\/\//, '')}</a></dd></div>}
             {f.kennitala && <div><dt>Kennitala</dt><dd>{f.kennitala}</dd></div>}
             {(f.facebook || f.instagram || f.tiktok || f.youtube) && (
@@ -1438,8 +1437,8 @@ app.get('/*', async (c) => {
           <ul class="office-cards">
             <li><Icon name="pin" /><span class="oc-lbl">Heimilisfang</span><strong>{address}</strong>
               <a href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address)} rel="noopener">Sjá á korti</a></li>
-            <li><Icon name="phone" /><span class="oc-lbl">Sími</span><a class="oc-big" href={'tel:' + phone.replace(/[^\d+]/g, '')}>{phone}</a></li>
-            <li><Icon name="mail" /><span class="oc-lbl">Netfang</span><a class="oc-big" href={'mailto:' + email}>{email}</a></li>
+            <li><Icon name="phone" /><span class="oc-lbl">Sími</span><Phone value={phone} plain class="oc-big" /></li>
+            <li><Icon name="mail" /><span class="oc-lbl">Netfang</span><Email value={email} plain class="oc-big" /></li>
             {hours && <li><Icon name="clock" /><span class="oc-lbl">Opnunartími</span>{hours.split('\n').map((l) => <span>{l}</span>)}</li>}
           </ul>
           {staff.length > 0 && <section class="club-board" aria-labelledby="starfsfolk-h"><h2 id="starfsfolk-h">Starfsfólk</h2><BoardList members={staff} /></section>}

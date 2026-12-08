@@ -278,6 +278,7 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 | Flipar | `nav.subtabs` með `a.on` | |
 | Síuflögur | `nav.chips` | |
 | Stöðumerki | `.pill` (`.published`, `.pending`, `.rejected`, `.off`) | |
+| Sími og netfang | `<Phone value=… />` og `<Email value=… />` úr `src/views/site.tsx` (`a.contact-link`) | alltaf tengill (`tel:` / `mailto:`), blár, feitletraður, undirstrikaður við hover. Með tákni í spjöldum og listum; `plain` þegar fyrirsögnin „Sími“ eða „Netfang“ stendur við. Númer birtast sem *482 1189* (`phoneList()`), aldrei með „s.“ framan við. Fleiri númer hvert í sinni línu. |
 | Tegund síðu fyrir ofan heiti | `PageHead` með `kicker` (`p.kind-tag.page-kicker`) | *Mót* gult (`kickerMot`), annars hvítt með bláum texta: *Viðburður*, *Frétt*, *Grein*, *Úrslit*, *Keppandi*, *Aðildarfélag*, *Myndaalbúm* |
 | Talning í valmynd | `.badge` | |
 | Skilaboð eftir aðgerð | `.flash.ok` / `.flash.err` | |

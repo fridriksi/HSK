@@ -652,8 +652,14 @@ details.record[open] { padding-bottom: 12px; }
 .office-cards li > svg { width: 26px; height: 26px; color: var(--blue); margin-bottom: 6px; }
 .office-cards .oc-lbl { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .office-cards strong { font-size: 1.05rem; }
-.office-cards .oc-big { font-size: 1.3rem; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
-.office-cards .oc-big:hover { text-decoration: underline; }
+.office-cards .contact-link.oc-big { font-size: 1.3rem; font-weight: 700; }
+
+/* Sími og netfang (Phone/Email í site.tsx): alltaf tengill, blár, feitletraður, undirstrikaður við hover */
+.contact-link { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
+.contact-link:hover { text-decoration: underline; }
+.contact-link .icon { width: 16px; height: 16px; flex: none; margin: 0; }
+.contact-lines { display: grid; gap: 4px; justify-items: start; margin-top: 4px; }
+dd.contact-lines { margin-top: 2px; }
 
 /* Úrslit sem lesin voru úr skjölum (Word, Excel, PDF) */
 .urslit { margin-top: 8px; }

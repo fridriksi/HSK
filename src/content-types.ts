@@ -200,7 +200,7 @@ export const contentTypes: ContentType[] = [
       { name: 'area', label: 'Svæði / sveitarfélag', type: 'multiselect', options: areaOptions, help: 'Hakaðu við öll sveitarfélög sem félagið starfar í.' },
       { name: 'kennitala', label: 'Kennitala félags', type: 'text', help: 'T.d. 650981-0499' },
       { name: 'email', label: 'Netfang félags', type: 'email' },
-      { name: 'phone', label: 'Sími', type: 'text' },
+      { name: 'phone', label: 'Sími', type: 'text', help: 'T.d. 482 1189. Fleiri númer aðskilin með „/“. Birtist alltaf sem „482 1189“ á vefnum.' },
       { name: 'website', label: 'Vefsíða', type: 'url', wide: true },
       { name: 'facebook', label: 'Facebook', type: 'url', help: 'Slóð á síðu félagsins' },
       { name: 'instagram', label: 'Instagram', type: 'url', help: 'T.d. https://www.instagram.com/felagid' },

@@ -152,7 +152,7 @@ export const Layout: FC<{
               <div>
                 <h2 class="footer-h">Hafðu samband</h2>
                 <ul class="footer-list">
-                  {chrome.contact.phone && <li><Icon name="phone" /><a href={'tel:' + chrome.contact.phone.replace(/\s/g, '')}>{chrome.contact.phone}</a></li>}
+                  {chrome.contact.phone && <li><Icon name="phone" />{phoneList(chrome.contact.phone).map((p) => <a href={'tel:' + p.tel}>{p.text}</a>)}</li>}
                   {chrome.contact.email && <li><Icon name="mail" /><a href={'mailto:' + chrome.contact.email}>{chrome.contact.email}</a></li>}
                 </ul>
               </div>
@@ -259,6 +259,25 @@ export const Pager: FC<{ page: number; hasNext: boolean; base: string }> = ({ pa
       {hasNext ? <a href={`${base}${sep}s=${page + 1}`}>Eldra<Icon name="chevronRight" /></a> : <span></span>}
     </nav>
   );
+};
+
+/** Símanúmer á einu formi: 7 stafa íslensk númer „482 1189“, +354 framan við haldið. Fleiri númer aðskilin með „/“ eða „,“. */
+export function phoneList(raw: string | null | undefined): { text: string; tel: string }[] {
+  return String(raw ?? '').split(/\s*[\/,;]\s*|\s+(?:og|eða)\s+/).map((p) => p.trim()).filter(Boolean).map((p) => {
+    const d = p.replace(/[^\d+]/g, '');
+    const local = d.replace(/^(\+|00)354/, '');
+    if (/^\d{7}$/.test(local)) return { text: (d.length > 7 ? '+354 ' : '') + local.slice(0, 3) + ' ' + local.slice(3), tel: '+354' + local };
+    return { text: p, tel: d };
+  });
+}
+
+/** Sími og netfang: alltaf tengill (tel:/mailto:), blár og feitletraður, með tákni nema `plain` (þegar fyrirsögn „Sími“ stendur við) */
+export const Phone: FC<{ value: string | null | undefined; plain?: boolean; class?: string }> = ({ value, plain, class: cls }) => (
+  <>{phoneList(value).map((p) => <a class={'contact-link' + (cls ? ' ' + cls : '')} href={'tel:' + p.tel}>{!plain && <Icon name="phone" />}{p.text}</a>)}</>
+);
+export const Email: FC<{ value: string | null | undefined; plain?: boolean; class?: string }> = ({ value, plain, class: cls }) => {
+  const e = String(value ?? '').trim();
+  return e ? <a class={'contact-link' + (cls ? ' ' + cls : '')} href={'mailto:' + e}>{!plain && <Icon name="mail" />}{e}</a> : null;
 };
 
 export const Prose: FC<{ html: string }> = ({ html }) => <div class="prose">{raw(html)}</div>;
