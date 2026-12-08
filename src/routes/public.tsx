@@ -406,7 +406,7 @@ const NewsListing = ({ data, base }: { data: Awaited<ReturnType<typeof newsList>
 // ---------- Viðburðir, mót, úrslit ----------
 
 app.get('/vidburdur/:id{[0-9]+}', async (c) => {
-  const e = await one<EventRow & { description: string; url: string; age_groups: string; organizer: string; reg_deadline: string | null; attachment: string; club_name: string | null }>(c.env.DB,
+  const e = await one<EventRow & { description: string; url: string; age_groups: string; organizer: string; reg_deadline: string | null; attachment: string; club_name: string | null; fee: number }>(c.env.DB,
     "SELECT e.*, coalesce(cm.name, cl.name) AS club_name FROM events e LEFT JOIN clubs cl ON cl.id = e.club_id LEFT JOIN committees cm ON cm.id = e.committee_id WHERE e.id = ? AND e.status = 'published'", c.req.param('id'));
   if (!e) return notFound(c);
   const results = await all<{ id: number; title: string; date: string; sport: string }>(c.env.DB, "SELECT id, title, date, sport FROM results WHERE event_id = ? AND status = 'published'", e.id);
@@ -434,6 +434,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
           {e.age_groups && <div><dt>Aldursflokkar</dt><dd>{e.age_groups}</dd></div>}
           {(e.organizer || e.club_name) && <div><dt>Mótshaldari</dt><dd>{e.organizer || e.club_name}</dd></div>}
           {e.reg_deadline && <div><dt>Skráningarfrestur</dt><dd>{dateLong(e.reg_deadline)}</dd></div>}
+          {e.fee > 0 && <div><dt>Þátttökugjald</dt><dd>{fmtNum(e.fee)} kr.</dd></div>}
         </dl>
         {e.image && <figure class="lead-img"><img src={e.image} alt="" /></figure>}
         <Prose html={e.description} />

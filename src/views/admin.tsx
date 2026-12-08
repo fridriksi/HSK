@@ -284,7 +284,7 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
       break;
     default: {
       const t = { text: 'text', date: 'date', datetime: 'datetime-local', number: 'number', url: 'url', email: 'email' }[f.type] ?? 'text';
-      input = <input id={id} name={f.name} type={t} value={v} required={f.required} />;
+      input = <input id={id} name={f.name} type={t} value={f.blankZero && (v === '0' || v === '') ? '' : v} required={f.required} {...(f.type === 'number' ? { min: '0', inputmode: 'numeric' } : {})} />;
     }
   }
   return (

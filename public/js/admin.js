@@ -844,6 +844,9 @@
       }
     }
     if (deadline) f.reg_deadline = isoDate(deadline, today);
+    // Þátttökugjald: „Þátttökugjald er 1000 kr á keppanda“, „skráningargjald 1.500 kr.“
+    const fee = text.match(/(?:þátttöku|skráningar|keppnis|móts)gjald\w*[^.\n\d]{0,40}?(\d{1,3}(?:[.\s]\d{3})+|\d+)\s*(?:kr|krónur)/i);
+    if (fee) f.fee = fee[1].replace(/\D/g, '');
 
     // Tengill: helst sá sem tengist skráningu
     const urls = text.match(/https?:\/\/[^\s<>()"]+[^\s<>()".,;:!?]/gi) || [];

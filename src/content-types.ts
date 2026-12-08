@@ -16,6 +16,8 @@ export type Field = {
   other?: string;
   /** Reitir sem aðeins starfsfólk HSK sér (ekki félagsaðgangur) */
   staffOnly?: boolean;
+  /** Talnareitur sýndur tómur þegar gildið er 0 */
+  blankZero?: boolean;
   wide?: boolean;
   /** Millifyrirsögn í forminu á undan þessum reit (og stutt skýring) */
   section?: string;
@@ -128,7 +130,8 @@ export const contentTypes: ContentType[] = [
       { name: 'age_groups', label: 'Aldursflokkar', type: 'text', help: 'T.d. 11–14 ára, fullorðnir' },
       { name: 'organizer', label: 'Mótshaldari', type: 'text' },
       { name: 'reg_deadline', label: 'Skráningarfrestur', type: 'date' },
-      { name: 'url', label: 'Tengill á skráningu eða nánari upplýsingar', type: 'url', wide: true },
+      { name: 'url', label: 'Tengill á skráningu eða nánari upplýsingar', type: 'url' },
+      { name: 'fee', label: 'Þátttökugjald (kr.)', type: 'number', blankZero: true, help: 'Gjald á hvern keppanda. Skildu eftir tómt ef ekkert gjald er.' },
       { name: 'image', label: 'Mynd', type: 'image' },
       { name: 'attachment', label: 'Boðsbréf / reglugerð (PDF)', type: 'file' },
       { name: 'description', label: 'Lýsing', type: 'richtext', wide: true },
