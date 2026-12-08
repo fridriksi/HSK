@@ -389,10 +389,11 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .h2-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 20, 80, .88) 0%, rgba(0, 20, 80, .55) 45%, rgba(0, 20, 80, 0) 80%); }
 .h2-hero-txt { position: relative; z-index: 1; width: 100%; padding-block: 40px 36px; color: #fff; }
 .h2-hero-txt > div { max-width: 680px; }
+.h2-hero-txt > div::before { content: ""; display: block; width: 48px; height: 4px; margin-bottom: 16px; border-radius: 2px; background: var(--brand-yellow); }
 .h2-hero h1 { color: #fff; font-size: clamp(1.8rem, 4.2vw, 2.9rem); margin: 0 0 10px; }
 .h2-hero p { margin: 0 0 20px; font-size: 1.1rem; opacity: .95; }
 .btn-hero { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--blue); font: 700 var(--fs-label) var(--body); padding: 9px 16px; border: 2px solid #fff; border-radius: var(--radius); text-decoration: none; cursor: pointer; }
-.btn-hero:hover { color: var(--blue-dark); background: var(--tint); }
+.btn-hero:hover { color: var(--ink); background: var(--brand-yellow); border-color: var(--brand-yellow); }
 .h2-block { padding-top: 48px; }
 .h2-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 18px; }
 .h2-head h2 { margin: 0; font-size: var(--h-section); }
@@ -445,11 +446,11 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 
 /* Mót og viðburðir í dagskrá */
 .kind-tag { justify-self: start; display: inline-block; font-size: var(--fs-xs); font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 999px; background: var(--tint); color: var(--muted); margin-bottom: 4px; }
-.kind-tag.mot { background: var(--blue); color: #fff; }
+.kind-tag.mot { background: var(--brand-yellow); color: var(--ink); }
 .is-mot .datebox { background: var(--blue); color: #fff; }
 .is-mot .datebox b { color: #fff; }
 .h2-dates .kind-tag { align-self: flex-start; margin: 2px 0 0; }
-.h2-dates a.is-mot { border-top: 3px solid var(--blue); }
+.h2-dates a.is-mot { border-top: 3px solid var(--brand-yellow); }
 .card-kind { color: var(--muted); }
 
 /* Kaflavalmynd: fliparöð undir fyrirsögn á öllum undirsíðum */
