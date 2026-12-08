@@ -231,7 +231,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
           <button type="button" data-act="dup" title="Afrita" aria-label="Afrita">${ico('copy')}</button>
           <button type="button" data-act="del" title="Eyða" aria-label="Eyða">${ico('close')}</button>
         </div>`}
-      </div>`).join('') + (disabled ? '' : '<button type="button" class="eb-add-end" data-add-end>${ico('plus')}Bæta við kubbi</button>');
+      </div>`).join('') + (disabled ? '' : `<button type="button" class="eb-add-end" data-add-end>${ico('plus')}Bæta við kubbi</button>`);
     if (selected) startEditing(selected);
   }
 

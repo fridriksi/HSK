@@ -2927,7 +2927,7 @@ app.get('/:type', async (c) => {
         <div class="title-row"><h1>{t.label}</h1><a class="btn" href={`/stjorn/${t.key}/nytt`}>{isStaff(user) ? `Skrá ${t.singular}` : `Senda inn ${t.singular}`}</a></div>
       )}
       <form method="get" class="toolbar filter-bar" role="search">
-        <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Leita" /></div>
+        <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Heiti eða texti" /></div>
         {(t.filters ?? []).map((fl) => (
           <div class="fb-field"><label for={'tb-' + fl.field}>{fl.label}</label>
             <select id={'tb-' + fl.field} name={fl.field} data-autosubmit>
