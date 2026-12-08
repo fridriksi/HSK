@@ -132,7 +132,7 @@ try {
   await visitor.fill('#s-nafn', 'Prufa Prufuson');
   await visitor.fill('#s-netfang', 'prufa@example.com');
   await visitor.selectOption('#s-aldursflokkur', 'U14');
-  await visitor.fill('#s-daemi', '5');
+  await visitor.waitForTimeout(3100); // ruslpóstvörn: formið má ekki sendast strax
   await visitor.click('button:has-text("Senda skráningu")');
   await visitor.waitForURL(/skraning=send/);
   ok(await visitor.locator('.form-ok').count() === 1, 'Skráning er móttekin á vefnum');
@@ -159,12 +159,15 @@ try {
   const fill = async (vals) => { for (const [k, v] of Object.entries(vals)) await gp.fill(`#g-${k}`, v); };
   const grant = { felag: `Umf. Prufa ${stamp}`, kennitala: '470169-1234', banki: '0152-26-1234', heimili: 'Engjavegi 1', postnumer: '800 Selfoss',
     abyrgdarmadur: 'Jón Jónsson', simi: '8991234', netfang: 'prufa@example.com', verkefni: `Leikjanámskeið ${stamp}`, lysing: 'Námskeið fyrir börn.', fjarhagsaaetlun: 'Kostnaður 200.000 kr.', upphaed: '150000', formadur: 'Anna Formannsdóttir' };
-  await fill({ ...grant, daemi: '4' });
+  await fill(grant);
   await gp.check('#g-formadur-stadfest');
+  // Ruslpóstvörn: umsókn sem berst strax eftir að formið opnaðist er stöðvuð
+  await gp.evaluate(() => { document.querySelector('input[name=opnad]').value = String(Date.now()); });
   await gp.click('button:has-text("Senda umsókn")');
-  ok(await gp.locator('.form-error:has-text("reikningsdæminu")').count() > 0, 'Rangt svar við reikningsdæmi stöðvar umsókn og innsláttur helst');
+  ok(await gp.locator('.form-error:has-text("of fljótt")').count() > 0, 'Umsókn sem er send of fljótt er stöðvuð og innsláttur helst');
+  ok(await gp.locator('#g-daemi').count() === 0, 'Ekkert reikningsdæmi í forminu');
+  await gp.waitForTimeout(3100);
   ok((await gp.inputValue('#g-felag')) === grant.felag, 'Útfylltir reitir haldast eftir villu');
-  await gp.fill('#g-daemi', '5');
   // Án staðfestingar formanns (vafrinn myndi annars stöðva sendinguna) hafnar þjónninn umsókninni
   await gp.uncheck('#g-formadur-stadfest');
   await gp.evaluate(() => document.querySelector('#g-formadur-stadfest').removeAttribute('required'));
@@ -172,7 +175,7 @@ try {
   await gp.waitForSelector('.form-error:has-text("Formaður")', { timeout: 10000 }).catch(() => {});
   ok(await gp.locator('.form-error:has-text("Formaður")').count() > 0, 'Umsókn án staðfestingar formanns er stöðvuð (9. gr.)');
   await gp.check('#g-formadur-stadfest');
-  await gp.fill('#g-daemi', '5');
+  await gp.waitForTimeout(3100);
   await gp.setInputFiles('#g-skjal1', { name: 'lysing.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 prufa') });
   await gp.click('button:has-text("Senda umsókn")');
   await gp.waitForURL(/umsokn=send/);
@@ -228,9 +231,10 @@ try {
   await gp.goto(`${BASE}/um-hsk/verkefnasjodur`);
   const newSel = gp.locator(`label:has-text("Aldurshópur ${stamp}")`);
   ok(await newSel.count() > 0, 'Nýr reitur í umsóknarformi birtist á vefnum');
-  await fill({ ...grant, felag: `Umf. Reitur ${stamp}`, daemi: '5' });
+  await fill({ ...grant, felag: `Umf. Reitur ${stamp}` });
   await gp.selectOption(`#${await newSel.getAttribute('for')}`, '10–12 ára');
   await gp.check('#g-formadur-stadfest');
+  await gp.waitForTimeout(3100);
   await gp.click('button:has-text("Senda umsókn")');
   await gp.waitForURL(/umsokn=send/);
   await admin.goto(`${BASE}/stjorn/umsoknir`);
@@ -252,8 +256,9 @@ try {
   const roundUrl = admin.url().split('?')[0];
   await gp.goto(`${BASE}/um-hsk/verkefnasjodur`);
   await gp.selectOption('#g-uthlutun', { label: (await gp.locator('#g-uthlutun option', { hasText: `Fyrri úthlutun ${stamp}` }).textContent()).trim() });
-  await fill({ ...grant, felag: `Dímon ${stamp}`, verkefni: `Æfingabúðir ${stamp}`, upphaed: '200000', daemi: '5' });
+  await fill({ ...grant, felag: `Dímon ${stamp}`, verkefni: `Æfingabúðir ${stamp}`, upphaed: '200000' });
   await gp.check('#g-formadur-stadfest');
+  await gp.waitForTimeout(3100);
   await gp.click('button:has-text("Senda umsókn")');
   await gp.waitForURL(/umsokn=send/);
   await admin.goto(roundUrl);

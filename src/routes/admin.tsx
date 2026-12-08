@@ -2275,7 +2275,7 @@ app.post('/umsoknir/form', async (c) => {
   const col = (k: string) => f.getAll(k).map(String);
   const names = col('field_name'), labels = col('field_label'), types = col('field_type'), req = col('field_required'),
     half = col('field_half'), help = col('field_help'), opts = col('field_options');
-  const used = new Set(['vefsida', 'daemi']);
+  const used = new Set(['vefsida', 'daemi', 'opnad']);
   const out: GrantField[] = [];
   labels.forEach((label, i) => {
     label = label.trim().slice(0, 200);

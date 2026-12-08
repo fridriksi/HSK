@@ -1,6 +1,6 @@
 // Umsókn um styrk úr Verkefnasjóði HSK: reitir formsins, staðfesting og vistun
 import type { Env } from './lib';
-import { slugify, getSetting } from './lib';
+import { slugify, getSetting, sentTooFast } from './lib';
 import { notifyAdmins } from './mail';
 
 export type GrantFieldType = 'text' | 'email' | 'tel' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox' | 'file';
@@ -67,9 +67,9 @@ export async function saveGrant(env: Env, form: FormData): Promise<{ error?: str
   values.formadur = String(form.get('formadur') ?? '').trim().slice(0, 200);
   values.formadur_stadfest = form.get('formadur_stadfest') ? 'Já' : '';
   values.uthlutun = String(form.get('uthlutun') ?? '');
-  // Ruslpóstvörn: falinn reitur sem fólk fyllir ekki út, og einfalt reikningsdæmi
+  // Ruslpóstvörn: falinn reitur sem fólk fyllir ekki út, og tími frá því formið opnaðist
   if (String(form.get('vefsida') ?? '')) return { error: 'Umsóknin var ekki send.', values };
-  if (String(form.get('daemi') ?? '').trim() !== '5') return { error: 'Svarið við reikningsdæminu er ekki rétt.', values };
+  if (sentTooFast(form)) return { error: 'Umsóknin var send of fljótt eftir að síðan opnaðist. Bíddu augnablik og sendu aftur.', values };
   const missing = inputs.filter((f) => f.required && !values[f.name]).map((f) => f.label);
   if (!values.formadur) missing.push('Nafn formanns');
   if (missing.length) return { error: `Vinsamlegast fylltu út: ${missing.join(', ')}.`, values };

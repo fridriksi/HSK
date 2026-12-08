@@ -1,7 +1,7 @@
 // Skráningarform á síðum: síða með efnislistann „form“ birtir form sem stillt er í vefumsjón
 // (Síður og valmynd › síða › Reitir formsins). Skráningar vistast í form_entries og stjórnendur fá tilkynningu.
 import type { Env } from './lib';
-import { slugify, all, one } from './lib';
+import { slugify, all, one, sentTooFast } from './lib';
 import { sendMail, notifyAdmins } from './mail';
 import type { GrantField, GrantFieldType } from './grant';
 import type { IconName } from './views/icons';
@@ -58,7 +58,7 @@ export function fieldsFromForm(f: FormData): FormField[] {
   const col = (k: string) => f.getAll(k).map(String);
   const names = col('field_name'), labels = col('field_label'), types = col('field_type'), req = col('field_required'),
     half = col('field_half'), help = col('field_help'), opts = col('field_options');
-  const used = new Set(['vefsida', 'daemi']);
+  const used = new Set(['vefsida', 'daemi', 'opnad']);
   const out: FormField[] = [];
   labels.forEach((label, i) => {
     label = label.trim().slice(0, 200);
@@ -85,7 +85,7 @@ export async function saveEntry(env: Env, page: { id: number; title: string; pat
     values[x.name] = x.type === 'select' && x.options?.length && v && !x.options.includes(v) ? '' : v;
   }
   if (String(form.get('vefsida') ?? '')) return { error: 'Skráningin var ekki send.', values };
-  if (String(form.get('daemi') ?? '').trim() !== '5') return { error: 'Svarið við reikningsdæminu er ekki rétt.', values };
+  if (sentTooFast(form)) return { error: 'Skráningin var send of fljótt eftir að síðan opnaðist. Bíddu augnablik og sendu aftur.', values };
   const state = await formState(env.DB, f);
   if (!state.open) return { error: state.reason === 'full' ? 'Því miður er orðið fullt.' : 'Lokað hefur verið fyrir skráningu.', values };
   const missing = f.fields.filter((x) => x.required && !values[x.name]).map((x) => x.label);

@@ -218,3 +218,11 @@ export async function motAccess(env: Env, user: User | null, viewing = false): P
 export async function motPublic(env: Env): Promise<boolean> {
   return (await getSetting(env.DB, 'motakerfi_vefur', '0')) === '1';
 }
+
+/** Ruslpóstvörn í opinberum formum: falinn reitur „opnad“ geymir hvenær formið var sótt.
+ *  Fólk er lengur en 3 sekúndur að fylla út; vélmenni senda strax eða sleppa reitnum. */
+export const FORM_MIN_MS = 3000;
+export function sentTooFast(form: FormData, now = Date.now()): boolean {
+  const t = Number(form.get('opnad') ?? 0);
+  return !t || now - t < FORM_MIN_MS;
+}

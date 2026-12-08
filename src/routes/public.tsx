@@ -1047,11 +1047,7 @@ const GrantForm = ({ fields, intro, values = {}, error, rounds = [] }: { fields:
         <small>Umsóknir skulu vera undirritaðar af formanni viðkomandi umsækjenda (9. gr. reglugerðar Verkefnasjóðs HSK).</small>
       </div>
       <div class="gf hp" aria-hidden="true"><label for="g-vefsida">Vefsíða</label><input id="g-vefsida" name="vefsida" tabindex={-1} autocomplete="off" /></div>
-      <div class="gf half">
-        <label for="g-daemi">Hver er summan af tveimur og þremur? *</label>
-        <input id="g-daemi" name="daemi" inputmode="numeric" required autocomplete="off" />
-        <small>Svaraðu með tölustöfum. Þetta ver formið gegn ruslpósti.</small>
-      </div>
+      <input type="hidden" name="opnad" value={String(Date.now())} />
       <div class="gf"><button class="btn">Senda umsókn</button></div>
     </form>
   </section>
@@ -1133,11 +1129,7 @@ const PageFormView = ({ pageId, f, values = {}, error }: { pageId: number; f: Pa
         return <div class={'gf' + (x.half ? ' half' : '')}><label for={id}>{x.label}{x.required && ' *'}</label>{input}{x.help && <small>{x.help}</small>}</div>;
       })}
       <div class="gf hp" aria-hidden="true"><label for="s-vefsida">Vefsíða</label><input id="s-vefsida" name="vefsida" tabindex={-1} autocomplete="off" /></div>
-      <div class="gf half">
-        <label for="s-daemi">Hver er summan af tveimur og þremur? *</label>
-        <input id="s-daemi" name="daemi" inputmode="numeric" required autocomplete="off" />
-        <small>Svaraðu með tölustöfum. Þetta ver formið gegn ruslpósti.</small>
-      </div>
+      <input type="hidden" name="opnad" value={String(Date.now())} />
       <div class="gf"><button class="btn">{f.button || 'Senda skráningu'}</button></div>
     </form>
   </section>
