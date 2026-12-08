@@ -179,9 +179,11 @@ export const Layout: FC<{
 };
 
 // Brauðmolar eru ekki sýndir: aðalvalmyndin og fliparöðin sýna hvar maður er
-export const PageHead: FC<{ title: string; crumbs?: { title: string; path: string }[]; lead?: string }> = ({ title, lead }) => (
+/** kicker: tegund síðunnar fyrir ofan heitið (Mót, Viðburður, Frétt …); mót fá gula merkið eins og í listum */
+export const PageHead: FC<{ title: string; crumbs?: { title: string; path: string }[]; lead?: string; kicker?: string; kickerMot?: boolean }> = ({ title, lead, kicker, kickerMot }) => (
   <div class="page-head">
     <div class="wrap">
+      {kicker && <p class={'kind-tag page-kicker' + (kickerMot ? ' mot' : '')}>{kicker}</p>}
       <h1>{title}</h1>
       {lead && <p class="lead">{lead}</p>}
     </div>

@@ -323,7 +323,7 @@ app.get('/frett/:slug', async (c) => {
     : await modulePage(c.env.DB, 'articles', { title: 'Greinar', path: '/frettir/greinar' });
   return render(c, n.title, (
     <article class="article">
-      <PageHead title={n.title} crumbs={[crumb]} />
+      <PageHead title={n.title} crumbs={[crumb]} kicker={n.kind === 'grein' ? 'Grein' : n.kind === 'adsend' ? 'Aðsend grein' : 'Frétt'} />
       <div class="wrap article-body reading">
         <p class="meta">
           <time datetime={n.published_at}>{dateLong(n.published_at)}</time>
@@ -339,7 +339,7 @@ app.get('/frett/:slug', async (c) => {
         </a>}
         {n.album_slug && <p><a class="btn" href={'/album/' + n.album_slug}>Skoða myndir<Icon name="chevronRight" /></a></p>}
         <ShareBar url={new URL('/frett/' + n.slug, c.req.url).href} title={n.title} />
-        <p><a href={(await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })).path}><Icon name="chevronLeft" />Allar fréttir</a></p>
+        <p class="back-row"><a class="btn ghost" href={(await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })).path}><Icon name="chevronLeft" />Allar fréttir</a></p>
       </div>
     </article>
   ), { description: n.excerpt || plainText(n.body, 160), image: n.image || undefined });
@@ -414,15 +414,21 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
   const news = await all<{ slug: string; title: string; published_at: string }>(c.env.DB,
     "SELECT slug, title, published_at FROM news WHERE event_id = ? AND status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC LIMIT 20", e.id);
   const isMot = e.kind === 'mot';
-  const when = e.ends_at && e.ends_at.slice(0, 10) !== e.starts_at.slice(0, 10)
-    ? `${dateLong(e.starts_at)} – ${dateLong(e.ends_at)}`
+  const multiDay = !!e.ends_at && e.ends_at.slice(0, 10) !== e.starts_at.slice(0, 10);
+  const when = multiDay
+    ? `${dateLong(e.starts_at)} – ${dateLong(e.ends_at!)}`
     : `${weekday(e.starts_at)} ${dateLong(e.starts_at)} ${timeOf(e.starts_at)}`;
+  // Í reitnum „Hvenær“: dagsetning í einni línu og vikudagur með tíma í annarri, svo textinn brotni ekki í miðri dagsetningu
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const whenBox = multiDay
+    ? <>{dateLong(e.starts_at)} –<span class="dd-sub">{dateLong(e.ends_at!)}</span></>
+    : <>{dateLong(e.starts_at)}<span class="dd-sub">{cap(`${weekday(e.starts_at)} ${timeOf(e.starts_at)}`.trim())}</span></>;
   return render(c, e.title, (
     <article class="article">
-      <PageHead title={e.title} crumbs={[{ title: 'Mót og úrslit', path: '/mot' }, { title: 'Mót og viðburðir', path: '/mot/dagskra' }]} />
+      <PageHead title={e.title} crumbs={[{ title: 'Mót og úrslit', path: '/mot' }, { title: 'Mót og viðburðir', path: '/mot/dagskra' }]} kicker={isMot ? 'Mót' : 'Viðburður'} kickerMot={isMot} />
       <div class="wrap article-body wide">
         <dl class="facts-list">
-          <div><dt>Hvenær</dt><dd>{when}</dd></div>
+          <div><dt>Hvenær</dt><dd>{whenBox}</dd></div>
           {e.location && <div><dt>Hvar</dt><dd>{e.location}</dd></div>}
           {e.sport && <div><dt>Íþróttagrein</dt><dd>{e.sport}</dd></div>}
           {e.age_groups && <div><dt>Aldursflokkar</dt><dd>{e.age_groups}</dd></div>}
@@ -440,6 +446,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
         {news.length > 0 && <><h2>Fréttir um mótið</h2><ul class="event-news">{news.map((n) => <li><a href={'/frett/' + n.slug}>{n.title}</a> <span class="muted">{dateLong(n.published_at)}</span></li>)}</ul></>}
         {albums.length > 0 && <><h2>Myndir</h2><ul>{albums.map((a) => <li><a href={'/album/' + a.slug}>{a.title}</a></li>)}</ul></>}
         <ShareBar url={new URL('/vidburdur/' + e.id, c.req.url).href} title={e.title} />
+        <p class="back-row"><a class="btn ghost" href="/mot/dagskra"><Icon name="chevronLeft" />Öll mót og viðburðir</a></p>
       </div>
     </article>
   ), { description: plainText(e.description, 160) || `${e.title}, ${when}`, image: e.image || undefined });
@@ -546,7 +553,7 @@ app.get('/urslit/:id{[0-9]+}', async (c) => {
   const body = linkNames(r.body, names.map((n) => n.name), (n) => `/mot/keppendur/${keyOf.get(n) ?? nameKey(n)}`);
   return render(c, r.title, (
     <article class="article">
-      <PageHead title={r.title} crumbs={[{ title: 'Úrslit', path: '/mot/urslit' }]} />
+      <PageHead title={r.title} crumbs={[{ title: 'Úrslit', path: '/mot/urslit' }]} kicker="Úrslit" />
       <div class="wrap article-body wide">
         <p class="meta">{dateLong(r.date)}{r.sport && <> · {r.sport}</>}{r.event_id && <> · <a href={'/vidburdur/' + r.event_id}>Um mótið</a></>}</p>
         {names.length > 0 && <p class="help-line">Smelltu á nafn keppanda til að sjá öll úrslit hans á mótum HSK.</p>}
@@ -623,7 +630,7 @@ app.get('/mot/keppendur/:key', async (c) => {
   const years = [...new Set(rows.map((r) => r.date.slice(0, 4)))];
   return render(c, name, (
     <>
-      <PageHead title={name} crumbs={[{ title: 'Úrslit', path: '/mot/urslit' }, { title: 'Keppendur', path: '/mot/keppendur' }]} />
+      <PageHead title={name} crumbs={[{ title: 'Úrslit', path: '/mot/urslit' }, { title: 'Keppendur', path: '/mot/keppendur' }]} kicker="Keppandi" />
       <div class="wrap block athlete">
         <dl class="athlete-facts">
           {clubs.length > 0 && <div><dt>{clubs.length === 1 ? 'Félag' : 'Félög'}</dt><dd>{clubs.map(([slug, n], i) => <>{i > 0 && ', '}<a href={`/felag/${slug}`}>{n}</a></>)}</dd></div>}
@@ -765,7 +772,7 @@ app.get('/felag/:slug', async (c) => {
   const tally = await one<{ n: number; gold: number; meets: number }>(c.env.DB, "SELECT count(*) AS n, sum(e.place = 1) AS gold, count(DISTINCT e.result_id) AS meets FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' WHERE e.club_id = ? OR e.opp_club_id = ?", f.id, f.id);
   return render(c, f.name, (
     <article class="article">
-      <PageHead title={f.name} crumbs={[{ title: 'Aðildarfélög', path: '/adildarfelog' }]} />
+      <PageHead title={f.name} crumbs={[{ title: 'Aðildarfélög', path: '/adildarfelog' }]} kicker="Aðildarfélag" />
       <div class="wrap club-layout">
         <aside class="club-card">
           {f.logo && <img src={f.logo} alt={'Merki ' + f.name} />}
@@ -816,7 +823,7 @@ app.get('/album/:slug', async (c) => {
   const photos = await all<{ src: string; caption: string }>(c.env.DB, 'SELECT src, caption FROM photos WHERE album_id = ? ORDER BY sort, id', a.id);
   return render(c, a.title, (
     <>
-      <PageHead title={a.title} crumbs={[await modulePage(c.env.DB, 'albums', { title: 'Myndir', path: '/frettir/myndir' })]} lead={a.date.slice(0, 4)} />
+      <PageHead title={a.title} crumbs={[await modulePage(c.env.DB, 'albums', { title: 'Myndir', path: '/frettir/myndir' })]} lead={a.date.slice(0, 4)} kicker="Myndaalbúm" />
       <div class="wrap block">
         {a.description && <Prose html={a.description} />}
         <div class="gallery" data-gallery>

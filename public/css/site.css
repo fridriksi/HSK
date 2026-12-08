@@ -143,7 +143,11 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .album-card:hover strong { color: var(--blue); }
 
 /* Undirsíður */
-.page-head { background: var(--tint); border-bottom: 1px solid var(--line); padding-block: 28px 30px; }
+.page-head { background: var(--tint); border-bottom: 1px solid var(--line); padding-block: 48px 32px; }
+.page-head .page-kicker { font-size: var(--fs-small); padding: 4px 12px; margin: 0 0 12px; }
+.page-head .page-kicker:not(.mot) { background: var(--white); color: var(--blue); border: 1px solid var(--line); }
+.facts-list .dd-sub { display: block; font-weight: 400; }
+.back-row { margin-top: 24px; }
 .page-head h1 { font-size: var(--h-page); margin: 0; }
 .page-head .lead { color: var(--muted); font-size: 1.1rem; margin: 8px 0 0; }
 .crumbs { font-size: var(--fs-small); color: var(--muted); }
@@ -345,6 +349,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
   .brand { margin-top: 8px; }
   .brand img { width: 46px; margin-bottom: -30px; }
   .brand > span { padding-top: 4px; }
+  .page-head { padding-top: 36px; }
   .brand { font-size: var(--fs-label); }
   .brand small { display: none; }
   .menu-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
