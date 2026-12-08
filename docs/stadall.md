@@ -45,9 +45,66 @@ Reglur:
 - Rautt er aðeins fyrir villur og eyðingu, ekki til áherslu.
 - Leyfðar undantekningar með eigin liti: verðlaunapeningar (`.place.p1–p3`), dökka stjórnstikan á vefnum (`.admin-bar`), forsíðuböndin (`.h2-band`, `.h2-tiles`), litir í tölvupóstritlinum (`.eb-*`, sem líkja eftir póstinum) og stakar síður með innbyggðum stílum (afskráning, prentsíður, tölvupóstar).
 
-## Letur
+## Letur og textastærðir
 
 Fyrirsagnir nota `--display` (Archivo) og meginmál `--body` (Source Sans 3).
+
+Texti er í fjórum stærðum, sem eru breytur á `:root`. Ný regla vísar í breytu, ekki í fasta stærð:
+
+| Breyta | Stærð | Notkun |
+|---|---|---|
+| `--fs-body` | 1rem | meginmál, reitir |
+| `--fs-label` | .92rem | merkimiðar reita, hnappar, flipar, valmynd |
+| `--fs-small` | .85rem | hjálpartexti (`.help`, `.small`), töfluhaus, litlir hnappar, dagsetningar á kortum |
+| `--fs-xs` | .78rem | stöðumerki (`.pill`, `.badge`), smáyfirskriftir |
+
+Fyrirsagnir hafa sínar eigin stærðir (sjá hér á eftir). Undantekningar: forsíðumyndin, verðlaunapeningar og innbyggður texti tölvupósta.
+
+## Texti og orðalag
+
+Allur texti í viðmóti er á íslensku, stuttur og í sama stíl.
+
+**Hnappar** byrja á sögn í nafnhætti og segja hvað gerist:
+
+| Aðgerð | Orðalag | Dæmi |
+|---|---|---|
+| Opna form fyrir nýtt atriði | **Skrá** + nafnorð (þf.) | *Skrá frétt*, *Skrá mót eða viðburð*, *Skrá síðu*, *Skrá met* |
+| Senda form fyrir nýtt atriði | **Stofna** + nafnorð, eða **Vista** | *Stofna mót*, *Stofna notanda* |
+| Vista breytingar | **Vista**, eða *Vista* + hvað, ef fleiri en eitt form er á síðunni | *Vista*, *Vista kjörbréf*, *Vista stillingar* |
+| Bæta línu eða reit í form | tákn `plus` + **Bæta við** … | *Bæta við reit* |
+| Leit eða síun með textareit | **Leita** | |
+| Síun eingöngu með fellilistum | **Sía** | |
+| Hætta án þess að vista | **Hætta við** (`.btn.ghost`) | |
+| Eyða | **Eyða** + hvað, ef það er ekki augljóst | *Eyða mótinu*, *Eyða völdum skrám* |
+| Taka úr lista án þess að eyða | **Fjarlægja** | |
+| Niðurhal | **Sækja** + hvað + snið í sviga | *Sækja úrslit (CSV)*, *Sækja skráningar (CSV)* |
+| Skoða á opinbera vefnum | **Skoða á vef** | |
+| Fletta | **Fyrri síða** / **Næsta síða** | |
+
+Ekki nota „+“, örvar eða önnur tákn sem texta í hnöppum; notaðu `<Icon />`.
+
+**Leitarreitir og dæmi í reitum (`placeholder`)**
+
+- Lýsa því sem leitað er að: *Nafn, grein eða staður*, *Styrkþegi eða verkefni*. Ekki bara *Leita*, nema ekkert betra eigi við.
+- Dæmi byrja á *T.d.* með stórum staf: *T.d. Selfoss*.
+- Enginn úrfellingarpunktur (…) í lokin, nema í slóðum (*https://www.facebook.com/…*).
+- `placeholder` kemur aldrei í stað merkimiða. Hver reitur hefur `<label>`.
+
+**Skilaboð**
+
+- Staðfesting eftir aðgerð: `<div class="flash ok" role="status">`, stutt og í þátíð: *Vistað.*, *Eytt.*, *Birt á vefnum.* Ef meira gerist er því bætt við: *Hafnað. Sendandi fær athugasemdina.*
+- Villa: `<div class="flash err" role="status">` segir hvað fór úrskeiðis og hvað á að gera: *Kennitölu vantar fyrir X. Skráðu hana í …*
+- Tómur listi: `<p class="muted">` í mynstrinu *Engin(n/ar) X fannst/fundust.* eða *Engar X enn.*
+- Spurning fyrir eyðingu (`data-confirm`) nefnir hvað hverfur: *Eyða þessu þingi af vefnum?*
+
+**Ritháttur**
+
+- Íslenskar gæsalappir „svona“, aldrei "svona" eða “svona”.
+- Strik milli talna og í stað „til“: 1–200, 2025–2026 (en-strik –, ekki bandstrik -).
+- Dagsetningar í texta: *8. desember 2026*, með tíma *8. desember 2026 kl. 11:20*. Í þéttum töflum má nota *08.12.2026*.
+- Tölur með íslenskum þúsundaskilum: *2.859.150 kr.* (`fmtNum`), tugabrot með kommu: *12,86*.
+- Heiti í hnöppum og fyrirsögnum með stórum staf aðeins í fyrsta orði og sérnöfnum: *Skrá mót eða viðburð*, ekki *Skrá Mót eða Viðburð*.
+- Ávarp í annarri persónu eintölu: *Veldu …*, *Skrifaðu …*, *Þú getur …*.
 
 ## Tákn
 
@@ -207,7 +264,7 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 
 Áður en ný síða eða eining er gefin út:
 
-1. Keyra `npm run stadall`. Hún finnur hex-liti í CSS utan `:root` og textatákn í viðmótskóða. Hún á að skila „Engin frávik“.
+1. Keyra `npm run stadall`. Hún finnur hex-liti í CSS utan `:root`, textatákn í viðmótskóða og frávik í orðalagi (t.d. „+ Bæta við“ og placeholder með „t.d.“ eða „…“). Hún á að skila „Engin frávik“.
 2. Keyra `npm run static`. CSS breytist ekki á staðbundna þjóninum fyrr en það hefur verið keyrt.
 3. Taka skjáskot af nýju síðunni við hlið eldri síðu af sömu gerð og bera þau saman.
 4. Keyra `node scripts/ui-audit.mjs /stjorn 200` (vefumsjón) og `node scripts/ui-audit.mjs / 200` (vefur), með `npx wrangler dev --port 8787` í gangi. Forritið flokkar reiti, töflur, hnappa, fyrirsagnir og bil eftir reiknuðu útliti. Nýr fámennur flokkur bendir á frávik frá staðlinum.

@@ -155,7 +155,7 @@ export function GrantAwards({ params, script, extra = [] }: { params: Record<str
         </div>
         <input type="hidden" name="rodun" value={sort} />
         <input type="hidden" name="att" value={direction} />
-        <button class="btn" type="submit">Sía</button>
+        <button class="btn" type="submit">Leita</button>
         <a class="btn ghost" href="?#uthlutanir" hidden={!(year || round || term)}>Hreinsa síur</a>
       </form>
       <div id="grant-results"><GrantAwardResults params={params} extra={extra} /></div>

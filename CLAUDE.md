@@ -20,6 +20,7 @@ Allar nýjar síður, form, töflur og hnappar, á vefnum og í vefumsjón, fylg
 - **Fyrirsagnir:** stærð eftir hlutverki með breytunum `--h-page`, `--h-section`, `--h-sub` og `--h-card`, aldrei föst stærð.
 - **Litir:** aðeins breytur (`var(--blue)`, `var(--ok-bg)` …), aldrei hex-gildi í nýjum reglum.
 - **Tákn:** aðeins `<Icon name="…" />` úr `src/views/icons.tsx`; engin emoji eða textatákn (←, ✓, ✕ …).
+- **Texti:** textastærðir með `--fs-body`, `--fs-label`, `--fs-small` og `--fs-xs`. Orðalag hnappa, leitarreita og skilaboða eftir kaflanum „Texti og orðalag“ (t.d. *Skrá X* fyrir nýtt, *Vista*, *Leita*, *Sækja X (CSV)*, „íslenskar gæsalappir“).
 - **Bil og horn:** bil úr kvarðanum 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48 px. Kassar og spjöld 6px radíus, hnappar og reitir 4px.
 - Ekki búa til nýja grunnstíla fyrir reiti, töflur eða hnappa. Ef eitthvað vantar fer það í staðalinn (`docs/stadall.md`) og í sameiginlegu CSS-skrárnar.
 - **Áður en viðmót er gefið út:** keyra `npm run stadall` og `npm run static`, taka skjáskot við hlið eldri síðu af sömu gerð og keyra `node scripts/ui-audit.mjs` (sjá staðalinn).

@@ -1580,7 +1580,7 @@ export async function notFound(c: Context<AppEnv>) {
       <div class="wrap block">
         <p>Síðan sem þú leitaðir að er ekki til eða hefur verið færð.</p>
         <form action="/leit" method="get" class="filter-row search-big" role="search" aria-label="Leita á vefnum">
-          <FilterField id="q404" label="Leit"><input id="q404" name="q" type="search" placeholder="Leita á vefnum…" /></FilterField>
+          <FilterField id="q404" label="Leit"><input id="q404" name="q" type="search" placeholder="Leita á vefnum" /></FilterField>
           <button class="btn">Leita</button>
         </form>
         <p><a href="/"><Icon name="chevronLeft" />Forsíða</a></p>

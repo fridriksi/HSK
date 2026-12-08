@@ -101,7 +101,7 @@ app.get('/innskraning', async (c) => {
     <div class="login-box">
       <img src="/img/hsk-merki.svg" alt="" width="64" />
       <h1>Vefumsjón HSK</h1>
-      {err && <p class="flash err">{LOGIN_ERRORS[err] ?? LOGIN_ERRORS.adgangur}</p>}
+      {err && <div class="flash err" role="status">{LOGIN_ERRORS[err] ?? LOGIN_ERRORS.adgangur}</div>}
       <form method="post" action="/stjorn/innskraning/lykilord">
         <label for="pw-email">Netfang</label>
         <input id="pw-email" name="email" type="email" required autocomplete="username" />
@@ -354,11 +354,11 @@ app.get('/', async (c) => {
     <>
       <h1>Yfirlit</h1>
       <div class="actions">
-        <a class="btn" href="/stjorn/frettir/nytt">Ný frétt</a>
-        <a class="btn" href="/stjorn/vidburdir/nytt">Nýtt mót eða viðburður</a>
+        <a class="btn" href="/stjorn/frettir/nytt">Skrá frétt</a>
+        <a class="btn" href="/stjorn/vidburdir/nytt">Skrá mót eða viðburð</a>
         <a class="btn ghost" href="/stjorn/urslit/nytt">Skrá úrslit</a>
-        <a class="btn ghost" href="/stjorn/myndasofn/nytt">Nýtt myndaalbúm</a>
-        <a class="btn ghost" href="/stjorn/sidur/nytt">Ný síða</a>
+        <a class="btn ghost" href="/stjorn/myndasofn/nytt">Skrá myndaalbúm</a>
+        <a class="btn ghost" href="/stjorn/sidur/nytt">Skrá síðu</a>
       </div>
       {pending.length > 0 && (
         <section class="panel attention">
@@ -561,7 +561,7 @@ app.get('/skrar', async (c) => {
         <progress hidden max="100" value="0"></progress>
       </div>
       <form method="get" class="toolbar filter-bar">
-        <div class="fb-field"><label for="sk-q">Leit</label><input id="sk-q" name="q" type="search" value={q} placeholder="Leita að skráarheiti…" /></div>
+        <div class="fb-field"><label for="sk-q">Leit</label><input id="sk-q" name="q" type="search" value={q} placeholder="Leita að skráarheiti" /></div>
         <div class="fb-field"><label for="sk-t">Tegund</label><select id="sk-t" name="tegund" data-autosubmit>
           <option value="">Allt</option><option value="myndir" selected={kind === 'myndir'}>Myndir</option><option value="skjol" selected={kind === 'skjol'}>Skjöl</option>
         </select></div>
@@ -576,7 +576,7 @@ app.get('/skrar', async (c) => {
         <div class="media-select-bar" hidden>
           <span data-selected-count>0 valdar</span>
           <button type="button" class="btn small ghost" data-select-none>Afvelja</button>
-          <button class="btn small danger" name="bulk" value="1">Eyða völdum</button>
+          <button class="btn small danger" name="bulk" value="1">Eyða völdum skrám</button>
         </div>
         <div class="media-grid">
           {rows.map((m) => (
@@ -652,7 +652,7 @@ app.get('/sidur', async (c) => {
   });
   return page(c, 'Síður og valmynd', 'sidur', (
     <>
-      <div class="title-row"><h1>Síður og valmynd</h1><a class="btn" href="/stjorn/sidur/nytt">Ný síða</a></div>
+      <div class="title-row"><h1>Síður og valmynd</h1><a class="btn" href="/stjorn/sidur/nytt">Skrá síðu</a></div>
       <p class="lead">Efstu síðurnar sem eru „í valmynd“ mynda aðalvalmynd vefsins og undirsíður þeirra birtast sem flipar. Sumar síður, t.d. Lög og reglugerðir og Héraðsþing, sýna undirsíður sínar sem felliglugga; smelltu á „Sýna kafla“ til að sjá þær. Notaðu örvarnar til að raða.</p>
       <table class="tbl tree">
         <thead><tr><th>Síða</th><th>Valmynd</th><th>Staða</th><th></th></tr></thead>
@@ -846,7 +846,7 @@ app.get('/sidur/:id{[0-9]+}/form', async (c) => {
       <p><a class="back" href={`/stjorn/sidur/${p.id}`}><Icon name="chevronLeft" />{p.title}</a></p>
       <div class="title-row"><h1>Skráningarform</h1><a class="btn ghost" href={`/stjorn/sidur/${p.id}/skraningar`}>Skráningar ({state.count})</a></div>
       {msg && <div class="flash ok" role="status">{msg}</div>}
-      {p.module !== 'form' && <div class="flash err">Formið birtist ekki á vefnum því síðan er ekki stillt sem skráningarform. Veldu „Skráningarform“ undir „Efnislisti á síðunni“.</div>}
+      {p.module !== 'form' && <div class="flash err" role="status">Formið birtist ekki á vefnum því síðan er ekki stillt sem skráningarform. Veldu „Skráningarform“ undir „Efnislisti á síðunni“.</div>}
       <p class="lead">Formið birtist fyrir neðan texta síðunnar <a href={'/' + p.path} target="_blank">/{p.path}</a>. Hver skráning berst í tölvupósti og vistast hér í vefumsjón. Ef formið er með netfangsreit fær sá sem skráir staðfestingu.</p>
       <form method="post" class="ff-form">
         <h2>Stillingar</h2>
@@ -864,7 +864,7 @@ app.get('/sidur/:id{[0-9]+}/form', async (c) => {
         <h2>Reitir</h2>
         <div class="ff-list" data-ff-list>{f.fields.map((x) => <Row f={x} />)}</div>
         <template data-ff-template><Row f={{ name: '', label: '', type: 'text' }} /></template>
-        <p><button type="button" class="btn ghost" data-ff-add>+ Bæta við reit</button></p>
+        <p><button type="button" class="btn ghost" data-ff-add><Icon name="plus" />Bæta við reit</button></p>
         <div class="form-actions">
           <button class="btn">Vista form</button>
           <a class="btn ghost" href={'/' + p.path} target="_blank">Skoða á vef</a>
@@ -915,7 +915,7 @@ app.get('/sidur/:id{[0-9]+}/skraningar', async (c) => {
     <>
       <p><a class="back" href={`/stjorn/sidur/${p.id}`}><Icon name="chevronLeft" />{p.title}</a></p>
       <div class="title-row"><h1>Skráningar ({entries.length})</h1>
-        <div class="btn-row"><a class="btn ghost" href={`/stjorn/sidur/${p.id}/form`}>Reitir og stillingar</a>{entries.length > 0 && <a class="btn" href={`/stjorn/sidur/${p.id}/skraningar.csv`}>Sækja sem Excel (CSV)</a>}</div></div>
+        <div class="btn-row"><a class="btn ghost" href={`/stjorn/sidur/${p.id}/form`}>Reitir og stillingar</a>{entries.length > 0 && <a class="btn" href={`/stjorn/sidur/${p.id}/skraningar.csv`}>Sækja skráningar (CSV)</a>}</div></div>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       {entries.length === 0
         ? <p class="lead">Engar skráningar hafa borist enn.</p>
@@ -1065,7 +1065,7 @@ app.get('/adgangur', async (c) => {
       <p class="lead">{user.email}</p>
       <section class="panel">
         <h2>{has ? 'Breyta lykilorði' : 'Setja lykilorð'}</h2>
-        {err && <p class="flash err">{err === 'rangt' ? 'Núverandi lykilorð er rangt.' : err === 'stutt' ? 'Nýja lykilorðið þarf að vera að minnsta kosti 10 stafir.' : 'Lykilorðin tvö eru ekki eins.'}</p>}
+        {err && <div class="flash err" role="status">{err === 'rangt' ? 'Núverandi lykilorð er rangt.' : err === 'stutt' ? 'Nýja lykilorðið þarf að vera að minnsta kosti 10 stafir.' : 'Lykilorðin tvö eru ekki eins.'}</div>}
         <form method="post" action="/stjorn/adgangur" class="form-grid">
           {has && <div class="field wide"><label for="current">Núverandi lykilorð</label><input id="current" name="current" type="password" required autocomplete="current-password" /></div>}
           <div class="field"><label for="new">Nýtt lykilorð</label><input id="new" name="new" type="password" required minlength={10} autocomplete="new-password" /><small class="help">Að minnsta kosti 10 stafir.</small></div>
@@ -1099,7 +1099,7 @@ app.get('/heradsthing', async (c) => {
     'SELECT a.*, (SELECT count(*) FROM assembly_docs d WHERE d.assembly_id = a.id) AS docs, (SELECT count(*) FROM assembly_delegates g WHERE g.assembly_id = a.id AND g.alternate = 0) AS delegates FROM assemblies a ORDER BY a.date IS NOT NULL, a.date DESC, a.id DESC');
   return page(c, 'Héraðsþing', 'heradsthing', (
     <>
-      <div class="title-row"><h1>Héraðsþing</h1><a class="btn" href="/stjorn/heradsthing/nytt">Skrá nýtt þing</a></div>
+      <div class="title-row"><h1>Héraðsþing</h1><a class="btn" href="/stjorn/heradsthing/nytt">Skrá þing</a></div>
       <p class="lead">Þingin birtast á síðunni <a href="/um-hsk/heradsthing" target="_blank">Héraðsþing</a>, nýjasta þingið efst eftir dagsetningu og eldri þing í felligluggum.</p>
       <table class="tbl">
         <thead><tr><th>Þing</th><th>Dagsetning</th><th>Þinggögn</th><th>Fulltrúar</th><th>Staða</th></tr></thead>
@@ -1151,7 +1151,7 @@ async function assemblyForm(c: Context<AppEnv>, a: Partial<Assembly>, docs: { ti
           </div>
           <div class="field"><label class="check"><input type="checkbox" name="published" value="1" checked={(a.status ?? 'published') === 'published'} /> Birta á vefnum</label></div>
         </div>
-        {error && <p class="flash err">{error}</p>}
+        {error && <div class="flash err" role="status">{error}</div>}
         <div class="form-actions"><button class="btn">Vista</button>{!isNew && <a class="btn ghost" href={`/um-hsk/heradsthing#${a.slug}`} target="_blank">Skoða á vef</a>}<a class="btn ghost cancel" href="/stjorn/heradsthing" data-back>Hætta við</a></div>
       </form>
       {!isNew && (
@@ -1477,7 +1477,7 @@ app.get('/keppendur', async (c) => {
     <>
       <h1>Keppendur</h1>{lead}{tabs}
       <form method="get" action="/stjorn/keppendur" class="toolbar filter-bar" role="search">
-        <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Nafn keppanda…" /></div>
+        <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Nafn keppanda" /></div>
         <div class="fb-field"><label for="tb-felag">Félag</label>
           <select id="tb-felag" name="felag" data-autosubmit><option value="">Öll félög</option>
             {clubs.map((cl) => <option value={String(cl.id)} selected={cl.id === clubId}>{cl.name}</option>)}</select></div>
@@ -1496,7 +1496,7 @@ app.get('/keppendur', async (c) => {
             <option value="nafn" selected={sort === 'nafn'}>Stafrófsröð</option>
             <option value="nyjast" selected={sort === 'nyjast'}>Keppti síðast</option>
           </select></div>
-        <button class="btn small">Sía</button>
+        <button class="btn small">Leita</button>
       </form>
       <p class="muted small">{fmtNum(total)} {total % 10 === 1 && total % 100 !== 11 ? 'keppandi' : 'keppendur'}{filtered && <> · <a href="/stjorn/keppendur">Hreinsa síur</a></>}</p>
       {rows.length === 0
@@ -1633,8 +1633,8 @@ async function keppandiPage(c: Context<AppEnv, '/keppendur/:key'>) {
     <>
       <p class="crumbs"><a href="/stjorn/keppendur">Keppendur</a></p>
       <div class="title-row"><h1>{name}</h1>{!over?.merge_into && !over?.hidden && (entries.length > 0 || records.length > 0) && <a class="btn ghost" href={`/mot/keppendur/${key}`} target="_blank">Skoða á vef</a>}</div>
-      {msg && <p class="flash ok">{msg}</p>}
-      {err && <p class="flash err">{err}</p>}
+      {msg && <div class="flash ok" role="status">{msg}</div>}
+      {err && <div class="flash err" role="status">{err}</div>}
       {over?.merge_into ? (
         <section class="panel">
           <h2>Sameinaður öðrum keppanda</h2>
@@ -1865,7 +1865,7 @@ const RoundStatus = ({ s, deadline }: { s: string; deadline?: string | null }) =
 const RoundsPanel = ({ rounds }: { rounds: RoundStats[] }) => (
   <section class="panel">
     <div class="panel-head"><h2>Úthlutanir</h2>
-      <div class="panel-actions"><a class="btn ghost" href="/stjorn/umsoknir/form">Breyta umsóknarformi</a><a class="btn ghost" href="/um-hsk/verkefnasjodur#umsokn" target="_blank">Skoða á vef</a><a class="btn" href="/stjorn/umsoknir/uthlutun/ny">+ Stofna úthlutun</a></div></div>
+      <div class="panel-actions"><a class="btn ghost" href="/stjorn/umsoknir/form">Breyta umsóknarformi</a><a class="btn ghost" href="/um-hsk/verkefnasjodur#umsokn" target="_blank">Skoða á vef</a><a class="btn" href="/stjorn/umsoknir/uthlutun/ny">Skrá úthlutun</a></div></div>
     <p class="muted">Umsóknarformið birtist á vefnum á meðan einhver úthlutun er opin fyrir umsóknir og umsóknarfrestur hennar er ekki liðinn. Annars birtast skilaboðin sem stillt eru í umsóknarforminu.</p>
     {rounds.length === 0 ? <p class="muted">Engin úthlutun hefur verið stofnuð. Stofnaðu úthlutun (t.d. fyrri úthlutun, 1. maí) svo félögin geti sótt um í hana og stjórn sjóðsins fái yfirlit yfir umsóknir og upphæðir.</p> : (
       <table class="tbl">
@@ -2200,7 +2200,7 @@ app.get('/umsoknir/form', async (c) => {
           <small class="muted">Birtist í stað formsins þegar engin úthlutun er opin fyrir umsóknir.</small></div>
         <div class="ff-list" data-ff-list>{fields.map((f) => <Row f={f} />)}</div>
         <template data-ff-template><Row f={{ name: '', label: '', type: 'text' }} /></template>
-        <p><button type="button" class="btn ghost" data-ff-add>+ Bæta við reit</button></p>
+        <p><button type="button" class="btn ghost" data-ff-add><Icon name="plus" />Bæta við reit</button></p>
         <div class="form-actions">
           <button class="btn">Vista form</button>
           <a class="btn ghost" href="/um-hsk/verkefnasjodur#umsokn" target="_blank">Skoða á vef</a>
@@ -2529,7 +2529,7 @@ app.get('/notendur', async (c) => {
       </section>
       <section class="panel roles" id="hlutverk">
         <div class="title-row"><div><h2>Hlutverk</h2><p class="muted small">Hlutverk er safn aðgangssvæða sem þú gefur fólki. Breyttu hlutverki og allir sem hafa það fá breytinguna strax.</p></div>
-          <a class="btn ghost" href="/stjorn/notendur/hlutverk/nytt">Nýtt hlutverk</a></div>
+          <a class="btn ghost" href="/stjorn/notendur/hlutverk/nytt">Skrá hlutverk</a></div>
         {roles.length === 0 && <p class="muted">Engin hlutverk enn.</p>}
         {roles.map((r) => (
           <div class="role-row">
@@ -2797,7 +2797,7 @@ app.get('/ny-met', async (c) => {
   const entries = rows.filter((r) => r.entry).length;
   return page(c, 'HSK met', 'ny-met', (
     <>
-      <div class="title-row"><h1>HSK met</h1><a class="btn" href="/stjorn/ny-met/nytt">Skrá nýtt met</a></div>
+      <div class="title-row"><h1>HSK met</h1><a class="btn" href="/stjorn/ny-met/nytt">Skrá met</a></div>
       <nav class="subtabs"><a href="/stjorn/ny-met" class="on">Skráð met</a><a href="/stjorn/met">Metaskrár (Excel)</a></nav>
       <p class="lead">Öll met eins og þau birtast á síðunni <a href="/mot/hsk-met" target="_blank">HSK met</a>. {entries > 0 ? `${entries} met hafa verið skráð hér í vefumsjón og má breyta þeim.` : 'Met sem skráð eru hér birtast strax í töflunni.'} Met úr metaskrám breytast í gegnum metaskrána sjálfa.</p>
       <RecordCatalogue rows={rows} admin />
@@ -2927,7 +2927,7 @@ app.get('/:type', async (c) => {
         <div class="title-row"><h1>{t.label}</h1><a class="btn" href={`/stjorn/${t.key}/nytt`}>{isStaff(user) ? `Skrá ${t.singular}` : `Senda inn ${t.singular}`}</a></div>
       )}
       <form method="get" class="toolbar filter-bar" role="search">
-        <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Leita…" /></div>
+        <div class="fb-field"><label for="tb-q">Leit</label><input id="tb-q" name="q" type="search" value={q} placeholder="Leita" /></div>
         {(t.filters ?? []).map((fl) => (
           <div class="fb-field"><label for={'tb-' + fl.field}>{fl.label}</label>
             <select id={'tb-' + fl.field} name={fl.field} data-autosubmit>
@@ -2945,7 +2945,7 @@ app.get('/:type', async (c) => {
             </select>
           </div>
         )}
-        <button class="btn small">Sía</button>
+        <button class="btn small">Leita</button>
       </form>
       {dragging && <p class="muted small sort-hint">Dragðu línu í handfanginu <Icon name="grip" /> til að breyta röðinni, eða notaðu örvarnar. Röðin vistast strax og birtist eins á vefnum. <span role="status" data-sort-status></span></p>}
       <table class="tbl">
@@ -3014,7 +3014,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
       {t.key === 'felog' && !isNew && (
         <nav class="subtabs"><a href={`/stjorn/felog/${row!.id}`} class="on" aria-current="page">Upplýsingar og stjórn</a><a href={`/stjorn/felog/${row!.id}/skil`}>Skil</a><a href={`/stjorn/felog/${row!.id}/thing`}>Héraðsþing</a></nav>
       )}
-      {row?.review_note && status === 'rejected' && <div class="flash err">Athugasemd frá HSK: {String(row.review_note)}</div>}
+      {row?.review_note && status === 'rejected' && <div class="flash err" role="status">Athugasemd frá HSK: {String(row.review_note)}</div>}
       {isPending && user.role === 'admin' && (
         <section class="panel attention">
           <h2>Bíður samþykktar</h2>

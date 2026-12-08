@@ -159,7 +159,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
           <form method="post" action="/stjorn/yfirferd/misraemi" class="mis-form">
             <label><span>Fyrirsögn</span><input name="title" required maxlength={300} /></label>
             <label><span>Lýsing: hvað stangast á og hvar</span><textarea name="body" rows={4}></textarea></label>
-            <label><span>Flokkur</span><input name="section" list="mis-sections" placeholder="t.d. Héraðsmet" /></label>
+            <label><span>Flokkur</span><input name="section" list="mis-sections" placeholder="T.d. Héraðsmet" /></label>
             <p><button class="btn small">Bæta við</button></p>
           </form>
         </details>

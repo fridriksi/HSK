@@ -254,7 +254,7 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ 
         <div class="board-edit" id={id} data-board>
           <div data-board-list>{(members.length ? members : [undefined]).map((m) => row(m))}</div>
           <template data-board-template>{row()}</template>
-          <button type="button" class="btn small ghost" data-board-add>+ Bæta við í stjórn</button>
+          <button type="button" class="btn small ghost" data-board-add><Icon name="plus" />Bæta við í stjórn</button>
         </div>
       );
       break;

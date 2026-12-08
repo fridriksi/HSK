@@ -187,9 +187,9 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
           <div class="kpi"><span>Á vefnum</span><strong>{m.published ? 'Já' : 'Nei'}</strong><small>{m.published ? <a href={`/mot/beint/${m.slug}`} target="_blank">Skoða á vefnum</a> : 'Birta í stillingum'}</small></div>
         </div>
         <p class="toolbar">
-          <a class="btn ghost" href={`/stjorn/mot/${m.id}/csv/urslit`}>CSV: úrslit</a>
-          <a class="btn ghost" href={`/stjorn/mot/${m.id}/csv/tilraunir`}>CSV: tilraunir</a>
-          {m.scoring ? <a class="btn ghost" href={`/stjorn/mot/${m.id}/csv/stig`}>CSV: stigakeppni</a> : null}
+          <a class="btn ghost" href={`/stjorn/mot/${m.id}/csv/urslit`}>Sækja úrslit (CSV)</a>
+          <a class="btn ghost" href={`/stjorn/mot/${m.id}/csv/tilraunir`}>Sækja tilraunir (CSV)</a>
+          {m.scoring ? <a class="btn ghost" href={`/stjorn/mot/${m.id}/csv/stig`}>Sækja stigakeppni (CSV)</a> : null}
           <a class="btn ghost" href={`/stjorn/mot/${m.id}/raslistar`} target="_blank">Ráslistar til útprentunar</a>
         </p>
         {days.length === 0 && <p class="flash">Engar greinar enn. Bættu við greinum hér fyrir neðan.</p>}
@@ -241,7 +241,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
           <summary><strong>Lesa inn úrslit úr Roster</strong></summary>
           <form method="post" action={`/stjorn/mot/${m.id}/roster`}>
             <p class="help">Opnaðu úrslitin í Roster (PDF vistað úr vafra), afritaðu allan textann og límdu hér. Greinar, keppendur og árangur bætast við mótið. Þannig má líka lesa inn eldri mót og bera stigakeppnina saman.</p>
-            <textarea name="text" rows={8} placeholder="60M 60m · Men · Senior · Final · Group A (of 4) 03/21/2026, 01:30 PM&#10;Place Lane Athlete Team Bib React. Result&#10;1 3 …"></textarea>
+            <textarea name="text" rows={8} placeholder="60M 60m · Men · Senior · Final · Group A (of 4) 03/21/2026, 01:30 PM&#10;Place Lane Athlete Team Bib React. Result&#10;1 3"></textarea>
             <button class="btn ghost">Lesa inn</button>
           </form>
         </details>
@@ -309,7 +309,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     return page(c, eventTitleIs(ev), 'mot', (
       <>
         <p><a class="back" href={`/stjorn/mot/${m.id}`}><Icon name="chevronLeft" />{m.name}</a></p>
-        {c.req.query('vistad') != null && <p class="flash ok">Vistað. {c.req.query('vistad')} línur breyttust.</p>}
+        {c.req.query('vistad') != null && <div class="flash ok" role="status">Vistað. {c.req.query('vistad')} línur breyttust.</div>}
         <Athugid q={c.req.query('athugid')} />
         <EntryForm ev={ev} entries={entries} athletes={new Map(d.athletes.map((a) => [a.id, a]))} clubs={clubs} action={`/stjorn/mot/${m.id}/grein/${ev.id}`} outdoor={outdoor(m)} addable={ev.kind === 'bod' ? undefined : addable} />
         {(ev.kind === 'hlaup' || ev.kind === 'bod') && entries.length > 0 && (
@@ -441,7 +441,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         {manage && <Tabs m={m} on="/keppendur" />}
         <Athugid q={c.req.query('athugid')} />
         {!manage && (regOpen(m)
-          ? <p class="flash ok">Skráning er opin{m.reg_deadline ? ` til og með ${dateLong(m.reg_deadline)}` : ''}. Þú skráir keppendur {clubName.get(u.club_id ?? 0) ?? 'þíns félags'}.</p>
+          ? <div class="flash ok" role="status">Skráning er opin{m.reg_deadline ? ` til og með ${dateLong(m.reg_deadline)}` : ''}. Þú skráir keppendur {clubName.get(u.club_id ?? 0) ?? 'þíns félags'}.</div>
           : <p class="flash">Skráning er lokuð. Hafðu samband við mótsstjóra ef breyta þarf skráningu.</p>)}
         {manage && (
           <form method="get" class="toolbar filter-bar">
@@ -469,8 +469,8 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
               {manage ? (
                 <div class="mot-row">
                   <label>Félag<select name="club_id"><option value="">Gestur (utan HSK)</option>{d.clubs.map((x) => <option value={x.id} selected={clubFilter === x.id}>{x.name}</option>)}</select></label>
-                  <label>Félag gests<input name="club_name" placeholder="t.d. FH" /></label>
-                  <label>Lið<input name="team" placeholder="t.d. Ungmennafélag Selfoss 11 ára" /></label>
+                  <label>Félag gests<input name="club_name" placeholder="T.d. FH" /></label>
+                  <label>Lið<input name="team" placeholder="T.d. Ungmennafélag Selfoss 11 ára" /></label>
                   <label>Keppnisnúmer<input name="bib" size={5} /></label>
                 </div>
               ) : <input type="hidden" name="club_id" value={String(u.club_id ?? '')} />}
@@ -659,7 +659,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         <form method="post" action={`/stjorn/mot/${m.id}/greinastjorar`} class="panel mot-off-form">
           <h2>Nýr greinastjóri</h2>
           <div class="mot-row">
-            <label>Nafn<input name="name" required placeholder="t.d. foreldri eða dómari" /></label>
+            <label>Nafn<input name="name" required placeholder="T.d. foreldri eða dómari" /></label>
             <label>Gildir til og með<input type="date" name="valid_until" value={m.end_date || m.start_date} required /></label>
           </div>
           <fieldset><legend>Greinar (engin valin = allar greinar mótsins)</legend>
@@ -860,7 +860,7 @@ export function registerMotOfficials(app: Hono<AppEnv>) {
     if (!ev) return c.notFound();
     const html = (<>
       <p><a class="back" href={`/motaskraning/${x.o.token}`}><Icon name="chevronLeft" />Greinar</a></p>
-      {c.req.query('vistad') != null && <p class="flash ok">Vistað.</p>}
+      {c.req.query('vistad') != null && <div class="flash ok" role="status">Vistað.</div>}
       <Athugid q={c.req.query('athugid')} />
       <EntryForm ev={ev} entries={d.entries.filter((e) => e.event_id === ev.id)} athletes={new Map(d.athletes.map((a) => [a.id, a]))} clubs={new Map(d.clubs.map((y) => [y.id, y.name]))}
         action={`/motaskraning/${x.o.token}/${ev.id}`} outdoor={!x.m.indoor} />

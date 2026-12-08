@@ -138,7 +138,7 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
     const db = c.env.DB;
     const a = await one<Assembly>(db, 'SELECT * FROM assemblies WHERE id = ?', Number(c.req.param('id')));
     if (!a) return c.notFound();
-    if (!a.date) return page(c, a.title, 'heradsthing', <><h1>{a.title}</h1><p class="flash err">Skráðu þingdag fyrst.</p></>);
+    if (!a.date) return page(c, a.title, 'heradsthing', <><h1>{a.title}</h1><div class="flash err" role="status">Skráðu þingdag fyrst.</div></>);
     const o = await overview(db, a);
     const dl = deadlines(a.date);
     const quotaTotal = o.rows.reduce((s, r) => s + r.quota, 0) + o.serrad.length;
@@ -166,7 +166,7 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
             <li><span>Tillögur berist stjórn</span><strong>{dateLong(dl.proposals)}</strong></li>
             <li><span>Þingdagur</span><strong>{dateLong(a.date)}</strong></li>
           </ul>
-          {dl.lateInYear && <p class="flash err">Samkvæmt 7. gr. skal héraðsþing háð fyrir lok mars.</p>}
+          {dl.lateInYear && <div class="flash err" role="status">Samkvæmt 7. gr. skal héraðsþing háð fyrir lok mars.</div>}
           <p class="help">Fulltrúafjöldi miðast við félagatal síðastliðins starfsárs, þ.e. skil félaga {o.skilYear}. Atkvæðisrétt hafa fulltrúar félaga sem eru skuldlaus við sambandið (skattur {o.skilYear} greiddur).</p>
         </section>
         <p class="toolbar"><a class="btn ghost" href={`/stjorn/heradsthing/${a.id}/fulltruar/listi`} target="_blank">Mætingarlisti til útprentunar</a> <a class="btn ghost" href={`/stjorn/heradsthing/${a.id}/fulltruar.csv`}>Sækja lista (CSV)</a></p>
@@ -347,8 +347,8 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
           </ul>
           {r?.members_total != null
             ? <p class="help">Félagið á rétt á {quota} {quota === 1 ? 'fulltrúa' : 'fulltrúum'} miðað við {fmtNum(r.members_total)} félagsmenn í skilum {year - 1} (7. gr. laga HSK).</p>
-            : <p class="flash err">Félagsmannafjöldi fyrir {year - 1} hefur ekki verið skráður. Skráðu hann undir <a href={`/stjorn/felog/${id}/skil?ar=${year - 1}`}>Skil {year - 1}</a> til að sjá fjölda fulltrúa.</p>}
-          {v === 'nei' && <p class="flash err">Samkvæmt skráningu hefur skattur {year - 1} ({fmtNum((r?.members_18 ?? 0) * rate)} kr.) ekki verið greiddur. Aðeins fulltrúar skuldlausra félaga hafa atkvæðisrétt á þinginu.</p>}
+            : <div class="flash err" role="status">Félagsmannafjöldi fyrir {year - 1} hefur ekki verið skráður. Skráðu hann undir <a href={`/stjorn/felog/${id}/skil?ar=${year - 1}`}>Skil {year - 1}</a> til að sjá fjölda fulltrúa.</div>}
+          {v === 'nei' && <div class="flash err" role="status">Samkvæmt skráningu hefur skattur {year - 1} ({fmtNum((r?.members_18 ?? 0) * rate)} kr.) ekki verið greiddur. Aðeins fulltrúar skuldlausra félaga hafa atkvæðisrétt á þinginu.</div>}
         </section>
         {past ? (
           <section class="panel"><h2>Fulltrúar félagsins</h2>
@@ -357,9 +357,9 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
         ) : quota > 0 && (
           <form method="post" action={`/stjorn/felog/${id}/thing`} class="edit-form">
             <h2>Kjörbréf: fulltrúar {club.name}</h2>
-            {c.req.query('m') === 'vistad' && <p class="flash ok">Kjörbréfið hefur verið vistað.</p>}
-            {c.req.query('villa') && <p class="flash err">{c.req.query('villa')}</p>}
-            {missing.length > 0 && <p class="flash err">Kennitölu vantar fyrir: {missing.join(', ')}. Sláðu hana inn eða veldu einstaklinginn úr leitinni.</p>}
+            {c.req.query('m') === 'vistad' && <div class="flash ok" role="status">Kjörbréfið hefur verið vistað.</div>}
+            {c.req.query('villa') && <div class="flash err" role="status">{c.req.query('villa')}</div>}
+            {missing.length > 0 && <div class="flash err" role="status">Kennitölu vantar fyrir: {missing.join(', ')}. Sláðu hana inn eða veldu einstaklinginn úr leitinni.</div>}
             <p class="help">Skráðu fulltrúa félagsins á þingið. Varafulltrúar taka sæti ef aðalfulltrúi forfallast. Hægt er að breyta skráningunni fram að þingi.</p>
             <p class="help">Kennitala hvers fulltrúa er skráð svo hann tengist réttum einstaklingi í einstaklingaskrá HSK. Hún er dulkóðuð og aðeins stjórnendur HSK sjá hana. Ef kennitalan er ekki við höndina má slá inn nafnið og velja einstaklinginn úr leitinni.</p>
             <DelegateRows prefix="main" count={quota} list={dels.filter((d) => !d.alternate)} legend={`Fulltrúar (${quota})`} kt births={births} />

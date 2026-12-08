@@ -12,6 +12,7 @@ const ICON_PATHS: Record<string, string> = {
   arrowUp: '<path d="M12 19V5M6.5 10.5L12 5l5.5 5.5"/>', arrowDown: '<path d="M12 5v14M6.5 13.5L12 19l5.5-5.5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>', undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a4.5 4.5 0 010 9h-3"/>',
   redo: '<path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H9a4.5 4.5 0 000 9h3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   grip: '<circle cx="9" cy="6" r=".9"/><circle cx="15" cy="6" r=".9"/><circle cx="9" cy="12" r=".9"/><circle cx="15" cy="12" r=".9"/><circle cx="9" cy="18" r=".9"/><circle cx="15" cy="18" r=".9"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6A1.5 1.5 0 0014 4.5H6A1.5 1.5 0 004.5 6v8A1.5 1.5 0 006 15.5h2.5"/>',
 };
@@ -230,7 +231,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
           <button type="button" data-act="dup" title="Afrita" aria-label="Afrita">${ico('copy')}</button>
           <button type="button" data-act="del" title="Eyða" aria-label="Eyða">${ico('close')}</button>
         </div>`}
-      </div>`).join('') + (disabled ? '' : '<button type="button" class="eb-add-end" data-add-end>+ Bæta við kubbi</button>');
+      </div>`).join('') + (disabled ? '' : '<button type="button" class="eb-add-end" data-add-end>${ico('plus')}Bæta við kubbi</button>');
     if (selected) startEditing(selected);
   }
 

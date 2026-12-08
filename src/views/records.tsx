@@ -74,7 +74,7 @@ export function RecordBookView({ book, sheetParam, query }: { book: RecordBook; 
               {book.sheets.map((item, i) => <option value={i} selected={i === index}>{sheetLabel(item)}</option>)}
             </select>
           </FilterField>
-          <button class="btn" type="submit">Sía</button>
+          <button class="btn" type="submit">Leita</button>
           {term && <a class="btn ghost" href={`${detailPath}?blad=${index}`}>Hreinsa leit</a>}
         </form>
         <a class="record-source" href={book.source}><Icon name="file" /> Upprunaleg Excel-skrá</a>

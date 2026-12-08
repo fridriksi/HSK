@@ -146,7 +146,7 @@
       athleteDlg.className = 'media-picker athlete-picker';
       athleteDlg.innerHTML = '<div class="mp-head"><h2>Tengja keppanda</h2><button type="button" class="btn small ghost" data-ap-close>Loka</button></div>'
         + '<p class="muted small">Nafnið verður tengill á síðu keppandans með úrslitum og HSK metum. Merktu nafnið í textanum fyrst, eða veldu keppanda og nafnið bætist við.</p>'
-        + '<input type="search" placeholder="Nafn keppanda…" aria-label="Nafn keppanda" />'
+        + '<input type="search" placeholder="Nafn keppanda" aria-label="Nafn keppanda" />'
         + '<ul class="ap-list" aria-live="polite"></ul><p class="ap-status muted small" role="status"></p>';
       document.body.appendChild(athleteDlg);
       athleteDlg.querySelector('[data-ap-close]').addEventListener('click', () => athleteDlg.close());
@@ -212,7 +212,7 @@
       picker = document.createElement('dialog');
       picker.className = 'media-picker';
       picker.innerHTML = '<div class="mp-head"><h2>Velja úr myndasafni</h2><button type="button" class="btn small ghost" data-mp-close>Loka</button></div>'
-        + '<div class="mp-tools"><input type="search" placeholder="Leita eftir skráarheiti…" aria-label="Leita í myndasafni" />'
+        + '<div class="mp-tools"><input type="search" placeholder="Skráarheiti" aria-label="Leita í myndasafni" />'
         + '<label class="btn small">Hlaða upp nýrri<input type="file" hidden /></label></div>'
         + '<div class="mp-grid" aria-live="polite"></div><p class="mp-status muted small"></p>'
         + '<div class="mp-foot"><button type="button" class="btn small ghost" data-mp-more hidden>Sýna fleiri</button></div>';
@@ -885,7 +885,7 @@
     panel.open = isNew;
     panel.innerHTML = '<summary>Lesa úr texta</summary>'
       + '<p class="help">Límdu inn boðsbréf, tölvupóst eða frétt um mótið. Kerfið les dagsetningar, tíma, stað, skráningarfrest, tengla, íþróttagrein og félag úr textanum og fyllir út reitina hér fyrir neðan. Farðu yfir allt áður en þú vistar.</p>'
-      + '<textarea rows="7" placeholder="Límdu textann hér…"></textarea>'
+      + '<textarea rows="7" placeholder="Límdu textann hér"></textarea>'
       + '<div class="ai-fill-row"><button type="button" class="btn">Fylla út reiti</button><span class="ai-fill-msg" role="status"></span></div>';
     evForm.prepend(panel);
     const area = panel.querySelector('textarea');
