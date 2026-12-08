@@ -10,6 +10,7 @@ import {
 } from '../campaigns';
 import { parseContent } from '../email-blocks';
 import { asset } from '../static';
+import { Icon } from '../views/icons';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 
@@ -370,7 +371,7 @@ export function samskiptiRoutes(page: PageFn) {
     ];
     const canSend = ready.audience && ready.subject && ready.test;
     const row = (ok: boolean, title: string, value: Child, step: string) => (
-      <li class={ok ? 'ok' : 'todo'}><span class="dot" aria-hidden="true">{ok ? '✓' : '!'}</span><div><strong>{title}</strong><div class="muted small">{value}</div></div>
+      <li class={ok ? 'ok' : 'todo'}><span class="dot" aria-hidden="true">{ok ? <Icon name="check" /> : <Icon name="alert" />}</span><div><strong>{title}</strong><div class="muted small">{value}</div></div>
         {!disabled && <a href={`#${step}`} data-goto={step} class="small">Breyta</a>}</li>
     );
     return page(c, k.internal_name || k.subject || 'Ný útsending', 'samskipti', (
@@ -404,7 +405,7 @@ export function samskiptiRoutes(page: PageFn) {
 
         <nav class="camp-stepper" aria-label="Skref útsendingar">
           {steps.map(([key, label, ok], i) => (
-            <button type="button" data-step-btn={key} data-label={label} class={ok ? 'done' : ''}><span class="n">{ok ? '✓' : i + 1}</span>{label}</button>
+            <button type="button" data-step-btn={key} data-label={label} class={ok ? 'done' : ''}><span class="n">{ok ? <Icon name="check" /> : i + 1}</span>{label}</button>
           ))}
         </nav>
 

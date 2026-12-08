@@ -721,7 +721,7 @@ app.get('/sidur/nytt', async (c) => {
   const q = parentId ? `&foreldri=${parentId}` : '';
   return page(c, 'Ný síða', 'sidur', (
     <>
-      <p><a href="/stjorn/sidur" data-back>← Síður og valmynd</a></p>
+      <p><a class="back" href="/stjorn/sidur" data-back><Icon name="chevronLeft" />Síður og valmynd</a></p>
       <h1>Ný síða{parent ? ` undir „${parent.title}“` : ''}</h1>
       <p class="lead">Hvers konar síðu viltu búa til? Þú getur alltaf breytt þessu síðar undir „Efnislisti á síðunni“.</p>
       <div class="type-grid">
@@ -835,15 +835,15 @@ app.get('/sidur/:id{[0-9]+}/form', async (c) => {
         <div class="field wide" data-ff-options hidden={f.type !== 'select'}><label>Valmöguleikar (einn í hverri línu)</label><textarea name="field_options" rows={3}>{(f.options ?? []).join('\n')}</textarea></div>
       </div>
       <div class="ff-tools">
-        <button type="button" class="btn small ghost" data-ff-up aria-label="Færa upp">↑</button>
-        <button type="button" class="btn small ghost" data-ff-down aria-label="Færa niður">↓</button>
+        <button type="button" class="btn small ghost" data-ff-up aria-label="Færa upp"><Icon name="arrowUp" /></button>
+        <button type="button" class="btn small ghost" data-ff-down aria-label="Færa niður"><Icon name="arrowDown" /></button>
         <button type="button" class="btn small ghost danger" data-ff-remove>Eyða</button>
       </div>
     </fieldset>
   );
   return page(c, `Skráningarform: ${p.title}`, 'sidur', (
     <>
-      <p><a href={`/stjorn/sidur/${p.id}`}>← {p.title}</a></p>
+      <p><a class="back" href={`/stjorn/sidur/${p.id}`}><Icon name="chevronLeft" />{p.title}</a></p>
       <div class="title-row"><h1>Skráningarform</h1><a class="btn ghost" href={`/stjorn/sidur/${p.id}/skraningar`}>Skráningar ({state.count})</a></div>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       {p.module !== 'form' && <div class="flash err">Formið birtist ekki á vefnum því síðan er ekki stillt sem skráningarform. Veldu „Skráningarform“ undir „Efnislisti á síðunni“.</div>}
@@ -913,7 +913,7 @@ app.get('/sidur/:id{[0-9]+}/skraningar', async (c) => {
   const msg = c.req.query('m');
   return page(c, `Skráningar: ${p.title}`, 'sidur', (
     <>
-      <p><a href={`/stjorn/sidur/${p.id}`}>← {p.title}</a></p>
+      <p><a class="back" href={`/stjorn/sidur/${p.id}`}><Icon name="chevronLeft" />{p.title}</a></p>
       <div class="title-row"><h1>Skráningar ({entries.length})</h1>
         <div class="btn-row"><a class="btn ghost" href={`/stjorn/sidur/${p.id}/form`}>Reitir og stillingar</a>{entries.length > 0 && <a class="btn" href={`/stjorn/sidur/${p.id}/skraningar.csv`}>Sækja sem Excel (CSV)</a>}</div></div>
       {msg && <div class="flash ok" role="status">{msg}</div>}
@@ -1131,7 +1131,7 @@ async function assemblyForm(c: Context<AppEnv>, a: Partial<Assembly>, docs: { ti
   );
   return page(c, isNew ? 'Nýtt héraðsþing' : a.title!, 'heradsthing', (
     <>
-      <p><a href="/stjorn/heradsthing">← Öll þing</a></p>
+      <p><a class="back" href="/stjorn/heradsthing"><Icon name="chevronLeft" />Öll þing</a></p>
       <h1>{isNew ? 'Nýtt héraðsþing' : a.title}</h1>
       {!isNew && <nav class="subtabs"><a href={`/stjorn/heradsthing/${a.id}`} class="on" aria-current="page">Upplýsingar og þinggögn</a><a href={`/stjorn/heradsthing/${a.id}/fulltruar`}>Fulltrúar og kjörbréf</a></nav>}
       <form method="post" class="edit-form" action={isNew ? '/stjorn/heradsthing/nytt' : `/stjorn/heradsthing/${a.id}`}>
@@ -1934,7 +1934,7 @@ app.get('/umsoknir/uthlutun/ny', async (c) => {
   const k = ROUND_KINDS[kind];
   return page(c, 'Stofna úthlutun', 'umsoknir', (
     <>
-      <p><a href="/stjorn/umsoknir">← Umsóknir í Verkefnasjóð</a></p>
+      <p><a class="back" href="/stjorn/umsoknir"><Icon name="chevronLeft" />Umsóknir í Verkefnasjóð</a></p>
       <h1>Stofna úthlutun</h1>
       {c.req.query('villa') && <div class="flash err" role="alert">{c.req.query('villa')}</div>}
       {!k ? (
@@ -1981,7 +1981,7 @@ app.get('/umsoknir/uthlutun/:id{[0-9]+}', async (c) => {
   const undecided = apps.filter((a) => !a.decision).length;
   return page(c, r.title, 'umsoknir', (
     <>
-      <p><a href="/stjorn/umsoknir">← Umsóknir í Verkefnasjóð</a></p>
+      <p><a class="back" href="/stjorn/umsoknir"><Icon name="chevronLeft" />Umsóknir í Verkefnasjóð</a></p>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       {err && <div class="flash err" role="alert">{err}</div>}
       <h1>{r.title}</h1>
@@ -2179,8 +2179,8 @@ app.get('/umsoknir/form', async (c) => {
           <div class="field wide" data-ff-options hidden={f.type !== 'select'}><label>Valmöguleikar (einn í hverri línu)</label><textarea name="field_options" rows={3}>{(f.options ?? []).join('\n')}</textarea></div>
         </div>
         <div class="ff-tools">
-          <button type="button" class="btn small ghost" data-ff-up aria-label="Færa upp">↑</button>
-          <button type="button" class="btn small ghost" data-ff-down aria-label="Færa niður">↓</button>
+          <button type="button" class="btn small ghost" data-ff-up aria-label="Færa upp"><Icon name="arrowUp" /></button>
+          <button type="button" class="btn small ghost" data-ff-down aria-label="Færa niður"><Icon name="arrowDown" /></button>
           {core ? <span class="muted small" title="Kerfið notar þennan reit">Fastur reitur</span> : <button type="button" class="btn small ghost danger" data-ff-remove>Eyða</button>}
         </div>
       </fieldset>
@@ -2188,7 +2188,7 @@ app.get('/umsoknir/form', async (c) => {
   };
   return page(c, 'Umsóknarform', 'umsoknir', (
     <>
-      <p><a href="/stjorn/umsoknir">← Umsóknir í Verkefnasjóð</a></p>
+      <p><a class="back" href="/stjorn/umsoknir"><Icon name="chevronLeft" />Umsóknir í Verkefnasjóð</a></p>
       <h1>Umsóknarform Verkefnasjóðs</h1>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       <p class="lead">Reitirnir birtast í þessari röð á síðunni Verkefnasjóður. Breytingar hafa ekki áhrif á umsóknir sem hafa þegar borist. Fastir reitir eru notaðir í kerfinu (heiti umsóknar, upphæð og tölvupóstur til umsækjanda) og þeim er ekki hægt að eyða.</p>
@@ -2280,7 +2280,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
   );
   return page(c, r.title, 'umsoknir', (
     <>
-      <p><a href="/stjorn/umsoknir">← Allar umsóknir</a></p>
+      <p><a class="back" href="/stjorn/umsoknir"><Icon name="chevronLeft" />Allar umsóknir</a></p>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       <h1>{d.verkefni}</h1>
       <p class="lead">{d.felag} · {r.source === 'an_umsoknar' ? 'styrkur án umsóknar' : `barst ${dateLong(r.created_at)}`} · <DecisionPill d={r.decision} />{r.decided_at && ` ${dateLong(r.decided_at)}`}</p>
@@ -2947,15 +2947,15 @@ app.get('/:type', async (c) => {
         )}
         <button class="btn small">Sía</button>
       </form>
-      {dragging && <p class="muted small sort-hint">Dragðu línu í handfanginu <span aria-hidden="true">⋮⋮</span> til að breyta röðinni, eða notaðu örvarnar. Röðin vistast strax og birtist eins á vefnum. <span role="status" data-sort-status></span></p>}
+      {dragging && <p class="muted small sort-hint">Dragðu línu í handfanginu <Icon name="grip" /> til að breyta röðinni, eða notaðu örvarnar. Röðin vistast strax og birtist eins á vefnum. <span role="status" data-sort-status></span></p>}
       <table class="tbl">
         <thead><tr>{dragging && <th class="drag-col"><span class="sr">Röð</span></th>}{t.listColumns.map((col) => <th>{col.label}</th>)}</tr></thead>
         <tbody data-sortable={dragging ? `/stjorn/${t.key}/rod` : undefined}>
           {rows.slice(0, per).map((r) => (
             <tr data-id={dragging ? String(r.id) : undefined} draggable={dragging ? 'true' : undefined}>
-              {dragging && <td class="drag-col"><span class="drag-handle" title="Dragðu til að raða" aria-hidden="true">⋮⋮</span>
-                <button type="button" class="sort-btn" data-move="-1" aria-label={`Færa ${String(r[t.titleField] ?? '')} upp`}>↑</button>
-                <button type="button" class="sort-btn" data-move="1" aria-label={`Færa ${String(r[t.titleField] ?? '')} niður`}>↓</button></td>}
+              {dragging && <td class="drag-col"><span class="drag-handle" title="Dragðu til að raða" aria-hidden="true"><Icon name="grip" /></span>
+                <button type="button" class="sort-btn" data-move="-1" aria-label={`Færa ${String(r[t.titleField] ?? '')} upp`}><Icon name="arrowUp" /></button>
+                <button type="button" class="sort-btn" data-move="1" aria-label={`Færa ${String(r[t.titleField] ?? '')} niður`}><Icon name="arrowDown" /></button></td>}
               {t.listColumns.map((col, i) => <td>{i === 0 ? <a href={`/stjorn/${t.key}/${r.id}`}><strong>{fmt(col, r)}</strong></a> : fmt(col, r)}</td>)}
             </tr>
           ))}

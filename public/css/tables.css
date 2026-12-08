@@ -22,8 +22,8 @@
 .tbl thead th:first-child { border-top-left-radius: 5px; }
 .tbl thead th:last-child { border-top-right-radius: 5px; }
 .tbl tbody th { font-weight: 600; }
-.tbl tbody tr:nth-child(even) > * { background: #fafbfe; }
-.tbl tbody tr:hover > * { background: #f4f7fd; }
+.tbl tbody tr:nth-child(even) > * { background: var(--row); }
+.tbl tbody tr:hover > * { background: var(--row-hover); }
 .tbl .num, .tbl th.num { text-align: right; white-space: nowrap; }
 .tbl td small { display: block; color: var(--muted); font-size: .85rem; }
 .tbl a { color: var(--blue); text-decoration: none; }

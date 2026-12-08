@@ -6,6 +6,17 @@ import {
   BLOCK_LABELS, DEFAULT_DESIGN, FONTS, SOCIAL_LABELS, TEMPLATES, emptyContent, esc, newBlock, newId, parseContent, renderBlock, templateBlocks,
 } from './email-blocks';
 
+// Tákn úr sama safni og src/views/icons.tsx (sömu línur, sama þykkt)
+const ICON_PATHS: Record<string, string> = {
+  chevronLeft: '<path d="M15 6l-6 6 6 6"/>', chevronRight: '<path d="M9 6l6 6-6 6"/>',
+  arrowUp: '<path d="M12 19V5M6.5 10.5L12 5l5.5 5.5"/>', arrowDown: '<path d="M12 5v14M6.5 13.5L12 19l5.5-5.5"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>', undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a4.5 4.5 0 010 9h-3"/>',
+  redo: '<path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H9a4.5 4.5 0 000 9h3"/>',
+  grip: '<circle cx="9" cy="6" r=".9"/><circle cx="15" cy="6" r=".9"/><circle cx="9" cy="12" r=".9"/><circle cx="15" cy="12" r=".9"/><circle cx="9" cy="18" r=".9"/><circle cx="15" cy="18" r=".9"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6A1.5 1.5 0 0014 4.5H6A1.5 1.5 0 004.5 6v8A1.5 1.5 0 006 15.5h2.5"/>',
+};
+const ico = (n: string) => `<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[n]}</svg>`;
+
 declare const tinymce: any;
 type Media = { upload: (f: File) => Promise<string>; pick: (kind: string, done: (url: string) => void) => void };
 const media = () => (window as any).hskMedia as Media | undefined;
@@ -25,8 +36,8 @@ if (form) {
     btns.forEach((b) => b.classList.toggle('on', b.dataset.stepBtn === key));
     panes.forEach((p) => { p.hidden = p.dataset.step !== key; });
     const i = keys.indexOf(key);
-    if (prev) { prev.hidden = i === 0; prev.textContent = i > 0 ? `← ${labels[keys[i - 1]]}` : ''; }
-    if (next) { next.hidden = i === keys.length - 1; next.textContent = i < keys.length - 1 ? `Áfram: ${labels[keys[i + 1]]} →` : ''; }
+    if (prev) { prev.hidden = i === 0; prev.innerHTML = i > 0 ? `${ico('chevronLeft')}${esc(labels[keys[i - 1]])}` : ''; }
+    if (next) { next.hidden = i === keys.length - 1; next.innerHTML = i < keys.length - 1 ? `Áfram: ${esc(labels[keys[i + 1]])}${ico('chevronRight')}` : ''; }
     form.classList.toggle('camp-wide', key === 'honnun');
     if (push) history.replaceState(null, '', '#' + key);
     form.dispatchEvent(new CustomEvent('camp-step', { detail: key }));
@@ -152,8 +163,8 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
     <div class="eb-stage">
       <div class="eb-toolbar">
         <div class="eb-tb-group">
-          <button type="button" class="eb-icon" data-undo title="Afturkalla (Ctrl+Z)" aria-label="Afturkalla">↶</button>
-          <button type="button" class="eb-icon" data-redo title="Endurgera (Ctrl+Y)" aria-label="Endurgera">↷</button>
+          <button type="button" class="eb-icon" data-undo title="Afturkalla (Ctrl+Z)" aria-label="Afturkalla">${ico('undo')}</button>
+          <button type="button" class="eb-icon" data-redo title="Endurgera (Ctrl+Y)" aria-label="Endurgera">${ico('redo')}</button>
         </div>
         <div class="eb-tb-group eb-device" role="group" aria-label="Skjástærð">
           <button type="button" data-device="tolva" class="on">Tölva</button>
@@ -213,11 +224,11 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${renderBlock(b, d, { site: '', editor: true })}</table>
         <span class="eb-tag">${BLOCK_LABELS[b.type]}</span>
         ${disabled ? '' : `<div class="eb-tools">
-          <button type="button" class="eb-handle" draggable="true" title="Draga til að færa" aria-label="Færa">⠿</button>
-          <button type="button" data-act="up" title="Færa upp" aria-label="Færa upp">↑</button>
-          <button type="button" data-act="down" title="Færa niður" aria-label="Færa niður">↓</button>
-          <button type="button" data-act="dup" title="Afrita" aria-label="Afrita">⧉</button>
-          <button type="button" data-act="del" title="Eyða" aria-label="Eyða">✕</button>
+          <button type="button" class="eb-handle" draggable="true" title="Draga til að færa" aria-label="Færa">${ico('grip')}</button>
+          <button type="button" data-act="up" title="Færa upp" aria-label="Færa upp">${ico('arrowUp')}</button>
+          <button type="button" data-act="down" title="Færa niður" aria-label="Færa niður">${ico('arrowDown')}</button>
+          <button type="button" data-act="dup" title="Afrita" aria-label="Afrita">${ico('copy')}</button>
+          <button type="button" data-act="del" title="Eyða" aria-label="Eyða">${ico('close')}</button>
         </div>`}
       </div>`).join('') + (disabled ? '' : '<button type="button" class="eb-add-end" data-add-end>+ Bæta við kubbi</button>');
     if (selected) startEditing(selected);
@@ -418,7 +429,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
 
   function blockPanel(b: Block) {
     const head = `<div class="eb-panel-head">
-        <button type="button" class="eb-link" data-back>← Allir kubbar</button>
+        <button type="button" class="eb-link" data-back>${ico('chevronLeft')}Allir kubbar</button>
         <h3>${BLOCK_LABELS[b.type]}</h3>
         ${disabled ? '' : `<div class="eb-panel-acts"><button type="button" class="btn small ghost" data-act-side="dup">Afrita</button><button type="button" class="btn small ghost danger" data-act-side="del">Eyða</button></div>`}
       </div>`;
@@ -433,7 +444,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
       case 'spacer': body = field(`Hæð: <b data-out>${b.height}</b> px`, `<input type="range" min="8" max="120" step="4" data-k="height" value="${b.height}"${disabled ? ' disabled' : ''}>`); break;
       case 'imageText': body = '<p class="eb-hint">Smelltu á textann í póstinum til að breyta honum. Í síma færist textinn undir myndina.</p>' + field('Mynd', imageIn('src', b.src)) + field('Lýsing (alt-texti)', text('alt', b.alt)) + field('Tengill á mynd (valfrjálst)', text('href', b.href, 'https://')) + field('Mynd', select2('side', b.side, [['left', 'Vinstra megin'], ['right', 'Hægra megin']])); break;
       case 'news': body = `<p class="eb-hint">Fréttir af vefnum með mynd, inngangi og tengli. Veldu allt að sex.</p>
-        <ol class="eb-news">${(b.items as NewsItem[]).map((n, i) => `<li><span>${esc(n.title)}</span>${disabled ? '' : `<span class="eb-news-acts"><button type="button" class="eb-icon" data-news-up="${i}" aria-label="Upp">↑</button><button type="button" class="eb-icon" data-news-del="${i}" aria-label="Fjarlægja">✕</button></span>`}</li>`).join('')}</ol>
+        <ol class="eb-news">${(b.items as NewsItem[]).map((n, i) => `<li><span>${esc(n.title)}</span>${disabled ? '' : `<span class="eb-news-acts"><button type="button" class="eb-icon" data-news-up="${i}" aria-label="Upp">${ico('arrowUp')}</button><button type="button" class="eb-icon" data-news-del="${i}" aria-label="Fjarlægja">${ico('close')}</button></span>`}</li>`).join('')}</ol>
         ${disabled ? '' : `<label class="eb-field"><span>Bæta við frétt</span><select data-news-add><option value="">Sæki fréttir…</option></select></label>
         <button type="button" class="btn small ghost" data-news-latest>Nota 3 nýjustu fréttirnar</button>`}`; break;
       case 'social': body = '<p class="eb-hint">Tenglar á samfélagsmiðla. Tómir reitir birtast ekki.</p>' + SOCIAL_LABELS.map(([k, l]) => field(l, text('links.' + k, b.links?.[k] ?? '', 'https://'))).join('') + field('Jöfnun', select2('align', b.align, ALIGN.slice(0, 2))); break;

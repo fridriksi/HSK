@@ -2,22 +2,78 @@
 
 Þessi staðall gildir um **allar** síður, bæði opinbera vefinn (`public/css/site.css`) og vefumsjón (`public/css/admin.css`). Nýjar síður og einingar nota klasana hér að neðan. Ekki búa til nýja stíla fyrir reiti, töflur eða hnappa. Ef eitthvað vantar er frekar bætt við aukaklasa ofan á staðalklasann (t.d. dálkabreidd) en að skrifa nýjan grunnstíl.
 
-## Litir og letur
+## Litir
 
-Breytur á `:root` í báðum CSS-skrám:
+Allir litir eru breytur á `:root`, með sömu nöfnum og gildum í `site.css` og `admin.css`. **Í nýjum reglum eru eingöngu notaðar breytur, aldrei hex-gildi.** Ef litur vantar er honum bætt við sem breytu í báðum skrám og hér.
+
+**Vörumerki og texti**
 
 | Breyta | Gildi | Notkun |
 |---|---|---|
-| `--blue` | `#01279a` | aðallitur, hnappar, tenglar |
+| `--blue` | `#01279a` | aðallitur: hnappar, tenglar, tákn, valið atriði |
 | `--blue-dark` | `#001b6e` | hover á hnöppum |
-| `--danger` | `#c00000` | eyðing og hættuaðgerðir |
-| `--ink` | `#16203f` | meginmál |
-| `--muted` | `#5b6582` | hjálpartexti, fyrirsagnir í töflum |
-| `--line` | `#e3e8f2` | rammar og línur |
-| `--tint` | `#f2f5fb` | ljós bakgrunnur (töfluhaus, hover) |
-| `--ok` / `--warn` | `#0a7a3e` / `#a15c00` | stöðumerki |
+| `--blue-2` | `#1f4fc4` | fókushringur (`:focus-visible`) |
+| `--ink` | `#16203f` | meginmál og fyrirsagnir |
+| `--muted` | `#5b6582` | hjálpartexti, dagsetningar, fyrirsagnir í töflum, óvirk tákn |
 
-Fyrirsagnir nota `--display` (Archivo) og meginmál `--body` (Source Sans 3). Ekki nota harðkóðaða liti þar sem breyta er til.
+**Fletir og línur**
+
+| Breyta | Gildi | Notkun |
+|---|---|---|
+| `--bg` | `#f6f8fc` | bakgrunnur vefumsjónar og daufir kassar |
+| `--tint` | `#f2f5fb` | ljós flötur: töfluhaus, hover, síðuhaus á vefnum |
+| `--blue-tint` | `#e8eefc` | valið eða yfirdregið atriði |
+| `--row` / `--row-hover` | `#fafbfe` / `#f4f7fd` | oddatölulínur og hover í töflum |
+| `--line` | `#e3e8f2` | rammar um kassa og línur milli raða |
+| `--line-strong` | `#c9d2e6` | sterkari rammi (dráttarsvæði, upphleðsla) |
+| `--field` | `#cdd5e4` | rammi um reiti og gátreiti |
+| `--blue-line` | `#aebde8` | rammi við hover í ritlum |
+
+**Stöður**: hver staða hefur texta-, flatar- og rammalit:
+
+| Staða | Texti | Flötur | Rammi | Notkun |
+|---|---|---|---|---|
+| Í lagi | `--ok` `#0a7a3e` | `--ok-bg` `#e6f5ec` | `--ok-line` | birt, komið, samþykkt, lokið |
+| Athugið | `--warn` `#a15c00` | `--warn-bg` `#fff1d6` (merki), `--warn-tint` `#fffaf0` (kassar) | `--warn-line` `#f0c36b` | bíður, óvistað, þarf athygli |
+| Villa / eyðing | `--danger` `#c00000` | `--danger-bg` `#fdecec` | `--danger-line` | hafnað, vantar, eyða, villa |
+
+Á dökkum fleti (fótur vefsins) eru notaðir `--on-dark` (`#dfe6fb`) og `--on-dark-muted` (`#aebde8`).
+
+Reglur:
+
+- Litur einn segir aldrei stöðu: með honum fylgir texti eða tákn (t.d. hak og „Komið“).
+- Rautt er aðeins fyrir villur og eyðingu, ekki til áherslu.
+- Leyfðar undantekningar með eigin liti: verðlaunapeningar (`.place.p1–p3`), dökka stjórnstikan á vefnum (`.admin-bar`), forsíðuböndin (`.h2-band`, `.h2-tiles`), litir í tölvupóstritlinum (`.eb-*`, sem líkja eftir póstinum) og stakar síður með innbyggðum stílum (afskráning, prentsíður, tölvupóstar).
+
+## Letur
+
+Fyrirsagnir nota `--display` (Archivo) og meginmál `--body` (Source Sans 3).
+
+## Tákn
+
+Eitt táknasafn: `src/views/icons.tsx`, notað með `<Icon name="…" />`. Öll tákn eru línuteikningar á 24×24 grunni með línuþykkt 1.75 og fá lit úr CSS.
+
+- **Engin emoji og engin textatákn í viðmóti.** Ekki nota ←, →, ↑, ↓, ✓, ✗, ✕, ⋮⋮ eða sambærilegt. Notaðu táknin:
+
+| Þörf | Tákn |
+|---|---|
+| Til baka | `chevronLeft` í `<a class="back">` |
+| Áfram, opna, nánar | `chevronRight` |
+| Fella saman eða opna | `chevronDown` / `chevronUp` |
+| Færa upp eða niður | `arrowUp` / `arrowDown` |
+| Komið, samþykkt | `check` |
+| Loka, eyða úr lista, nei | `close` |
+| Viðvörun, vantar | `alert` |
+| Draga til að raða | `grip` |
+| Afturkalla / endurgera | `undo` / `redo` |
+| Bæta við | `plus` |
+| Upplýsingar | `info` |
+
+- **Litur:** tákn er sjálfgefið `--blue`. Í hnöppum og stöðumerkjum tekur það lit textans (`currentColor`), svo það er hvítt í fylltum hnappi, blátt í `ghost` og rautt í `danger`. Í hliðarvalmynd eru tákn `--muted` og `--blue` á völdu atriði.
+- **Stærð:** sjálfgefið 1.15em, þ.e. fylgir textanum. Fast 20–24px aðeins í hnöppum sem eru bara tákn (valmynd, myndaskoðari, farsímastika).
+- **Aðgengi:** tákn með texta er skraut (`aria-hidden`, sjálfgefið). Hnappur sem er bara tákn fær `aria-label` og `title`, t.d. `<button aria-label="Færa upp"><Icon name="arrowUp" /></button>`.
+- **Nýtt tákn:** er bætt við `PATHS` í `icons.tsx` í sama stíl (24×24, aðeins línur, enginn fylltur flötur). Ef það þarf líka í vafrakóða (t.d. `email-builder-client.ts`) er sama slóðin afrituð í `ICON_PATHS` þar.
+- Merki samfélagsmiðla (`facebook`, `instagram`, `youtube`, `tiktok`) eru aðeins notuð sem tenglar á viðkomandi miðil.
 
 ## Fyrirsagnir
 
@@ -151,7 +207,8 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 
 Áður en ný síða eða eining er gefin út:
 
-1. Keyra `npm run static`. CSS breytist ekki á staðbundna þjóninum fyrr en það hefur verið keyrt.
-2. Taka skjáskot af nýju síðunni við hlið eldri síðu af sömu gerð og bera þau saman.
-3. Keyra `node scripts/ui-audit.mjs /stjorn 200` (vefumsjón) og `node scripts/ui-audit.mjs / 200` (vefur), með `npx wrangler dev --port 8787` í gangi. Forritið flokkar reiti, töflur, hnappa, fyrirsagnir og bil eftir reiknuðu útliti. Nýr fámennur flokkur bendir á frávik frá staðlinum.
-4. Opinberar síður: athuga `og:image` (sjá CLAUDE.md).
+1. Keyra `npm run stadall`. Hún finnur hex-liti í CSS utan `:root` og textatákn í viðmótskóða. Hún á að skila „Engin frávik“.
+2. Keyra `npm run static`. CSS breytist ekki á staðbundna þjóninum fyrr en það hefur verið keyrt.
+3. Taka skjáskot af nýju síðunni við hlið eldri síðu af sömu gerð og bera þau saman.
+4. Keyra `node scripts/ui-audit.mjs /stjorn 200` (vefumsjón) og `node scripts/ui-audit.mjs / 200` (vefur), með `npx wrangler dev --port 8787` í gangi. Forritið flokkar reiti, töflur, hnappa, fyrirsagnir og bil eftir reiknuðu útliti. Nýr fámennur flokkur bendir á frávik frá staðlinum.
+5. Opinberar síður: athuga `og:image` (sjá CLAUDE.md).

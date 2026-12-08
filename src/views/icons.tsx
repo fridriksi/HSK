@@ -49,6 +49,13 @@ const PATHS = {
   info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.8v.2" /></>,
   expand: <path d="M7 7l5 5-5 5M13 7l5 5-5 5" />,
   collapse: <path d="M17 7l-5 5 5 5M11 7l-5 5 5 5" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  arrowUp: <path d="M12 19V5M6.5 10.5L12 5l5.5 5.5" />,
+  arrowDown: <path d="M12 5v14M6.5 13.5L12 19l5.5-5.5" />,
+  undo: <><path d="M9 14L4.5 9.5 9 5" /><path d="M4.5 9.5H15a4.5 4.5 0 010 9h-3" /></>,
+  redo: <><path d="M15 14l4.5-4.5L15 5" /><path d="M19.5 9.5H9a4.5 4.5 0 000 9h3" /></>,
+  grip: <><circle cx="9" cy="6" r=".9" /><circle cx="15" cy="6" r=".9" /><circle cx="9" cy="12" r=".9" /><circle cx="15" cy="12" r=".9" /><circle cx="9" cy="18" r=".9" /><circle cx="15" cy="18" r=".9" /></>,
+  alert: <><path d="M12 4l9 16H3z" /><path d="M12 10v4.5M12 17.3v.2" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

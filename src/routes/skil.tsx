@@ -5,6 +5,7 @@ import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { type AppEnv, type User, all, one, run, getSetting, setSetting, dateLong, fmtNum, today } from '../lib';
 import { FieldInput } from '../views/admin';
+import { Icon } from '../views/icons';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 
@@ -55,7 +56,7 @@ const items = (r: ClubReport | null) => [
 ];
 
 const Mark = ({ done, text }: { done: boolean; text?: string }) => (
-  <span class={done ? 'skil-ok' : 'skil-no'}>{done ? '✓' : '–'}{text ? <span class="skil-txt"> {text}</span> : null}<span class="sr-only">{done ? ' Komið' : ' Vantar'}</span></span>
+  <span class={done ? 'skil-ok' : 'skil-no'}>{done ? <Icon name="check" /> : '–'}{text ? <span class="skil-txt"> {text}</span> : null}<span class="sr-only">{done ? ' Komið' : ' Vantar'}</span></span>
 );
 
 function int(v: unknown): number | null {
@@ -112,7 +113,7 @@ export function skilRoutes(page: PageFn) {
               <tr>
                 <td><a href={`/stjorn/felog/${r.cid}/skil?ar=${year}`}>{r.name}</a></td>
                 <td><Mark done={!!r.agm_date} text={r.agm_date ? r.agm_date.slice(8, 10) + '.' + r.agm_date.slice(5, 7) + '.' : undefined} /></td>
-                <td>{r.accounts_file ? <a href={r.accounts_file} target="_blank" class="skil-ok">✓<span class="sr-only"> Opna ársreikning</span></a> : <Mark done={false} />}</td>
+                <td>{r.accounts_file ? <a href={r.accounts_file} target="_blank" class="skil-ok"><Icon name="check" /><span class="sr-only"> Opna ársreikning</span></a> : <Mark done={false} />}</td>
                 <td><Mark done={!!r.report_done_at} /></td>
                 <td class="num">{r.members_total != null ? fmtNum(r.members_total) : '–'}</td>
                 <td class="num">{r.members_18 != null ? fmtNum(r.members_18) : '–'}</td>

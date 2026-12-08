@@ -17,6 +17,7 @@ import { EntryForm, addToEvent, saveEventForm } from '../views/mot-entry';
 import { resolvePerson } from '../persons';
 import { EventResults, TeamTableView } from '../views/mot-results';
 import { asset } from '../static';
+import { Icon } from '../views/icons';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 
@@ -176,7 +177,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const cats = (m.notes.match(/^Flokkar: (.*)$/m)?.[1] ?? 'Fullorðnir');
     return page(c, m.name, 'mot', (
       <>
-        <p><a href="/stjorn/mot">← Öll mót</a></p>
+        <p><a class="back" href="/stjorn/mot"><Icon name="chevronLeft" />Öll mót</a></p>
         <div class="title-row"><h1>{m.name}</h1><span class="muted">{meetDates(m)} · {m.location} · {MEET_STATUS[m.status]}</span></div>
         <Tabs m={m} on="" />
         <div class="kpi-row">
@@ -307,7 +308,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const clubs = new Map(d.clubs.map((x) => [x.id, x.name]));
     return page(c, eventTitleIs(ev), 'mot', (
       <>
-        <p><a href={`/stjorn/mot/${m.id}`}>← {m.name}</a></p>
+        <p><a class="back" href={`/stjorn/mot/${m.id}`}><Icon name="chevronLeft" />{m.name}</a></p>
         {c.req.query('vistad') != null && <p class="flash ok">Vistað. {c.req.query('vistad')} línur breyttust.</p>}
         <Athugid q={c.req.query('athugid')} />
         <EntryForm ev={ev} entries={entries} athletes={new Map(d.athletes.map((a) => [a.id, a]))} clubs={clubs} action={`/stjorn/mot/${m.id}/grein/${ev.id}`} outdoor={outdoor(m)} addable={ev.kind === 'bod' ? undefined : addable} />
@@ -435,7 +436,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     };
     return page(c, `${m.name}: keppendur`, 'mot', (
       <>
-        <p><a href="/stjorn/mot">← Öll mót</a></p>
+        <p><a class="back" href="/stjorn/mot"><Icon name="chevronLeft" />Öll mót</a></p>
         <div class="title-row"><h1>{m.name}</h1><span class="muted">{meetDates(m)} · {m.location}</span></div>
         {manage && <Tabs m={m} on="/keppendur" />}
         <Athugid q={c.req.query('athugid')} />
@@ -603,7 +604,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const log = await all<{ who: string; action: string; data: string; at: string }>(c.env.DB, 'SELECT who, action, data, at FROM meet_log WHERE meet_id = ? ORDER BY id DESC LIMIT 40', m.id);
     return page(c, `${m.name}: úrslit`, 'mot', (
       <>
-        <p><a href="/stjorn/mot">← Öll mót</a></p>
+        <p><a class="back" href="/stjorn/mot"><Icon name="chevronLeft" />Öll mót</a></p>
         <div class="title-row"><h1>{m.name}</h1><span class="muted">{meetDates(m)} · {m.location}</span></div>
         <Tabs m={m} on="/urslit" />
         {t && <section class="panel"><h2>Heildarstigakeppni</h2><p class="help">Stig: {rulesOf(m).points.join('–')}{m.relay_factor !== 1 ? `, boðhlaup ×${m.relay_factor}` : ''}{m.max_events ? `, stig í mest ${m.max_events} greinum á keppanda` : ''}. Jöfn sæti deila stigum; gestir fá ekki stig.</p><TeamTableView t={t} clubs={clubs} athletes={athletes} /></section>}
@@ -651,7 +652,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const evName = new Map(d.events.map((e) => [e.id, e.code || eventTitleIs(e)]));
     return page(c, `${m.name}: greinastjórar`, 'mot', (
       <>
-        <p><a href="/stjorn/mot">← Öll mót</a></p>
+        <p><a class="back" href="/stjorn/mot"><Icon name="chevronLeft" />Öll mót</a></p>
         <div class="title-row"><h1>{m.name}</h1><span class="muted">{meetDates(m)} · {m.location}</span></div>
         <Tabs m={m} on="/greinastjorar" />
         <p class="lead">Greinastjóri fær tengil (eða QR-kóða) sem opnar skráningu árangurs í sínum greinum í síma. Ekkert lykilorð þarf og tengillinn hættir að virka eftir gildisdaginn.</p>
@@ -711,7 +712,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     if (!m || !canManage(c)) return c.notFound();
     return page(c, `${m.name}: stillingar`, 'mot', (
       <>
-        <p><a href="/stjorn/mot">← Öll mót</a></p>
+        <p><a class="back" href="/stjorn/mot"><Icon name="chevronLeft" />Öll mót</a></p>
         <div class="title-row"><h1>{m.name}</h1></div>
         <Tabs m={m} on="/stillingar" />
         <form method="post" action={`/stjorn/mot/${m.id}/stillingar`} class="panel mot-settings">
@@ -858,7 +859,7 @@ export function registerMotOfficials(app: Hono<AppEnv>) {
     const ev = d.events.find((e) => e.id === eid);
     if (!ev) return c.notFound();
     const html = (<>
-      <p><a href={`/motaskraning/${x.o.token}`}>← Greinar</a></p>
+      <p><a class="back" href={`/motaskraning/${x.o.token}`}><Icon name="chevronLeft" />Greinar</a></p>
       {c.req.query('vistad') != null && <p class="flash ok">Vistað.</p>}
       <Athugid q={c.req.query('athugid')} />
       <EntryForm ev={ev} entries={d.entries.filter((e) => e.event_id === ev.id)} athletes={new Map(d.athletes.map((a) => [a.id, a]))} clubs={new Map(d.clubs.map((y) => [y.id, y.name]))}

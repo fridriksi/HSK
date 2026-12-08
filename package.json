@@ -11,7 +11,8 @@
     "test": "node scripts/test-meet.mjs && node scripts/smoke-test.mjs && node scripts/smoke-mot.mjs",
     "deploy": "npm run static && wrangler deploy",
     "static": "node scripts/build-static.mjs",
-    "test:mot": "node scripts/test-meet.mjs"
+    "test:mot": "node scripts/test-meet.mjs",
+    "stadall": "node scripts/stadall-check.mjs"
   },
   "dependencies": {
     "exceljs": "4.4.0",

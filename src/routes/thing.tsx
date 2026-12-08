@@ -6,6 +6,7 @@ import { raw } from 'hono/html';
 import { type AppEnv, type User, all, one, run, dateLong, fmtNum, today } from '../lib';
 import { type ClubReport, delegates, taxRate } from './skil';
 import { resolvePerson } from '../persons';
+import { Icon } from '../views/icons';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 type Assembly = { id: number; slug: string; title: string; date: string | null; location: string; serrad: string | null };
@@ -60,7 +61,7 @@ async function overview(db: D1Database, a: Assembly) {
   return { year, skilYear, rows, serrad: serrad.map((s) => ({ ...s, main: dels.filter((d) => d.committee_id === s.id && !d.alternate), alts: dels.filter((d) => d.committee_id === s.id && d.alternate) })), dels, withDelegates, quorum: Math.ceil(clubs.length / 2), rate: await taxRate(db, skilYear) };
 }
 
-const VoteTag = ({ v }: { v: Vote }) => <span class={v === 'ja' ? 'skil-ok' : v === 'nei' ? 'skil-no' : 'muted'}>{v === 'ja' ? '✓ Já' : v === 'nei' ? '✗ Nei' : '? Óvíst'}</span>;
+const VoteTag = ({ v }: { v: Vote }) => <span class={v === 'ja' ? 'skil-ok' : v === 'nei' ? 'skil-no' : 'muted'}>{v === 'ja' ? <><Icon name="check" /> Já</> : v === 'nei' ? <><Icon name="close" /> Nei</> : 'Óvíst'}</span>;
 
 /** Mæting eins aðalfulltrúa: hak ef hann mætti, annars má velja varamann sem mætti í hans stað */
 const Attendance = ({ d, alts }: { d: Delegate; alts: Delegate[] }) => {
@@ -148,7 +149,7 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
     const sIds = o.serrad.map((s) => s.id);
     return page(c, `${a.title}: fulltrúar`, 'heradsthing', (
       <>
-        <p><a href="/stjorn/heradsthing">← Öll þing</a></p>
+        <p><a class="back" href="/stjorn/heradsthing"><Icon name="chevronLeft" />Öll þing</a></p>
         <h1>{a.title}</h1>
         <nav class="subtabs"><a href={`/stjorn/heradsthing/${a.id}`}>Upplýsingar og þinggögn</a><a href={`/stjorn/heradsthing/${a.id}/fulltruar`} class="on" aria-current="page">Fulltrúar og kjörbréf</a></nav>
         <div class="kpi-row">
@@ -188,7 +189,7 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
               ))}
               {o.serrad.map((s) => (
                 <tr class="current">
-                  <td>{s.name} <span class="muted small">(sérráð)</span></td><td class="num">–</td><td class="num">1</td><td><span class="skil-ok">✓ Já</span></td>
+                  <td>{s.name} <span class="muted small">(sérráð)</span></td><td class="num">–</td><td class="num">1</td><td><span class="skil-ok"><Icon name="check" /> Já</span></td>
                   <td class="del-cell">{s.main.length === 0 && <span class="muted">Engir skráðir</span>}{s.main.map((d) => <Attendance d={d} alts={s.alts} />)}</td>
                 </tr>
               ))}</tbody>
@@ -286,7 +287,7 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
           <h1>Mætingarlisti og atkvæðaskrá</h1>
           <p>{a.title} · {dateLong(a.date)} · {lines.length} skráðir fulltrúar. Hver fulltrúi fer með eitt atkvæði (7. gr.).</p>
           <table><thead><tr><th>#</th><th>Fulltrúi</th><th>Félag / sérráð</th><th>Atkvæðisréttur</th><th>Mætt</th><th>Varamaður í stað</th></tr></thead>
-            <tbody>{lines.map((l, i) => <tr><td>{i + 1}</td><td>{l.d.name}</td><td>{l.org}</td><td class={l.vote === 'nei' ? 'no' : ''}>{l.vote === 'ja' ? 'Já' : l.vote === 'nei' ? 'Nei' : 'Óvíst'}</td><td class="box">{l.d.attended ? '✓' : ''}</td><td>{l.sub?.name ?? ''}</td></tr>)}</tbody>
+            <tbody>{lines.map((l, i) => <tr><td>{i + 1}</td><td>{l.d.name}</td><td>{l.org}</td><td class={l.vote === 'nei' ? 'no' : ''}>{l.vote === 'ja' ? 'Já' : l.vote === 'nei' ? 'Nei' : 'Óvíst'}</td><td class="box">{/* stadall-undantekning: prentsíða */}{l.d.attended ? '✓' : ''}</td><td>{l.sub?.name ?? ''}</td></tr>)}</tbody>
           </table>
         </body></html>
     ));
