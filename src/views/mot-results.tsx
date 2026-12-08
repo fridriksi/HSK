@@ -42,7 +42,7 @@ export const EventResults: FC<{ ev: MeetEvent; entries: DbEntry[]; athletes: Map
           return (
             <div class="table-wrap">
               {(heats > 1 || (outdoor && w)) && <p class="mot-heat-label">{groupLabelIs(h, heats)}{outdoor && w ? <span class="muted"> · Vindur: {w}</span> : null}</p>}
-              <table class="mot-res-tbl">
+              <table class="tbl mot-res-tbl" data-no-cards data-no-sort>
                 <thead><tr><th class="num">Sæti</th><th class="num">Braut</th><th>Keppandi</th><th>Félag</th><th class="num">Árangur</th>{heats > 1 && <th class="num">Heild</th>}</tr></thead>
                 <tbody>{rows.map((r) => <tr><td class="num">{r.heatPlace ?? ''}</td><td class="num">{r.lane ?? ''}</td><td>{name(r)}</td><td class="small">{team(r)}</td><td class="num nowrap">{res(r)}</td>{heats > 1 && <td class="num muted">{r.place ?? ''}</td>}</tr>)}</tbody>
               </table>
@@ -56,7 +56,7 @@ export const EventResults: FC<{ ev: MeetEvent; entries: DbEntry[]; athletes: Map
     const bars = eventBars(ev, entries);
     return (
       <section class="mot-ev">{head}
-        <div class="table-wrap"><table class="mot-res-tbl">
+        <div class="table-wrap"><table class="tbl mot-res-tbl" data-no-cards data-no-sort>
           <thead><tr><th class="num">Sæti</th><th>Keppandi</th><th>Félag</th><th class="num">Árangur</th><th>Hæðir</th></tr></thead>
           <tbody>{ranked.map((r) => {
             const h = parseJson<Record<string, string>>(r.heights, {});
@@ -70,7 +70,7 @@ export const EventResults: FC<{ ev: MeetEvent; entries: DbEntry[]; athletes: Map
   const windOn = !!ev.wind && outdoor;
   return (
     <section class="mot-ev">{head}
-      <div class="table-wrap"><table class="mot-res-tbl">
+      <div class="table-wrap"><table class="tbl mot-res-tbl" data-no-cards data-no-sort>
         <thead><tr><th class="num">Sæti</th><th>Keppandi</th><th>Félag</th><th class="num">Árangur</th>{windOn && <th class="num">Vindur</th>}<th>Tilraunir</th></tr></thead>
         <tbody>{ranked.map((r) => {
           const att = parseJson<Attempt[]>(r.attempts, []);
@@ -92,7 +92,7 @@ export const TeamTableView: FC<{ t: TeamTable; clubs: Map<number, string>; athle
   const top = (g: 'kk' | 'kvk') => t.athletes.filter((a) => a.gender === g).slice(0, 3);
   return (
     <>
-      <div class="table-wrap"><table class="mot-res-tbl mot-team">
+      <div class="table-wrap"><table class="tbl mot-res-tbl mot-team" data-no-cards data-no-sort>
         <thead><tr><th class="num">Sæti</th><th>Félag</th><th class="num">Stig</th>{cats.length > 1 && cats.map((c) => <th class="num">{c}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => {
           const k = `${r.total}/${r.wins}`;
@@ -113,7 +113,7 @@ export const TeamTableView: FC<{ t: TeamTable; clubs: Map<number, string>; athle
         </div>
       )}
       <details class="mot-team-detail"><summary>Stig í hverri grein</summary>
-        <div class="table-wrap"><table class="mot-res-tbl small">
+        <div class="table-wrap"><table class="tbl mot-res-tbl small" data-no-cards data-no-sort>
           <thead><tr><th>Grein</th>{rows.map((r) => <th class="num">{shortClub(clubs.get(r.club_id) ?? '')}</th>)}</tr></thead>
           <tbody>{t.events.map((e, i) => <tr><td>{e.code || eventTitleIs(e)}</td>{rows.map((r) => <td class="num">{r.perEvent[i] ? fmtPoints(r.perEvent[i]) : ''}</td>)}</tr>)}</tbody>
         </table></div>

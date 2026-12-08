@@ -20,6 +20,10 @@ Allir reitir í vefumsjón eiga að líta eins út: fyrirsögn (feitletruð) fyr
 - Ef form er skrifað sem `<label>Texti<input/></label>` þarf formið einn af klösunum sem samræma útlitið (`mot-settings`, `mis-form` o.fl. neðst í `public/css/admin.css`). Ekki búa til nýja stíla fyrir reiti.
 - Skoðaðu nýtt form á skjáskoti við hlið eldra forms áður en það er gefið út.
 
+## Töflur
+
+Allar gagnatöflur, á vefnum og í vefumsjón, nota `class="tbl"` (`public/css/tables.css`): rammi og ávöl horn, ljós fyrirsagnarlína með litlu gráu letri, línur á milli raða og ljósar oddatölulínur. `public/js/tables.js` bætir við röðun og spjaldasýn í síma; `data-no-sort` og `data-no-cards` slökkva á því (t.d. í mótaúrslitum). Töflur í efni (`.prose table`, t.d. úrslit og lög af gamla vefnum) fá sama útlit í `site.css`. Ekki búa til nýja töflustíla; bættu frekar sérkennum (dálkabreidd o.þ.h.) við `.tbl` með aukaklasa.
+
 ## Tímaskráning
 
 Vinnustundir eru skráðar í https://claude.ai/artifact/7A9p43iC6jBcpgngCAci98 (safnið `timar`). Í lok hverrar vinnulotu: bæta við færslu með ArtifactData (`dags`, `klst`, `tegund: "forritun"`, `lysing`, `heimild: "aaetlad"`, `t`), tíminn áætlaður út frá commitum dagsins. Ekki tvískrá dag sem þegar er skráður; uppfæra þá færsluna.
