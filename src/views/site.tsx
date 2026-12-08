@@ -131,7 +131,7 @@ export const Layout: FC<{
           {chrome.social.length > 0 && (
             <section class="social-band" aria-label="Samfélagsmiðlar">
               <div class="wrap">
-                <h2 class="social-title">Fylgstu með HSK</h2>
+                <h2 class="social-title">Fylgstu með HSK á samfélagsmiðlum</h2>
                 <ul>
                   {chrome.social.map((s) => (
                     <li><a href={s.url} rel="noopener" target="_blank"><Icon name={s.icon} />{s.name}</a></li>
