@@ -113,8 +113,10 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                 <form method="post" action="/stjorn/utskra"><button title="Skrá út" aria-label="Skrá út"><Icon name="logout" /></button></form>
               </div>
               <div class="side-user">
-                <span>{user.name || user.email}</span>
-                <small>{user.roleName ?? ROLE_LABEL[user.role]}</small>
+                <div class="side-who">
+                  <span class="side-avatar" aria-hidden="true">{(user.name || user.email).trim().charAt(0).toUpperCase()}</span>
+                  <div><strong>{user.name || user.email}</strong><small>{user.roleName ?? ROLE_LABEL[user.role]}</small></div>
+                </div>
                 {viewAs && (
                   <form method="post" action="/stjorn/syn" class="view-as">
                     <label for="syn">Sýn</label>
@@ -128,7 +130,11 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <noscript><button class="btn small ghost">Skipta</button></noscript>
                   </form>
                 )}
-                <div><a href="/stjorn/adgangur">Lykilorð</a> · <a href="/" target="_blank">Skoða vef</a> · <form method="post" action="/stjorn/utskra" class="inline"><button class="linklike">Skrá út</button></form></div>
+                <ul class="side-actions">
+                  <li><a href="/stjorn/adgangur"><Icon name="key" />Lykilorð</a></li>
+                  <li><a href="/" target="_blank"><Icon name="eye" />Skoða vef</a></li>
+                  <li><form method="post" action="/stjorn/utskra"><button><Icon name="logout" />Skrá út</button></form></li>
+                </ul>
               </div>
               </div>
             </aside>
