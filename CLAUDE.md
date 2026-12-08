@@ -10,19 +10,15 @@ Hver opinber síða verður að sýna mynd þegar henni er deilt. Gættu þess a
 - Ef ný síða er búin til utan `render()` þarf hún sömu merki.
 - Eftir breytingar: skoða `og:image` í HTML-kóða síðunnar og að myndin svari 200. Facebook geymir gamlar upplýsingar; „Scrape Again“ í Sharing Debugger (developers.facebook.com/tools/debug) sækir þær upp á nýtt.
 
-## Form í vefumsjón
+## Hönnunarstaðall (skylda)
 
-Allir reitir í vefumsjón eiga að líta eins út: fyrirsögn (feitletruð) fyrir ofan, fullbreiður reitur með sama ramma, og tveir dálkar á breiðum skjá.
+Allar nýjar síður, form, töflur og hnappar, á vefnum og í vefumsjón, fylgja **`docs/stadall.md`**. Lestu hann áður en þú býrð til eða breytir viðmóti. Í stuttu máli:
 
-- Notaðu `<div class="form-grid">` með `<div class="field"><label for=…>…</label><input …/><small class="help">…</small></div>` (sjá t.d. `src/routes/skil.tsx`).
-- Gátreitur við hlið annarra reita: `<div class="field"><span class="field-label">Fyrirsögn</span><label class="check">…</label></div>`. Þá fær hann sömu hæð og ramma og innsláttarreitirnir.
-- Síunarstikur: `toolbar filter-bar` með `fb-field`.
-- Ef form er skrifað sem `<label>Texti<input/></label>` þarf formið einn af klösunum sem samræma útlitið (`mot-settings`, `mis-form` o.fl. neðst í `public/css/admin.css`). Ekki búa til nýja stíla fyrir reiti.
-- Skoðaðu nýtt form á skjáskoti við hlið eldra forms áður en það er gefið út.
-
-## Töflur
-
-Allar gagnatöflur, á vefnum og í vefumsjón, nota `class="tbl"` (`public/css/tables.css`): rammi og ávöl horn, ljós fyrirsagnarlína með litlu gráu letri, línur á milli raða og ljósar oddatölulínur. `public/js/tables.js` bætir við röðun og spjaldasýn í síma; `data-no-sort` og `data-no-cards` slökkva á því (t.d. í mótaúrslitum). Töflur í efni (`.prose table`, t.d. úrslit og lög af gamla vefnum) fá sama útlit í `site.css`. Ekki búa til nýja töflustíla; bættu frekar sérkennum (dálkabreidd o.þ.h.) við `.tbl` með aukaklasa.
+- **Reitir:** `<div class="form-grid">` > `<div class="field"><label for=…>…</label><input …/><small class="help">…</small></div>`. Gátreitur við hlið reita: `.field` > `span.field-label` + `label.check`. Síunarstikur: `toolbar filter-bar` með `fb-field`.
+- **Töflur:** alltaf `class="tbl"`. Sérkenni fara í aukaklasa. `data-no-sort` og `data-no-cards` slökkva á röðun og spjaldasýn.
+- **Hnappar:** `.btn` (einn aðalhnappur á hverju formi), `.btn.ghost` (aukaaðgerð), `.btn.small` (í töflum og síum), `.btn.danger` (eyðing). Engir nýir hnappaklasar og engin `style=` á hnappa.
+- Ekki búa til nýja grunnstíla fyrir reiti, töflur eða hnappa. Ef eitthvað vantar fer það í staðalinn (`docs/stadall.md`) og í sameiginlegu CSS-skrárnar.
+- **Áður en viðmót er gefið út:** keyra `npm run static`, taka skjáskot við hlið eldri síðu af sömu gerð og keyra `node scripts/ui-audit.mjs` (sjá staðalinn).
 
 ## Tímaskráning
 

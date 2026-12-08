@@ -996,7 +996,7 @@ const GrantForm = ({ fields, intro, values = {}, error, rounds = [] }: { fields:
         <input id="g-daemi" name="daemi" inputmode="numeric" required autocomplete="off" />
         <small>Svaraðu með tölustöfum. Þetta ver formið gegn ruslpósti.</small>
       </div>
-      <div class="gf"><button class="btn-hero solid">Senda umsókn</button></div>
+      <div class="gf"><button class="btn">Senda umsókn</button></div>
     </form>
   </section>
 );
@@ -1082,7 +1082,7 @@ const PageFormView = ({ pageId, f, values = {}, error }: { pageId: number; f: Pa
         <input id="s-daemi" name="daemi" inputmode="numeric" required autocomplete="off" />
         <small>Svaraðu með tölustöfum. Þetta ver formið gegn ruslpósti.</small>
       </div>
-      <div class="gf"><button class="btn-hero solid">{f.button || 'Senda skráningu'}</button></div>
+      <div class="gf"><button class="btn">{f.button || 'Senda skráningu'}</button></div>
     </form>
   </section>
 );

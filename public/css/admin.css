@@ -47,7 +47,7 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 .btn:hover { background: var(--blue-dark); border-color: var(--blue-dark); color: #fff; }
 .btn.ghost { background: #fff; color: var(--blue); }
 .btn.ghost:hover { background: var(--tint); }
-.btn.small { padding: 5px 10px; font-size: .82rem; }
+.btn.small { padding: 6px 12px; font-size: .85rem; }
 .btn.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
 .btn.danger:hover { background: var(--danger); color: #fff; }
 .btn.google { width: 100%; background: #fff; color: var(--ink); border-color: var(--line); }
