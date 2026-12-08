@@ -251,6 +251,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 
 .facts-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 24px; }
 .facts-list > div { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+@media (min-width: 981px) { .facts-list[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .facts-list dt { font-size: var(--fs-small); color: var(--muted); }
 .facts-list dd { margin: 2px 0 0; font-weight: 600; }
 

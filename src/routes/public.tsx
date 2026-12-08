@@ -427,7 +427,8 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
     <article class="article">
       <PageHead title={e.title} crumbs={[{ title: 'Mót og úrslit', path: '/mot' }, { title: 'Mót og viðburðir', path: '/mot/dagskra' }]} kicker={isMot ? 'Mót' : 'Viðburður'} kickerMot={isMot} />
       <div class="wrap article-body wide">
-        <dl class="facts-list">
+        {/* Fleiri en 6 atriði: tvær jafnar raðir (4 + 3) í stað einnar fullrar og eins staks atriðis í annarri */}
+        <dl class="facts-list" data-cols={[true, e.location, e.sport, e.age_groups, e.club_name || e.organizer, e.reg_deadline, e.fee > 0].filter(Boolean).length > 6 ? '4' : undefined}>
           <div><dt>Hvenær</dt><dd>{whenBox}</dd></div>
           {e.location && <div><dt>Hvar</dt><dd>{e.location}</dd></div>}
           {e.sport && <div><dt>Íþróttagrein</dt><dd>{e.sport}</dd></div>}
