@@ -26,7 +26,7 @@
     const items = [...document.querySelectorAll(input.dataset.filter)];
     const empty = input.dataset.empty ? document.querySelector(input.dataset.empty) : null;
     // Öll orð í leitinni þurfa að koma fyrir (hástafir skipta ekki máli)
-    const norm = (t) => t.toLowerCase().replace(/\s+/g, ' ');
+    const norm = (t) => t.normalize('NFC').toLowerCase().replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g, '').replace(/\s+/g, ' ');
     const filter = () => {
       const words = norm(input.value).trim().split(' ').filter(Boolean);
       let shown = 0;

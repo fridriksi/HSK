@@ -17,6 +17,24 @@ app.use('*', async (c, next) => {
   c.header('X-Frame-Options', 'SAMEORIGIN');
 });
 
+// Leitarstrengir á sama Unicode-formi: sumir vafrar/lyklaborð senda „ö“ sem „o“ + tvípunkt (NFD)
+// eða ósýnilega stafi, og þá finnst ekkert. Vísað er á sömu slóð með hreinsuðum gildum.
+const INVISIBLE = /[\u00AD\u200B-\u200F\u2060\uFEFF]/g;
+app.use('*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (c.req.method === 'GET' && url.search) {
+    let changed = false;
+    const params = new URLSearchParams();
+    for (const [k, v] of url.searchParams) {
+      const clean = v.normalize('NFC').replace(INVISIBLE, '');
+      if (clean !== v) changed = true;
+      params.append(k, clean);
+    }
+    if (changed) return c.redirect(url.pathname + '?' + params.toString(), 302);
+  }
+  await next();
+});
+
 // Síður sem hafa verið færðar í veftré vísa á nýja slóð
 app.use('*', async (c, next) => {
   await next();

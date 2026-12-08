@@ -3306,7 +3306,8 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
   const data: Record<string, unknown> = {};
   for (const field of visibleFields(t, user)) {
     const raw = f.get(field.name);
-    const v = raw === null ? '' : String(raw).trim();
+    // NFC: sama form á séríslenskum stöfum hvaða vafri sem skrifar
+    const v = raw === null ? '' : String(raw).normalize('NFC').trim();
     switch (field.type) {
       case 'richtext': data[field.name] = sanitizeHtml(v); break;
       // Þúsundapunktar og bil („1.000“) eru fjarlægð áður en talan er lesin
