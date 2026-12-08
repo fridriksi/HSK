@@ -172,7 +172,7 @@ function toInput(type: string, v: unknown): string {
   return s;
 }
 
-type Opt = { id: number; label: string; group?: string; data?: Record<string, string> };
+type Opt = { id: number | string; label: string; group?: string; data?: Record<string, string> };
 export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[] }> = ({ f, value, options }) => {
   const id = 'f_' + f.name;
   const v = toInput(f.type, value);

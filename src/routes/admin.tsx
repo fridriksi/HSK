@@ -2882,7 +2882,11 @@ async function refOptions(c: Context<AppEnv>, t: ContentType, row?: Partial<Row>
   const db = c.env.DB;
   const need = new Set(t.fields.map((f) => f.type));
   return {
-    club: need.has('club') ? (await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name')).map((r) => ({ id: r.id, label: r.name })) : [],
+    // Nefndir og ráð HSK fyrst (oftast boða þær til móta), síðan aðildarfélög. Nefnd er vistuð í committee_id.
+    club: need.has('club') ? [
+      ...(await all<{ id: number; name: string }>(db, 'SELECT id, name FROM committees ORDER BY sort, name')).map((r) => ({ id: 'n:' + r.id, label: r.name, group: 'Nefndir og ráð HSK' })),
+      ...(await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name')).map((r) => ({ id: r.id, label: r.name, group: 'Aðildarfélög' })),
+    ] : [],
     event: need.has('event') ? await eventOptions(db, Number(row?.event_id) || undefined, t.key === 'urslit') : [],
     album: need.has('album') ? (await all<{ id: number; title: string; date: string }>(db, 'SELECT id, title, date FROM albums ORDER BY date DESC LIMIT 300')).map((r) => ({ id: r.id, label: `${dateLong(r.date)} – ${r.title}` })) : [],
     ...(need.has('suggest') ? await recordSuggestions(db) : {}),
@@ -3100,7 +3104,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               const head = pending; pending = null;
               return <>
                 {head && <div class="form-section"><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
-                <FieldInput f={f} value={row?.[f.name]} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'event' | 'album']} />
+                <FieldInput f={f} value={f.type === 'club' && row?.committee_id ? 'n:' + row.committee_id : row?.[f.name]} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'event' | 'album']} />
               </>;
             });
           })()}
@@ -3296,7 +3300,14 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
     switch (field.type) {
       case 'richtext': data[field.name] = sanitizeHtml(v); break;
       case 'number': data[field.name] = v === '' ? 0 : parseInt(v, 10) || 0; break;
-      case 'club': case 'event': case 'album': data[field.name] = v ? parseInt(v, 10) : null; break;
+      case 'club': {
+        // Gildið er annaðhvort id aðildarfélags eða „n:id“ nefndar
+        const com = v.startsWith('n:') ? parseInt(v.slice(2), 10) || null : null;
+        data[field.name] = com || !v ? null : parseInt(v, 10) || null;
+        data.committee_id = com;
+        break;
+      }
+      case 'event': case 'album': data[field.name] = v ? parseInt(v, 10) : null; break;
       case 'datetime': data[field.name] = v ? (v.length === 10 ? v : v.replace('T', ' ').slice(0, 16) + ':00') : null; break;
       case 'date': data[field.name] = v ? v.slice(0, 10) : null; break;
       case 'select': {

@@ -314,8 +314,8 @@ const ShareBar = ({ url, title }: { url: string; title: string }) => (
 
 app.get('/frett/:slug', async (c) => {
   const n = await one<NewsRow & { id: number; club_name: string | null; album_slug: string | null; ev_id: number | null; ev_title: string | null; ev_start: string | null; ev_location: string | null; ev_kind: string | null }>(c.env.DB,
-    `SELECT n.*, cl.name AS club_name, a.slug AS album_slug, ev.id AS ev_id, ev.title AS ev_title, ev.starts_at AS ev_start, ev.location AS ev_location, ev.kind AS ev_kind
-     FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN albums a ON a.id = n.album_id LEFT JOIN events ev ON ev.id = n.event_id AND ev.status = 'published'
+    `SELECT n.*, coalesce(cm.name, cl.name) AS club_name, a.slug AS album_slug, ev.id AS ev_id, ev.title AS ev_title, ev.starts_at AS ev_start, ev.location AS ev_location, ev.kind AS ev_kind
+     FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN committees cm ON cm.id = n.committee_id LEFT JOIN albums a ON a.id = n.album_id LEFT JOIN events ev ON ev.id = n.event_id AND ev.status = 'published'
      WHERE n.slug = ? AND n.status = 'published'`, c.req.param('slug'));
   if (!n) return notFound(c);
   const crumb = n.kind === 'frett'
@@ -407,7 +407,7 @@ const NewsListing = ({ data, base }: { data: Awaited<ReturnType<typeof newsList>
 
 app.get('/vidburdur/:id{[0-9]+}', async (c) => {
   const e = await one<EventRow & { description: string; url: string; age_groups: string; organizer: string; reg_deadline: string | null; attachment: string; club_name: string | null }>(c.env.DB,
-    "SELECT e.*, cl.name AS club_name FROM events e LEFT JOIN clubs cl ON cl.id = e.club_id WHERE e.id = ? AND e.status = 'published'", c.req.param('id'));
+    "SELECT e.*, coalesce(cm.name, cl.name) AS club_name FROM events e LEFT JOIN clubs cl ON cl.id = e.club_id LEFT JOIN committees cm ON cm.id = e.committee_id WHERE e.id = ? AND e.status = 'published'", c.req.param('id'));
   if (!e) return notFound(c);
   const results = await all<{ id: number; title: string; date: string; sport: string }>(c.env.DB, "SELECT id, title, date, sport FROM results WHERE event_id = ? AND status = 'published'", e.id);
   const albums = await all<{ slug: string; title: string }>(c.env.DB, 'SELECT slug, title FROM albums WHERE event_id = ?', e.id);
