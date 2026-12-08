@@ -912,6 +912,36 @@ app.get('/leit', async (c) => {
   ));
 });
 
+// ---------- Vefkort fyrir leitarvélar ----------
+
+app.get('/sitemap.xml', async (c) => {
+  const site = c.env.SITE_URL;
+  const day = (d: string | null | undefined) => (d ? d.slice(0, 10) : '');
+  const db = c.env.DB;
+  const [pages, news, events, results, clubs, albums] = await Promise.all([
+    // Undirsíður kaflasíðna og skjalasafna vísa áfram á yfirsíðuna; 'first' vísar á fyrstu undirsíðu
+    all<{ path: string; d: string }>(db, `SELECT p.path, p.updated_at d FROM pages p LEFT JOIN pages par ON par.id = p.parent_id
+      WHERE p.status = 'published' AND p.module != 'first' AND (par.id IS NULL OR par.module NOT IN ('sections', 'archive', 'laws', 'documents')) ORDER BY p.path`),
+    all<{ slug: string; d: string }>(db, "SELECT slug, COALESCE(updated_at, published_at) d FROM news WHERE status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC"),
+    all<{ id: number; d: string }>(db, "SELECT id, updated_at d FROM events WHERE status = 'published' ORDER BY starts_at DESC"),
+    all<{ id: number; d: string }>(db, "SELECT id, updated_at d FROM results WHERE status = 'published' ORDER BY date DESC"),
+    all<{ slug: string; d: string }>(db, 'SELECT slug, updated_at d FROM clubs ORDER BY slug'),
+    all<{ slug: string; d: string }>(db, 'SELECT slug, updated_at d FROM albums ORDER BY date DESC'),
+  ]);
+  const url = (path: string, d?: string) => `<url><loc>${escapeHtml(site + path)}</loc>${day(d) ? `<lastmod>${day(d)}</lastmod>` : ''}</url>`;
+  const urls = [
+    url('/'),
+    ...pages.map((p) => url('/' + p.path.split('/').map(encodeURIComponent).join('/'), p.d)),
+    ...news.map((n) => url('/frett/' + encodeURIComponent(n.slug), n.d)),
+    ...events.map((e) => url('/vidburdur/' + e.id, e.d)),
+    ...results.map((r) => url('/urslit/' + r.id, r.d)),
+    ...clubs.map((f) => url('/felag/' + encodeURIComponent(f.slug), f.d)),
+    ...albums.map((a) => url('/album/' + encodeURIComponent(a.slug), a.d)),
+  ];
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`, 200,
+    { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' });
+});
+
 // ---------- RSS ----------
 
 app.get('/rss.xml', async (c) => {
