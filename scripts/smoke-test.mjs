@@ -378,12 +378,13 @@ try {
 
   // 3i. Nýtt met skráð í vefumsjón birtist í töflunni á HSK met
   await admin.goto(`${BASE}/stjorn/ny-met/nytt`);
-  ok(await admin.locator('#f_event_list option[value="60 m hlaup"]').count() > 0, 'Greinar úr metaskrám eru í boði við skráningu nýs mets');
-  await admin.fill('#f_event', '60 m hlaup');
+  ok(await admin.locator('#f_event optgroup[label="Hlaup á braut"] option[value="60 m hlaup"]').count() > 0
+    && await admin.locator('#f_age_group optgroup[label="Öldungar, konur"] option[value="Konur 60–64 ára"]').count() > 0, 'Greinar og aldursflokkar eru í flokkuðum fellilistum við skráningu nýs mets');
+  await admin.selectOption('#f_event', '60 m hlaup');
   await admin.fill('#f_result', '6,99');
   await admin.fill('#f_athlete', `Prufa Metsdóttir ${stamp}`);
   await admin.selectOption('#f_category', 'innanhuss');
-  await admin.fill('#f_age_group', 'Konur');
+  await admin.selectOption('#f_age_group', 'Konur');
   await admin.fill('#f_date', '2026-11-20');
   await admin.fill('#f_place', 'Selfoss');
   await admin.click('button:has-text("Vista")');
@@ -420,22 +421,24 @@ try {
 
   // 3k. Skrá nýtt met: gilt met í völdum flokki birtist og varað er við röngum aldursflokki
   await admin.goto(`${BASE}/stjorn/ny-met/nytt`);
-  await admin.fill('#f_event', '60 m hlaup');
+  await admin.selectOption('#f_event', '60 m hlaup');
   await admin.selectOption('#f_category', 'innanhuss');
-  await admin.fill('#f_age_group', 'Piltar 11 ára');
+  await admin.selectOption('#f_age_group', 'Piltar 11 ára');
   await admin.fill('#f_date', '2030-01-01');
   await admin.waitForSelector('.record-check.info:has-text("Gilt met núna")');
   ok(await admin.locator('.record-check .ok').count() > 0, 'Formið sýnir gilt met og að nýja metið leysi það af');
-  // „Piltar 11“ án „ára“ er sami flokkur og „Piltar 11 ára“
-  await admin.fill('#f_age_group', 'Piltar 11');
+  // „Annað …“ opnar textareit; „Piltar 11“ án „ára“ er sami flokkur og „Piltar 11 ára“
+  await admin.selectOption('#f_age_group', 'Annað');
+  ok(await admin.isVisible('#f_age_group_other'), '„Annað …“ í aldursflokki opnar textareit');
+  await admin.fill('#f_age_group_other', 'Piltar 11');
   await admin.waitForTimeout(600);
   await admin.waitForSelector('.record-check.info:has-text("Gilt met núna")');
   ok(true, 'Aldursflokkur án „ára“ þekkist sem sami flokkur');
-  await admin.fill('#f_age_group', 'Piltar 10');
+  await admin.fill('#f_age_group_other', 'Piltar 10');
   await admin.waitForSelector('.record-check.warn:has-text("Ekkert met finnst")');
   await admin.click('.record-check [data-pick-group="Piltar 11 ára"]');
   await admin.waitForSelector('.record-check.info');
-  ok((await admin.inputValue('#f_age_group')) === 'Piltar 11 ára', 'Varað við óþekktum aldursflokki og hægt að velja réttan');
+  ok((await admin.inputValue('#f_age_group')) === 'Piltar 11 ára' && !(await admin.isVisible('#f_age_group_other')), 'Varað við óþekktum aldursflokki og hægt að velja réttan');
 
   // 3l. Mót og viðburðir: Lesa úr texta fyllir út reiti eftir reglum (dagsetning, tími, staður, frestur, tengill, grein)
   await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);

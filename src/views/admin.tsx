@@ -251,6 +251,25 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[]; otherTe
       break;
     }
     case 'suggest':
+      if (f.other) {
+        // Flokkaður fellilisti; gildi utan listans er skráð í „Annað …“
+        const opts = options ?? [];
+        const custom = !!v && !opts.some((o) => o.label === v);
+        const sel = custom ? f.other : v;
+        const groups = [...new Set(opts.map((o) => o.group ?? ''))];
+        const item = (o: Opt) => <option value={o.label} selected={o.label === sel}>{o.label}</option>;
+        input = (
+          <>
+            <select id={id} name={f.name} required={f.required} data-other={f.other}>
+              <option value="">Veldu …</option>
+              {groups.map((g) => g ? <optgroup label={g}>{opts.filter((o) => o.group === g).map(item)}</optgroup> : opts.filter((o) => !o.group).map(item))}
+              <option value={f.other} selected={sel === f.other}>{f.other} …</option>
+            </select>
+            <input type="text" class="other-input" id={id + '_other'} name={f.name + '__other'} value={custom ? v : ''} placeholder={f.otherPlaceholder ?? 'Skrifaðu heiti'} aria-label={f.label + ': annað'} hidden={sel !== f.other} />
+          </>
+        );
+        break;
+      }
       // Textareitur með tillögum (datalist); hægt að velja úr lista eða skrifa nýtt
       input = (
         <>

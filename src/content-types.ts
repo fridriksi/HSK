@@ -16,6 +16,8 @@ export type Field = {
   other?: string;
   /** Fyrir 'club': textadálkur sem geymir „HSK“ eða heiti sem slegið er inn undir „Annað“ (t.d. organizer) */
   otherField?: string;
+  /** Texti í „Annað“-reitnum (sjálfgefið „Skrifaðu heiti“) */
+  otherPlaceholder?: string;
   /** Reitir sem aðeins starfsfólk HSK sér (ekki félagsaðgangur) */
   staffOnly?: boolean;
   /** Talnareitur sýndur tómur þegar gildið er 0 */
@@ -179,11 +181,11 @@ export const contentTypes: ContentType[] = [
     key: 'ny-met', table: 'record_entries', label: 'Ný met', singular: 'nýtt met', titleField: 'event', dateField: 'date', order: 'date DESC, id DESC',
     publicUrl: () => '/mot/hsk-met',
     fields: [
-      { name: 'event', label: 'Grein', type: 'suggest', suggest: 'record_events', required: true, help: 'Veldu grein úr listanum svo metið raðist með sömu grein í töflunni, t.d. „60 m hlaup“ eða „Kúluvarp (4 kg)“.', wide: true },
+      { name: 'event', label: 'Grein', type: 'suggest', suggest: 'record_events', other: 'Annað', otherPlaceholder: 'Heiti greinar', required: true, help: 'Veldu grein úr listanum svo metið raðist með sömu grein í töflunni. „Annað“ ef greinin er ekki á listanum.', wide: true },
       { name: 'result', label: 'Árangur', type: 'text', required: true, help: 'Eins og í metaskrá, t.d. 7,41 eða 2:05,30' },
       { name: 'athlete', label: 'Nafn', type: 'text', required: true, personSearch: true, help: 'Sláðu inn nafn og veldu úr einstaklingaskrá eða keppendum í úrslitum. Fyrir boðhlaup: nafn sveitar eða félags.' },
       { name: 'category', label: 'Flokkur', type: 'select', required: true, options: Object.fromEntries(Object.entries(RECORD_CATEGORIES).filter(([k]) => k !== 'reglur')) },
-      { name: 'age_group', label: 'Aldursflokkur', type: 'suggest', suggest: 'record_groups', help: 'T.d. „Piltar 15 ára“, „Konur 60–64 ára“ eða „Karlar“' },
+      { name: 'age_group', label: 'Aldursflokkur', type: 'suggest', suggest: 'record_groups', other: 'Annað', otherPlaceholder: 'T.d. F38', help: '„Annað“ ef flokkurinn er ekki á listanum, t.d. annar fötlunarflokkur.' },
       { name: 'date', label: 'Met sett', type: 'date', required: true },
       { name: 'place', label: 'Staður', type: 'suggest', suggest: 'record_places' },
       { name: 'club', label: 'Félag', type: 'clubname', other: 'Annað', help: 'Valfrjálst. „Annað“ fyrir félag utan HSK.' },

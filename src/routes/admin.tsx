@@ -13,7 +13,7 @@ import { sendMail, notifyAdmins } from '../mail';
 import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap, todayIso } from '../grant';
 import { archivedRecords } from '../record-catalogue-data';
 import { catalogueRows } from '../record-rows';
-import { currentRecords, groupLabel, isSwimEvent, SWIM_CATEGORY } from '../record-catalogue';
+import { AGE_GROUPS, canonicalEvent, currentRecords, EVENT_GROUP_ORDER, eventGroup, groupLabel, isSwimEvent, SWIM_CATEGORY } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
 import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
@@ -3453,14 +3453,19 @@ async function refOptions(c: Context<AppEnv>, t: ContentType, row?: Partial<Row>
   };
 }
 
-/** Tillögur fyrir skráningu nýrra meta: greinar, aldursflokkar og staðir sem þegar eru í HSK met */
+/** Valkostir við skráningu nýrra meta: greinar og aldursflokkar í flokkuðum fellilistum, staðir sem tillögur */
 async function recordSuggestions(db: D1Database) {
   const added = await all<{ event: string; age_group: string; place: string }>(db, 'SELECT event, age_group, place FROM record_entries');
-  const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'is', { numeric: true })).map((label, id) => ({ id, label }));
+  const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'is', { numeric: true }));
+  // Greinar með samræmdum heitum (eins og í metaskránni), flokkaðar; greinar sem passa engum flokki fara undir „Annað …“
+  const events = uniq([...archivedRecords.map((r) => r.event), ...added.map((r) => r.event)].map(canonicalEvent))
+    .map((label) => ({ label, group: eventGroup(label) }))
+    .filter((o) => o.group !== 'Aðrar greinar')
+    .sort((a, b) => EVENT_GROUP_ORDER.indexOf(a.group) - EVENT_GROUP_ORDER.indexOf(b.group));
   return {
-    record_events: uniq([...archivedRecords.map((r) => r.event), ...added.map((r) => r.event)]),
-    record_groups: uniq([...archivedRecords.flatMap((r) => r.groups), ...added.map((r) => r.age_group)].map(groupLabel)),
-    record_places: uniq([...archivedRecords.map((r) => r.place), ...added.map((r) => r.place)]),
+    record_events: events.map((o, id) => ({ id, label: o.label, group: o.group })),
+    record_groups: AGE_GROUPS.flatMap((g) => g.items.map((label) => ({ label, group: g.group }))).map((o, id) => ({ id, ...o })),
+    record_places: uniq([...archivedRecords.map((r) => r.place), ...added.map((r) => r.place)]).map((label, id) => ({ id, label })),
   };
 }
 
@@ -3669,7 +3674,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               const head = pending; pending = null;
               return <>
                 {head && <div class="form-section" id={`hluti-${f.name}`}><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
-                <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'clubname' | 'event' | 'album']} />
+                <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string; group?: string }[]>)[f.suggest] : opts[f.type as 'club' | 'clubname' | 'event' | 'album']} />
               </>;
             });
           })()}
@@ -3911,7 +3916,12 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
       case 'multiselect': data[field.name] = f.getAll(field.name).map((x) => String(x).trim()).filter(Boolean).join(', '); break;
       case 'url': data[field.name] = v && !/^(https?:|mailto:|\/)/.test(v) ? 'https://' + v : v; break;
       case 'board': data[field.name] = boardFromForm(f, field.roles ?? BOARD_ROLES); break;
-      case 'suggest': data[field.name] = field.suggest === 'record_groups' ? groupLabel(v) : v; break;
+      case 'suggest': {
+        // Fellilisti með „Annað …“: textinn úr aukareitnum er vistaður
+        const val = field.other && v === field.other ? String(f.get(field.name + '__other') ?? '').normalize('NFC').trim().slice(0, 200) : v;
+        data[field.name] = field.suggest === 'record_groups' ? groupLabel(val) : val;
+        break;
+      }
       default: data[field.name] = v;
     }
   }

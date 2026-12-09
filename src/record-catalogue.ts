@@ -293,3 +293,33 @@ export function canonicalCatalogue(rows: RecordResult[]): RecordResult[] {
   });
   return changed ? mergeCatalogue(out) : out;
 }
+
+/** Aldursflokkar í fellilista við skráningu meta, í föstum flokkum. Gildi utan listans fara undir „Annað …“. */
+export const AGE_GROUPS: { group: string; items: string[] }[] = (() => {
+  const yngri = ['11', '12', '13', '14', '15', '16–17', '18–19', '20–22'];
+  const oldungar = Array.from({ length: 13 }, (_, i) => `${30 + i * 5}–${34 + i * 5}`);
+  return [
+    { group: 'Fullorðnir', items: ['Karlar', 'Konur', 'Bæði kyn'] },
+    { group: 'Piltar', items: yngri.map((a) => `Piltar ${a} ára`) },
+    { group: 'Stúlkur', items: yngri.map((a) => `Stúlkur ${a} ára`) },
+    { group: 'Bæði kyn, ungmenni', items: ['16–17', '18–19', '20–22'].map((a) => `Bæði kyn ${a} ára`) },
+    { group: 'Öldungar, karlar', items: ['Karlar 25–29 ára', ...oldungar.map((a) => `Karlar ${a} ára`)] },
+    { group: 'Öldungar, konur', items: oldungar.map((a) => `Konur ${a} ára`) },
+    { group: 'Fötlunarflokkar', items: ['F20', 'F34', 'F36'] },
+  ];
+})();
+
+/** Flokkur greinar í fellilista við skráningu meta */
+export function eventGroup(event: string): string {
+  const e = event.toLowerCase();
+  if (isSwimEvent(event)) return 'Sund';
+  if (/boðhlaup/.test(e)) return 'Boðhlaup';
+  if (/grindahlaup|hindrunarhlaup/.test(e)) return 'Grinda- og hindrunarhlaup';
+  if (/götuhlaup|maraþon|laugaveg|skokk/.test(e)) return 'Götu- og víðavangshlaup';
+  if (/hlaup$/.test(e)) return 'Hlaup á braut';
+  if (/stökk/.test(e)) return 'Stökk';
+  if (/þraut/.test(e)) return 'Þrautir';
+  if (/kast|varp/.test(e)) return 'Köst';
+  return 'Aðrar greinar';
+}
+export const EVENT_GROUP_ORDER = ['Hlaup á braut', 'Grinda- og hindrunarhlaup', 'Boðhlaup', 'Götu- og víðavangshlaup', 'Stökk', 'Köst', 'Þrautir', 'Sund', 'Aðrar greinar'];

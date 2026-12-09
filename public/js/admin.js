@@ -991,22 +991,30 @@
     const toKey = (iso) => iso ? Number(iso.replaceAll('-', '')) : 0;
     const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     let timer;
+    // Fellilisti með „Annað …“: gildið er þá textinn í aukareitnum
+    const otherBox = (el) => document.getElementById(el.id + '_other');
+    const val = (el) => el.dataset.other && el.value === el.dataset.other ? (otherBox(el)?.value || '') : el.value;
+    const pickGroup = (g) => {
+      if ([...recGroup.options].some((o) => o.value === g)) { recGroup.value = g; if (otherBox(recGroup)) otherBox(recGroup).hidden = true; }
+      else if (recGroup.dataset.other && otherBox(recGroup)) { recGroup.value = recGroup.dataset.other; otherBox(recGroup).hidden = false; otherBox(recGroup).value = g; }
+      else recGroup.value = g;
+    };
     const check = async () => {
-      const params = new URLSearchParams({ grein: recEvent.value, flokkur: recCat.value, aldur: recGroup.value, id: self });
-      if (!recEvent.value.trim()) { box.hidden = true; return; }
+      const params = new URLSearchParams({ grein: val(recEvent), flokkur: recCat.value, aldur: val(recGroup), id: self });
+      if (!val(recEvent).trim()) { box.hidden = true; return; }
       const res = await fetch('/stjorn/met-gild?' + params, { credentials: 'same-origin' });
       const d = await res.json().catch(() => ({}));
       box.hidden = false;
       box.className = 'record-check';
       if (d.status === 'ny-grein') {
         box.classList.add('warn');
-        box.innerHTML = '<strong>Greinin finnst ekki í metaskrám.</strong> Athugaðu stafsetningu og veldu heiti úr listanum, t.d. „60 m hlaup“. Ef þetta er ný grein má vista samt.';
+        box.innerHTML = '<strong>Greinin finnst ekki í metaskrám.</strong> Veldu heiti úr listanum ef hægt er. Ef þetta er ný grein má vista samt.';
       } else if (d.status === 'enginn-flokkur') {
         box.classList.add('warn');
         box.innerHTML = '<strong>Ekkert met finnst í þessum aldursflokki.</strong> ' + (d.groups.length
           ? 'Aldursflokkar sem til eru í þessari grein og flokki: ' + d.groups.map((g) => `<button type="button" class="linklike" data-pick-group="${esc(g)}">${esc(g)}</button>`).join(', ') + '.'
           : 'Engin met eru í þessari grein í völdum flokki.');
-        box.querySelectorAll('[data-pick-group]').forEach((b) => b.addEventListener('click', () => { recGroup.value = b.dataset.pickGroup; check(); }));
+        box.querySelectorAll('[data-pick-group]').forEach((b) => b.addEventListener('click', () => { pickGroup(b.dataset.pickGroup); check(); }));
       } else if (d.status === 'til') {
         const newKey = toKey(recDate && recDate.value);
         const latest = Math.max(0, ...d.current.map((r) => r.dateKey || 0));
@@ -1019,7 +1027,7 @@
       } else box.hidden = true;
     };
     const later = () => { clearTimeout(timer); timer = setTimeout(check, 300); };
-    [recEvent, recGroup].forEach((el) => el.addEventListener('input', later));
+    [recEvent, recGroup, otherBox(recEvent), otherBox(recGroup)].forEach((el) => el && el.addEventListener('input', later));
     [recEvent, recGroup, recCat, recDate].forEach((el) => el && el.addEventListener('change', check));
     check();
   }
