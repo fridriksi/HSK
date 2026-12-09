@@ -35,6 +35,7 @@ import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerUmferd } from './umferd';
 import { registerHjalp } from './hjalp';
 import { registerLeit } from './leit';
+import { registerFolk, PeopleTabs, staleBoards, clubBoardDue, upcomingBirthdays, HONOR_SUGGESTIONS } from './folk';
 import { DashHead, DashSection, Spark, MonthBars, MONTHS_SHORT, MONTHS, greeting } from '../views/dash';
 import { docxToHtml } from '../docx';
 import { syncPeople } from '../people';
@@ -351,6 +352,7 @@ registerHreinsun(app, page, mediaUses);
 registerUmferd(app, page);
 registerHjalp(app, page);
 registerLeit(app, page);
+registerFolk(app, page, staffOnly);
 registerYfirferd(app, page, { dupes: (c, path) => dupesView(c, path), fixes: (db) => fixesView(db), mediaUses });
 registerMot(app, page);
 
@@ -378,11 +380,19 @@ app.get('/', async (c) => {
        UNION ALL SELECT 'vidburdir', id, title, status, review_note, created_at FROM events WHERE club_id = ?
        ORDER BY created_at DESC LIMIT 30`, user.club_id ?? 0, user.club_id ?? 0);
     const waiting = mine.filter((r) => r.status === 'pending').length;
+    const boardDue = user.club_id ? await clubBoardDue(db, user.club_id) : null;
     return page(c, 'Yfirlit', 'home', (
       <div class="dash">
         <DashHead title={greeting(user.name)} lead={<>Þú ert skráð/ur inn fyrir <strong>{club?.name ?? 'aðildarfélag'}</strong>. {waiting ? `${waiting === 1 ? '1 innsending bíður' : `${waiting} innsendingar bíða`} samþykktar HSK.` : 'Fréttir og viðburðir sem þú sendir inn birtast eftir að starfsfólk HSK hefur samþykkt þau.'}</>} />
         <div class="dash-body">
           <div class="dash-main">
+            {boardDue && (
+              <section class="panel attention">
+                <h2>Uppfærið stjórn félagsins</h2>
+                <p>{boardDue === 'vantar' ? 'Dagsetning aðalfundar hefur ekki verið skráð.' : 'Meira en ár er liðið frá skráðum aðalfundi.'} Farið yfir stjórnina eftir aðalfund og skráið dagsetninguna í reitinn <strong>Stjórn kjörin</strong>, líka ef stjórnin er óbreytt.</p>
+                <a class="btn" href={`/stjorn/felog/${user.club_id}`}>Uppfæra stjórn</a>
+              </section>
+            )}
             <DashSection n={1} title="Senda inn">
               <ul class="dash-actions">
                 <li><a href="/stjorn/frettir/nytt"><Icon name="news" /><span><strong>Senda inn frétt</strong><small>Birtist eftir samþykki HSK</small></span><Icon name="arrowRight" /></a></li>
@@ -435,7 +445,9 @@ app.get('/', async (c) => {
   const next = await all<{ id: number; title: string; starts_at: string }>(db, "SELECT id, title, starts_at FROM events WHERE status = 'published' AND starts_at >= date('now') ORDER BY starts_at LIMIT 4");
   const latest = await all<{ id: number; title: string; published_at: string; author: string }>(db, "SELECT id, title, published_at, author FROM news WHERE status = 'published' ORDER BY published_at DESC LIMIT 3");
   const oldest = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso.replace(' ', 'T') + (iso.includes('Z') ? '' : 'Z'))) / 86400000));
-  const tasks = (pending.length ? 1 : 0) + (newApps.length ? 1 : 0) + (yf ? 1 : 0);
+  const boardsDue = await staleBoards(db);
+  const birthdays = (await upcomingBirthdays(db, 30)).slice(0, 5);
+  const tasks = (pending.length ? 1 : 0) + (newApps.length ? 1 : 0) + (yf ? 1 : 0) + (boardsDue ? 1 : 0);
   const diff = v30 - vPrev;
   return page(c, 'Yfirlit', 'home', (
     <div class="dash">
@@ -478,6 +490,13 @@ app.get('/', async (c) => {
                   <a class="dash-open" href="/stjorn/yfirferd">Opna<Icon name="arrowRight" /></a>
                 </li>
               ) : null}
+              {boardsDue > 0 && (
+                <li>
+                  <span class="dash-big">{boardsDue}</span>
+                  <div><strong>Stjórnir félaga ekki uppfærðar</strong><small>Aðalfundur ekki skráður síðustu 13 mánuði</small></div>
+                  <a class="dash-open" href="/stjorn/einstaklingar/stjornir">Opna<Icon name="arrowRight" /></a>
+                </li>
+              )}
             </ul>
             <p class="dash-done"><Icon name="check" />{tasks === 0 ? 'Allt afgreitt: ekkert innsent efni, umsóknir eða yfirferð bíður.' : `Annað er afgreitt${pending.length ? '' : ': ekkert innsent efni bíður samþykktar'}.`}</p>
           </DashSection>
@@ -557,6 +576,15 @@ app.get('/', async (c) => {
                 <li><a href={`/stjorn/vidburdir/${e.id}`}>{e.title}</a><small>{dateLong(e.starts_at)}</small></li>
               ))}</ul>
               <a class="dash-more" href="/stjorn/vidburdir">Öll mót og viðburðir<Icon name="arrowRight" /></a>
+            </section>
+          )}
+          {birthdays.length > 0 && (
+            <section>
+              <h2 class="dash-aside-h">Stórafmæli á næstunni</h2>
+              <ul class="dash-news">{birthdays.map((b) => (
+                <li><a href={`/stjorn/einstaklingar/${b.id}`}>{b.name}</a><small>{b.age} ára {b.days === 0 ? 'í dag' : b.days === 1 ? 'á morgun' : dateLong(b.next)}</small></li>
+              ))}</ul>
+              <a class="dash-more" href="/stjorn/einstaklingar/afmaeli">Afmæli og viðurkenningar<Icon name="arrowRight" /></a>
             </section>
           )}
           <section>
@@ -2037,6 +2065,7 @@ app.get('/einstaklingar', async (c) => {
     return page(c, 'Einstaklingaskrá', 'einstaklingar', (
       <>
         <h1>Einstaklingaskrá</h1>
+        <PeopleTabs on="" />
         {msg && <div class="flash ok" role="status">{msg}</div>}
         <p class="lead">Allir einstaklingar HSK á einum stað: keppendur, þingfulltrúar og fólk í stjórn HSK, nefndum, ráðum og stjórnum aðildarfélaga, með netfangi, síma og heimilisfangi.
           Stjórnir og nefndir uppfærast hér þegar þær eru vistaðar og fólkið verður um leið tengiliðir í <a href="/stjorn/samskipti/tengilidir">Samskiptum</a>. Kennitalan er dulkóðuð og aðeins stjórnendur HSK sjá hana.</p>
@@ -2127,10 +2156,29 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
   const orgLink = (r: (typeof roles)[number]) => r.committee_id ? <a href={`/stjorn/nefndir/${r.committee_id}`}>{r.org}</a> : r.club_id ? <a href={`/stjorn/felog/${r.club_id}`}>{r.org}</a> : r.org;
   const { cur: current, prev: past } = splitRoles(roles);
   const fromBoards = current.length > 0;
+  const honors = await all<{ id: number; title: string; year: number | null; note: string }>(db, 'SELECT id, title, year, note FROM person_honors WHERE person_id = ? ORDER BY year DESC, id DESC', id);
+  const aliases = await all<{ name: string }>(db, 'SELECT name FROM person_aliases WHERE person_id = ? ORDER BY name', id);
+  const things = await all<{ id: number; title: string; date: string | null; alternate: number }>(db,
+    'SELECT a.id, a.title, a.date, d.alternate FROM assembly_delegates d JOIN assemblies a ON a.id = d.assembly_id WHERE d.person_id = ?', id);
+  // Ferill: hlutverk, mót, héraðsþing og viðurkenningar í einni tímalínu, nýjast efst
+  type Ev = { at: string; text: Child };
+  const evs: Ev[] = [];
+  for (const r of roles.filter((x) => x.source !== 'skjal')) {
+    if (r.started_at) evs.push({ at: r.started_at.slice(0, 10), text: <>Tók við sem <strong>{r.role}</strong>, {orgLink(r)}</> });
+    if (r.ended_at) evs.push({ at: r.ended_at.slice(0, 10), text: <>Hætti sem {r.role}, {orgLink(r)}</> });
+  }
+  for (const r of current) if (!r.started_at && r.since) evs.push({ at: String(r.since), text: <><strong>{r.role}</strong>, {orgLink(r)} <span class="muted">(nefndaskipan)</span></> });
+  for (const r of past) if (r.source === 'skjal' && r.year) evs.push({ at: String(r.from ?? r.year), text: <>{r.role}, {orgLink(r)} <span class="muted">({rolePeriod(r)})</span></> });
+  for (const m of d.meets) if (m.start_date) evs.push({ at: m.start_date.slice(0, 10), text: <>Keppti á <a href={`/stjorn/mot/${m.id}/keppendur`}>{m.name}</a></> });
+  for (const t of things) if (t.date) evs.push({ at: t.date.slice(0, 10), text: <>{t.alternate ? 'Varafulltrúi' : 'Fulltrúi'} á <a href={`/stjorn/heradsthing/${t.id}/fulltruar`}>{t.title}</a></> });
+  for (const h of honors) if (h.year) evs.push({ at: String(h.year), text: <>Hlaut <strong>{h.title}</strong></> });
+  evs.sort((a, b) => b.at.localeCompare(a.at));
+  const years = [...new Set(evs.map((e) => e.at.slice(0, 4)))];
   return page(c, p.name, 'einstaklingar', (
     <>
       <p class="crumbs"><a href="/stjorn/felog">Aðildarfélög</a> / <a href="/stjorn/einstaklingar">Einstaklingaskrá</a></p>
       <h1>{p.name}</h1>
+      {aliases.length > 0 && <p class="muted">Einnig skráð sem: {aliases.map((a) => a.name.replace(/(^|\s)\S/g, (x) => x.toUpperCase())).join(', ')}</p>}
       {msg && <div class="flash ok" role="status">{msg}</div>}
       <div class="person-grid">
         <section class="panel">
@@ -2140,6 +2188,7 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
             <div class="field"><label for="e-email">Netfang</label><input id="e-email" name="email" type="email" value={p.email} /></div>
             <div class="field"><label for="e-phone">Sími</label><input id="e-phone" name="phone" value={p.phone} inputmode="tel" /></div>
             <div class="field wide"><label for="e-addr">Heimilisfang</label><input id="e-addr" name="address" value={p.address} /></div>
+            {!p.kt_hash && <div class="field"><label for="e-birth">Fæðingardagur</label><input id="e-birth" name="birth_date" type="date" value={p.birth_date ?? ''} /><small class="help">Fyrir stórafmæli. Reiknast sjálfkrafa úr kennitölu ef hún er skráð.</small></div>}
             <div class="field wide"><label for="e-club">Félag</label><select id="e-club" name="club_id"><option value="">— Ekkert —</option>
               {clubs.map((cl) => <option value={String(cl.id)} selected={p.club_id === cl.id}>{cl.name}</option>)}</select></div>
             <div class="field wide"><label for="e-note">Athugasemd</label><textarea id="e-note" name="note" rows={2}>{p.note}</textarea><small class="help">Sést aðeins í vefumsjón.</small></div>
@@ -2160,6 +2209,19 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
           <h3>Í Samskiptum</h3>
           {contacts.length ? <ul class="person-roles">{contacts.map((t) => <li>{t.email} · {KINDS[t.kind] ?? t.kind} · {t.club ?? 'HSK'} · {t.unsubscribed_at ? 'Afskráð' : t.suppressed ? 'Óvirkt netfang' : 'Virkt'}</li>)}</ul>
             : <p class="muted">{p.email ? 'Ekki tengiliður í Samskiptum. Fólk í stjórnum og nefndum verður tengiliðir sjálfkrafa.' : 'Ekkert netfang skráð.'}</p>}
+          <h3 id="vidurkenningar">Viðurkenningar</h3>
+          {honors.length ? <ul class="person-roles">{honors.map((h) => <li class="honor-row"><span><strong>{h.title}</strong>{h.year ? `, ${h.year}` : ''}{h.note && <small class="muted block">{h.note}</small>}</span>
+            <form method="post" action={`/stjorn/einstaklingar/${id}/vidurkenning/${h.id}/eyda`} class="inline" data-confirm={`Eyða viðurkenningunni ${h.title}?`}><button class="btn small ghost danger">Eyða</button></form></li>)}</ul>
+            : <p class="muted">Engar viðurkenningar skráðar.</p>}
+          <details class="honor-add">
+            <summary>Skrá viðurkenningu</summary>
+            <form method="post" action={`/stjorn/einstaklingar/${id}/vidurkenning`} class="form-grid">
+              <div class="field"><label for="h-title">Viðurkenning</label><input id="h-title" name="title" list="honor-list" required /><datalist id="honor-list">{HONOR_SUGGESTIONS.map((t) => <option value={t} />)}</datalist></div>
+              <div class="field"><label for="h-year">Ár</label><input id="h-year" name="year" type="number" min="1900" max="2200" inputmode="numeric" value={String(new Date().getUTCFullYear())} /></div>
+              <div class="field wide"><label for="h-note">Athugasemd</label><input id="h-note" name="note" /><small class="help">Valfrjálst, t.d. tilefni eða hvar hún var veitt.</small></div>
+              <div class="form-actions wide"><button class="btn">Skrá viðurkenningu</button></div>
+            </form>
+          </details>
           <h3>Keppni og héraðsþing</h3>
           <ul class="person-roles">
             {p.name_key && <li><a href={`/stjorn/keppendur/${p.name_key}#kennitala`}>Keppandasíða og kennitala</a></li>}
@@ -2169,20 +2231,28 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
           </ul>
         </section>
       </div>
+      <section class="panel person-timeline">
+        <h2>Ferill</h2>
+        {years.length ? <ol class="timeline">{years.map((y) => (
+          <li><span class="tl-year">{y}</span>
+            <ul>{evs.filter((e) => e.at.startsWith(y)).map((e) => <li>{e.at.length > 4 && <span class="tl-date">{dmyKt(e.at)}</span>}<span>{e.text}</span></li>)}</ul>
+          </li>
+        ))}</ol> : <p class="muted">Ekkert skráð enn. Hlutverk, mót, héraðsþing og viðurkenningar birtast hér.</p>}
+      </section>
     </>
   ));
 }
 
 app.get('/einstaklingar/:id{[0-9]+}', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
-  return personPage(c, Number(c.req.param('id')), c.req.query('m') === 'vistad' ? 'Vistað.' : '');
+  return personPage(c, Number(c.req.param('id')), c.req.query('m') === 'vistad' ? 'Vistað.' : c.req.query('m') === 'sameinad' ? 'Einstaklingarnir voru sameinaðir.' : '');
 });
 
 app.post('/einstaklingar/:id{[0-9]+}', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const id = Number(c.req.param('id'));
   const db = c.env.DB;
-  const p = await one<{ email: string; phone: string; address: string }>(db, 'SELECT email, phone, address FROM persons WHERE id = ?', id);
+  const p = await one<{ email: string; phone: string; address: string; kt_hash: string | null; birth_date: string | null }>(db, 'SELECT email, phone, address, kt_hash, birth_date FROM persons WHERE id = ?', id);
   if (!p) return c.notFound();
   const f = await c.req.formData();
   const v = (k: string, max = 200) => String(f.get(k) ?? '').trim().slice(0, max);
@@ -2195,6 +2265,9 @@ app.post('/einstaklingar/:id{[0-9]+}', async (c) => {
   const manual = !hasRoles || changed || f.get('contact_manual') === '1' ? 1 : 0;
   await run(db, "UPDATE persons SET name = ?, email = ?, phone = ?, address = ?, club_id = ?, note = ?, contact_manual = ?, updated_at = datetime('now') WHERE id = ?",
     name, email, phone, address, Number(f.get('club_id')) || null, v('note', 2000), manual, id);
+  // Fæðingardagur er aðeins skráður handvirkt ef kennitala er ekki skráð (annars reiknast hann úr henni)
+  const birth = v('birth_date', 10);
+  if (!p.kt_hash && f.has('birth_date')) await run(db, 'UPDATE persons SET birth_date = ? WHERE id = ?', /^\d{4}-\d{2}-\d{2}$/.test(birth) ? birth : null, id);
   await run(db, "UPDATE contacts SET name = ?, phone = CASE WHEN ? <> '' THEN ? ELSE phone END, updated_at = datetime('now') WHERE person_id = ?", name, phone, phone, id);
   if (email && email !== p.email) await run(db, 'UPDATE OR IGNORE contacts SET email = ? WHERE person_id = ? AND email = ?', email, id, p.email);
   const u = c.get('user')!;

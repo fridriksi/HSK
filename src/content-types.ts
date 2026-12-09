@@ -210,6 +210,7 @@ export const contentTypes: ContentType[] = [
       { name: 'tiktok', label: 'TikTok', type: 'url' },
       { name: 'youtube', label: 'YouTube', type: 'url' },
       { name: 'board', label: 'Stjórnarmenn', type: 'board', wide: true, section: 'Stjórn félagsins', sectionHelp: 'Einn í hverri línu. Birtist á síðu félagsins, raðað eftir stöðu.' },
+      { name: 'board_date', label: 'Stjórn kjörin', type: 'date', help: 'Dagsetning aðalfundar þar sem stjórnin var kjörin. Uppfærðu hana eftir hvern aðalfund, líka ef stjórnin er óbreytt. Hún verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna í Einstaklingaskrá.' },
       { name: 'description', label: 'Um félagið', type: 'richtext', wide: true, section: 'Um félagið', sectionHelp: 'Frjáls texti um félagið, t.d. saga, starfsemi og æfingar.' },
     ],
     listColumns: [{ field: 'name', label: 'Félag' }, { field: 'sports', label: 'Greinar' }, { field: 'updated_at', label: 'Uppfært', format: 'datetime' }],
@@ -220,6 +221,7 @@ export const contentTypes: ContentType[] = [
     fields: [
       { name: 'name', label: 'Heiti', type: 'text', required: true, wide: true },
       { name: 'board', label: 'Fólk og hlutverk', type: 'board', roles: COMMITTEE_ROLES, wide: true, addLabel: 'Bæta við í nefnd', section: 'Fólk og hlutverk', sectionHelp: 'Einn í hverri línu. Birtist á vefnum, raðað eftir stöðu.' },
+      { name: 'board_date', label: 'Skipuð', type: 'date', help: 'Dagsetning héraðsþings eða fundar þar sem nefndin var kjörin eða skipuð. Hún verður upphafsdagur nýrra og lokadagur fyrri nefndarmanna í Einstaklingaskrá.' },
       { name: 'body', label: 'Annað', type: 'richtext', wide: true, section: 'Annað', sectionHelp: 'Frjáls texti sem birtist fyrir neðan, t.d. tengill á fundargerðir.' },
     ],
     listColumns: [{ field: 'name', label: 'Heiti' }, { field: 'updated_at', label: 'Uppfært', format: 'datetime' }],

@@ -617,18 +617,23 @@ try {
   const anon = await fetch(personUrl, { redirect: 'manual' });
   ok(anon.status >= 300 && anon.status < 400, 'Einstaklingaskrá er lokuð þeim sem eru ekki innskráðir');
 
-  // 3u2. Nýr formaður tekur við: sá fyrri verður óvirkur en sagan heldur sér
+  // 3u2. Nýr formaður tekur við: sá fyrri verður óvirkur en sagan heldur sér. Dagsetning fundar verður lokadagur.
   await admin.goto(nefndUrl);
+  const fundur = new Date(Date.now() - 20 * 86400000).toISOString().slice(0, 10);
+  const fundurIs = `${Number(fundur.slice(8, 10))}.${Number(fundur.slice(5, 7))}.${fundur.slice(0, 4)}`;
+  await admin.fill('#f_board_date', fundur);
   await admin.locator('[data-board-row]').first().locator('[name=board_name]').fill(`Nýr formaður ${stamp}`);
   await admin.locator('[data-board-row]').first().locator('[name=board_email]').fill('');
   await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
   ok(await admin.locator(`section.panel:has(h2:has-text("Fyrri nefndarmenn")) a:has-text("Nefndarformaður ${stamp}")`).count() === 1, 'Nefnd: fyrri formaður sést undir Fyrri nefndarmenn');
   await admin.goto(personUrl);
   ok(await admin.locator(`.person-roles li:has(.pill:text-is("Óvirkt")):has-text("Prufunefnd ${stamp}")`).count() === 1, 'Einstaklingaskrá: hlutverk þess sem hætti verður Óvirkt');
+  ok(await admin.locator(`.timeline li:has-text("Hætti sem Formaður")`).count() >= 1, 'Einstaklingaskrá: ferill sýnir þegar hlutverki lauk');
   await admin.goto(`${BASE}/stjorn/einstaklingar?q=${encodeURIComponent(`Nýr formaður ${stamp}`)}`);
   await admin.locator('table.person-tbl tbody tr a').first().click();
   await admin.waitForURL(/einstaklingar\/\d+/);
   ok(await admin.locator(`.person-roles li:has(.pill:text-is("Virkt")):has-text("Prufunefnd ${stamp}")`).count() === 1, 'Einstaklingaskrá: nýr formaður fær hlutverkið sem Virkt');
+  ok((await admin.locator(`.person-roles li:has(.pill:text-is("Virkt")):has-text("Prufunefnd ${stamp}")`).innerText()).includes(`frá ${fundurIs}`), 'Einstaklingaskrá: upphafsdagur hlutverks er dagsetning fundarins');
   // Aftur eins og áður fyrir prófin hér á eftir: sá fyrri verður virkur á ný (sama dag)
   await admin.goto(nefndUrl);
   await admin.locator('[data-board-row]').first().locator('[name=board_name]').fill(`Nefndarformaður ${stamp}`);
@@ -636,6 +641,31 @@ try {
   await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
   await admin.goto(personUrl);
   ok(await admin.locator(`.person-roles li:has(.pill:text-is("Virkt")):has-text("Prufunefnd ${stamp}")`).count() === 1, 'Einstaklingaskrá: hlutverk verður virkt á ný ef breytingin er dregin til baka');
+
+  // 3u3. Viðurkenning á spjaldi einstaklings, í ferli og á síðunni Afmæli og viðurkenningar
+  await admin.goto(personUrl);
+  await admin.locator('.honor-add summary').click();
+  await admin.fill('#h-title', 'Gullmerki HSK');
+  await admin.fill('#h-year', '2025');
+  await Promise.all([admin.waitForURL(/m=vistad/), admin.click('.honor-add button:has-text("Skrá viðurkenningu")')]);
+  ok(await admin.locator('.honor-row:has-text("Gullmerki HSK")').count() === 1 && await admin.locator('.timeline ul li:has-text("Hlaut Gullmerki HSK")').count() === 1, 'Einstaklingaskrá: viðurkenning skráð og birtist í ferli');
+  await admin.goto(`${BASE}/stjorn/einstaklingar/afmaeli`);
+  ok(await admin.locator(`table tr:has-text("Nefndarformaður ${stamp}"):has-text("Gullmerki HSK")`).count() === 1, 'Afmæli og viðurkenningar: viðurkenningin er á listanum');
+  ok((await admin.goto(`${BASE}/stjorn/einstaklingar/stjornir`)).status() === 200 && await admin.locator(`tr:has-text("Prufunefnd ${stamp}") .pill`).innerText() === 'Uppfærð', 'Staða stjórna: nefnd með nýlegum fundi er uppfærð');
+
+  // 3u4. Tvítekning: tveir rithættir sama nafns sameinaðir; annar verður „einnig skráð sem“
+  for (const nm of [`Tvítak Prufa ${stamp}`, `Tvitak Prufa ${stamp}`]) {
+    await admin.goto(`${BASE}/stjorn/einstaklingar`);
+    await admin.fill('#n-name', nm);
+    await Promise.all([admin.waitForURL(/einstaklingar\/\d+\?m=vistad/), admin.click('button:has-text("Skrá einstakling")')]);
+  }
+  await admin.goto(`${BASE}/stjorn/einstaklingar/tvitekningar`);
+  const dupRow = admin.locator(`.dup-tbl tbody tr:has-text("Tvítak Prufa ${stamp}"):has-text("Tvitak Prufa ${stamp}")`);
+  ok(await dupRow.count() === 1 && (await dupRow.innerText()).includes('Líkt nafn'), 'Tvítekningar: líkt nafn finnst');
+  await Promise.all([admin.waitForURL(/m=sameinad/), dupRow.locator('button:has-text("Sameina")').click()]);
+  ok(await admin.locator('.flash.ok:has-text("sameinaðir")').count() === 1 && (await admin.locator('main').innerText()).includes('Einnig skráð sem'), 'Tvítekningar: sameinað og hinn rithátturinn skráður');
+  await admin.goto(`${BASE}/stjorn/einstaklingar?q=${encodeURIComponent(`Prufa ${stamp}`)}`);
+  ok(await admin.locator('table.person-tbl tbody tr').count() === 1, 'Tvítekningar: aðeins einn einstaklingur eftir');
 
   // 3v. Hjálparsíða: leit finnur leiðbeiningar og opnar þær
   await admin.goto(`${BASE}/stjorn/hjalp`);

@@ -1003,6 +1003,25 @@ form.inline { display: inline; }
 .person-roles .pill { margin-right: 4px; }
 .person-roles small.block { display: block; margin-top: 2px; }
 .person-tbl .person-email { overflow-wrap: anywhere; }
+.person-roles .honor-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.honor-add { margin: 8px 0 4px; }
+.honor-add summary { cursor: pointer; font-weight: 600; color: var(--blue); padding: 8px 0; }
+.dup-tbl .check { font-weight: 600; }
+.dup-tbl small.block { display: block; margin-top: 2px; }
+/* Ferill einstaklings: ár til vinstri, atburðir til hægri */
+.person-timeline { margin-top: 24px; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline > li { display: grid; grid-template-columns: 64px 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.timeline > li:first-child { border-top: 0; }
+.tl-year { font-weight: 700; color: var(--blue); font-size: var(--h-card); line-height: 1.3; }
+.timeline ul { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--line); }
+.timeline ul li { display: flex; gap: 12px; padding: 4px 0; }
+.tl-date { flex: 0 0 88px; color: var(--muted); font-size: var(--fs-small); padding-top: 2px; }
+@media (max-width: 520px) {
+  .timeline > li { grid-template-columns: 1fr; gap: 4px; }
+  .timeline ul li { flex-direction: column; gap: 0; }
+  .tl-date { flex-basis: auto; }
+}
 
 /* Hjálp og leiðbeiningar (/stjorn/hjalp) */
 .side-help { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }

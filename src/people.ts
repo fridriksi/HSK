@@ -59,15 +59,27 @@ export function matchClub(text: string, clubs: Club[]): number | null {
 /** Les allar stjórnir og nefndir og samstillir einstaklingaskrá, hlutverk og tengiliði */
 export async function syncPeople(db: D1Database, who: string): Promise<{ people: number; created: number; roles: number; contacts: number; started: number; ended: number }> {
   const [committees, clubs, history, persons, contacts] = await Promise.all([
-    all<{ id: number; name: string; board: string }>(db, 'SELECT id, name, board FROM committees ORDER BY sort, name'),
-    all<{ id: number; name: string; email: string; phone: string; board: string }>(db, 'SELECT id, name, email, phone, board FROM clubs ORDER BY name'),
+    all<{ id: number; name: string; board: string; board_date: string | null }>(db, 'SELECT id, name, board, board_date FROM committees ORDER BY sort, name'),
+    all<{ id: number; name: string; email: string; phone: string; board: string; board_date: string | null }>(db, 'SELECT id, name, email, phone, board, board_date FROM clubs ORDER BY name'),
     all<{ year: number; org: string; role: string; name: string; club: string; address: string; phone: string; email: string }>(db,
       'SELECT year, org, role, name, club, address, phone, email FROM board_history ORDER BY year DESC, id'),
     all<P>(db, 'SELECT id, name, email, phone, address, club_id, contact_manual FROM persons'),
     all<{ id: number; email: string; club_id: number | null; source: string }>(db, 'SELECT id, email, club_id, source FROM contacts'),
   ]);
-  const oldRoles = await all<{ id: number; person_id: number; committee_id: number | null; club_id: number | null; org: string; role: string; current: number; source: string; ended_at: string | null }>(db,
-    "SELECT id, person_id, committee_id, club_id, org, role, current, source, ended_at FROM person_roles WHERE source <> 'skjal'");
+  const oldRoles = await all<{ id: number; person_id: number; committee_id: number | null; club_id: number | null; org: string; role: string; current: number; source: string; started_at: string | null; changed_at: string | null }>(db,
+    "SELECT id, person_id, committee_id, club_id, org, role, current, source, started_at, changed_at FROM person_roles WHERE source <> 'skjal'");
+  const aliases = await all<{ name: string; person_id: number }>(db, 'SELECT name, person_id FROM person_aliases');
+  // Gildistími stjórnar: dagsetning aðalfundar gildir sem upphafs- og lokadagur hlutverka ef hún er nýleg
+  // (í mesta lagi 180 dagar aftur í tímann og ekki í framtíðinni). Annars gildir dagurinn sem stjórnin er vistuð.
+  const now = new Date();
+  const recent = (d: string | null) => {
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+    const age = (now.getTime() - Date.parse(d + 'T12:00:00Z')) / 86400000;
+    return age >= -1 && age <= 180 ? d : null;
+  };
+  const meetingDate = new Map<string, string | null>([
+    ...committees.map((c) => [`c${c.id}`, recent(c.board_date)] as const), ...clubs.map((c) => [`f${c.id}`, recent(c.board_date)] as const)]);
+  const orgDate = (committeeId: number | null, clubId: number | null) => meetingDate.get(committeeId ? `c${committeeId}` : `f${clubId}`) ?? null;
   const clubList: Club[] = clubs.map((c) => ({ id: c.id, name: c.name }));
 
   // Núverandi hlutverk fyrst (nýjustu upplýsingar), svo eldri nefndaskipan, nýjast fyrst
@@ -101,6 +113,9 @@ export async function syncPeople(db: D1Database, who: string): Promise<{ people:
     if (p.email) byEmail.set(p.email.toLowerCase(), [...(byEmail.get(p.email.toLowerCase()) ?? []), p]);
   };
   persons.forEach(index);
+  // Annar ritháttur nafns sem hefur verið sameinaður einstaklingi (Einstaklingaskrá › Tvítekningar)
+  const byId = new Map(persons.map((p) => [p.id, p]));
+  for (const a of aliases) { const p = byId.get(a.person_id); if (p && !(byName.get(a.name) ?? []).includes(p)) byName.set(a.name, [...(byName.get(a.name) ?? []), p]); }
   let tmp = -1;
   const created: P[] = [];
   const touched = new Map<number, P>();
@@ -152,7 +167,7 @@ export async function syncPeople(db: D1Database, who: string): Promise<{ people:
   const active = new Map(oldRoles.filter((r) => r.current).map((r) => [liveKey(r.person_id, r.source, r.committee_id, r.club_id, r.role), r]));
   // Hlutverk sem varð óvirkt í dag og kemur aftur (t.d. vistað fyrir mistök) er gert virkt á ný
   const today = new Date().toISOString().slice(0, 10);
-  const endedToday = new Map(oldRoles.filter((r) => !r.current && r.ended_at?.startsWith(today)).map((r) => [liveKey(r.person_id, r.source, r.committee_id, r.club_id, r.role), r]));
+  const endedToday = new Map(oldRoles.filter((r) => !r.current && r.changed_at?.startsWith(today)).map((r) => [liveKey(r.person_id, r.source, r.committee_id, r.club_id, r.role), r]));
   const seenRole = new Set<string>();
   let started = 0;
   for (const [e, p] of resolved) {
@@ -176,15 +191,20 @@ export async function syncPeople(db: D1Database, who: string): Promise<{ people:
     }
     const back = endedToday.get(key);
     if (back) {
-      stmts.push(db.prepare("UPDATE person_roles SET current = 1, ended_at = NULL, ended_by = '', org = ?, role = ? WHERE id = ?").bind(e.org, e.role, back.id));
+      stmts.push(db.prepare("UPDATE person_roles SET current = 1, ended_at = NULL, ended_by = '', changed_at = datetime('now'), org = ?, role = ? WHERE id = ?").bind(e.org, e.role, back.id));
       continue;
     }
     started++;
-    stmts.push(db.prepare("INSERT INTO person_roles (person_id, committee_id, club_id, org, role, year, current, source, started_at) VALUES (?, ?, ?, ?, ?, NULL, 1, ?, datetime('now'))")
-      .bind(pid, e.committeeId, e.orgClubId, e.org, e.role, e.source));
+    stmts.push(db.prepare("INSERT INTO person_roles (person_id, committee_id, club_id, org, role, year, current, source, started_at, changed_at) VALUES (?, ?, ?, ?, ?, NULL, 1, ?, coalesce(?, datetime('now')), datetime('now'))")
+      .bind(pid, e.committeeId, e.orgClubId, e.org, e.role, e.source, orgDate(e.committeeId, e.orgClubId)));
   }
   const ended = [...active.values()];
-  for (const r of ended) stmts.push(db.prepare("UPDATE person_roles SET current = 0, ended_at = datetime('now'), ended_by = ? WHERE id = ?").bind(who, r.id));
+  for (const r of ended) {
+    // Lokadagur: aðalfundurinn, nema hann sé fyrir upphaf hlutverksins (þá dagurinn í dag)
+    const d = orgDate(r.committee_id, r.club_id);
+    const end = d && (!r.started_at || d >= r.started_at.slice(0, 10)) ? d : null;
+    stmts.push(db.prepare("UPDATE person_roles SET current = 0, ended_at = coalesce(?, datetime('now')), ended_by = ?, changed_at = datetime('now') WHERE id = ?").bind(end, who, r.id));
+  }
 
   // Tengiliðir í Samskiptum: einn á hvert netfang í hverju félagi (stjórn félags) og einn hjá HSK (stjórn, nefndir og ráð)
   const want = new Map<string, { name: string; email: string; phone: string; club_id: number | null; kind: string; person_id: number | null }>();

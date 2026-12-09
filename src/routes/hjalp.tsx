@@ -427,7 +427,7 @@ const GROUPS: Group[] = [
       },
       {
         id: 'einstaklingaskra', title: 'Einstaklingaskrá', summary: 'Allt fólk HSK á einum stað: hlutverk, netföng og símar.', who: 'staff', area: 'keppendur',
-        keywords: 'einstaklingaskrá einstaklingur tengiliður netfang sími heimilisfang kennitala nefndarfólk csv óvirkt virkt fyrri hlutverk saga stjórnar', open: { href: '/stjorn/einstaklingar', label: 'Opna Einstaklingaskrá' },
+        keywords: 'einstaklingaskrá einstaklingur tengiliður netfang sími heimilisfang kennitala nefndarfólk csv óvirkt virkt fyrri hlutverk saga stjórnar aðalfundur tvítekning sameina viðurkenning gullmerki afmæli ferill', open: { href: '/stjorn/einstaklingar', label: 'Opna Einstaklingaskrá' },
         body: () => <>
           <p><B>Einstaklingaskrá</B> er í valmyndinni undir <B>Aðildarfélög</B>. Þar eru keppendur, þingfulltrúar og allir í stjórnum, nefndum og ráðum, með netfangi, síma og heimilisfangi.</p>
           <ul>
@@ -435,6 +435,9 @@ const GROUPS: Group[] = [
             <li>Fólk í stjórnum og nefndum kemur sjálfkrafa þegar nefnd eða félag er vistað.</li>
             <li>Þegar einhver er tekinn úr stjórn eða nefnd og annar settur í staðinn verður hlutverk þess sem hætti <B>Óvirkt</B> og sá nýi fær það sem <B>Virkt</B>. Sagan heldur sér: hún sést undir <B>Fyrri hlutverk</B> á spjaldi einstaklingsins og sem <B>Fyrri stjórnarmenn</B> á síðu félagsins eða nefndarinnar.</li>
             <li>Veldu <B>Staða: Fyrri hlutverk</B> og félag til að sjá alla sem hafa verið í stjórn þess.</li>
+            <li>Skráðu dagsetningu aðalfundar í <B>Stjórn kjörin</B> (hjá félagi) eða <B>Skipuð</B> (hjá nefnd) þegar stjórnin er uppfærð. Hún verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna. <B>Staða stjórna</B> sýnir hvaða félög hafa ekki skráð aðalfund síðustu 13 mánuði, og félögin fá áminningu á yfirlitinu.</li>
+            <li><B>Tvítekningar</B> sýnir fólk sem gæti verið skráð tvisvar. Veldu hvorn á að halda og smelltu á <B>Sameina</B>; hinn ritháttur nafnsins tengist áfram sama einstaklingi. <B>Ekki sami</B> fjarlægir parið af listanum.</li>
+            <li>Viðurkenningar (t.d. gullmerki) eru skráðar á spjaldi einstaklings. <B>Afmæli og viðurkenningar</B> sýnir stórafmæli næstu 90 daga og allar viðurkenningar. <B>Ferill</B> neðst á spjaldinu sýnir hlutverk, mót, héraðsþing og viðurkenningar í tímaröð.</li>
             <li>Smelltu á nafn til að sjá núverandi og fyrri hlutverk og breyta upplýsingum. Breyting sem þú gerir þar heldur sér.</li>
             <li>Kennitölur eru dulkóðaðar og aðeins stjórnendur sjá þær.</li>
           </ul>
