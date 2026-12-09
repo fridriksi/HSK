@@ -1110,3 +1110,37 @@ document.querySelectorAll('input[data-thousands]').forEach((el) => {
   el.addEventListener('input', fmt);
   el.addEventListener('change', fmt);
 });
+
+// Hjálp og leiðbeiningar: leit í leiðbeiningum, opnar það sem passar; #slóð opnar eina grein
+(() => {
+  const input = document.querySelector('[data-help-search]');
+  if (!input) return;
+  const items = [...document.querySelectorAll('.help-item')];
+  const groups = [...document.querySelectorAll('.help-group')];
+  const empty = document.querySelector('[data-help-empty]');
+  const quick = document.querySelector('.help-quick');
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ð/g, 'd').replace(/þ/g, 'th').replace(/æ/g, 'ae').replace(/ö/g, 'o');
+  items.forEach((d) => { d.dataset.text = norm(d.textContent + ' ' + (d.dataset.keywords || '')); });
+  const run = () => {
+    const words = norm(input.value).split(/\s+/).filter((w) => w.length > 1);
+    let shown = 0;
+    items.forEach((d) => {
+      const hit = words.every((w) => d.dataset.text.includes(w));
+      d.hidden = !hit;
+      if (hit) shown++;
+      if (words.length) d.open = hit && shown <= 3;
+    });
+    groups.forEach((g) => { g.hidden = !g.querySelector('.help-item:not([hidden])'); });
+    if (quick) quick.hidden = words.length > 0;
+    empty.hidden = shown > 0;
+  };
+  input.addEventListener('input', run);
+  const q = new URLSearchParams(location.search).get('q');
+  if (q) { input.value = q; run(); }
+  const open = () => {
+    const d = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (d && d.classList.contains('help-item')) { d.open = true; d.scrollIntoView({ block: 'start' }); }
+  };
+  window.addEventListener('hashchange', open);
+  open();
+})();

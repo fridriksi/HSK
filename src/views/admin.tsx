@@ -15,7 +15,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
     samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
-    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders', umferd: 'chart',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders', umferd: 'chart', hjalp: 'help',
   };
   const link = (href: string, label: string, key: string | string[], badge?: number) => {
     const k = ([] as string[]).concat(key);
@@ -112,6 +112,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     {motakerfi && link('/stjorn/mot', 'Mót', 'mot')}
                   </ul>
                 )}
+                <ul class="side-help">{link('/stjorn/hjalp', 'Hjálp og leiðbeiningar', 'hjalp')}</ul>
               </nav>
               <div class="side-quick">
                 <a href="/" target="_blank" title="Skoða vef" aria-label="Skoða vef"><Icon name="eye" /></a>

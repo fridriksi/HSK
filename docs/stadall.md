@@ -305,6 +305,7 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 | Talning í valmynd | `.badge` | |
 | Skilaboð eftir aðgerð | `.flash.ok` / `.flash.err` | |
 | Tákn | `<Icon name="…" />` (`src/views/icons.tsx`) | aldrei emoji í viðmóti |
+| Leiðbeining í vefumsjón | `details.help-item` í `src/routes/hjalp.tsx` (`/stjorn/hjalp`) | ný aðgerð í vefumsjón fær grein í Hjálp og leiðbeiningar: heiti hnappa nákvæmlega eins og í viðmótinu (`<B>`), skref í `ol`, `who`/`area` svo réttir notendur sjái hana og leitarorð í `keywords` |
 
 ## Sími
 

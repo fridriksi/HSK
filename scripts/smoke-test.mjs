@@ -613,6 +613,11 @@ try {
   const anon = await fetch(personUrl, { redirect: 'manual' });
   ok(anon.status >= 300 && anon.status < 400, 'Einstaklingaskrá er lokuð þeim sem eru ekki innskráðir');
 
+  // 3v. Hjálparsíða: leit finnur leiðbeiningar og opnar þær
+  await admin.goto(`${BASE}/stjorn/hjalp`);
+  await admin.fill('#hjalp-leit', 'undirsíða');
+  ok(await admin.locator('.help-item:not([hidden])').count() >= 1 && await admin.locator('#ny-sida').evaluate((e) => e.open), 'Hjálp: leit að „undirsíða“ opnar leiðbeiningar um nýja síðu');
+
   // 4. Viðburður (mót)
   await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);
   await admin.fill('#f_title', `Héraðsmót ${stamp}`);
@@ -755,7 +760,7 @@ try {
   await photo.click('button:has-text("Senda innskráningartengil")');
   await photo.locator('.dev-box a').click();
   await photo.waitForURL(/\/stjorn\/myndasofn/);
-  ok(await photo.locator('.side nav a').count() === 1 && await photo.locator('.side nav a:has-text("Myndasöfn")').count() === 1, 'Notandi með hlutverk sér aðeins Myndasöfn og lendir þar við innskráningu');
+  ok(await photo.locator('.side nav a:not([href="/stjorn/hjalp"])').count() === 1 && await photo.locator('.side nav a:has-text("Myndasöfn")').count() === 1, 'Notandi með hlutverk sér aðeins Myndasöfn og lendir þar við innskráningu');
   ok((await photo.goto(`${BASE}/stjorn/frettir`)).status() === 403 && (await photo.goto(`${BASE}/stjorn/sidur`)).status() === 403, 'Notandi með hlutverk kemst ekki í önnur svæði');
   ok((await photo.goto(`${BASE}/stjorn/myndasofn/nytt`)).status() === 200, 'Notandi með hlutverk getur búið til albúm');
   // Útrunninn aðgangur: setan hættir að gilda og ekki er hægt að skrá sig inn aftur

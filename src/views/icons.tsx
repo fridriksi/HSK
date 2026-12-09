@@ -49,6 +49,7 @@ const PATHS = {
   key: <><circle cx="8" cy="15" r="3.8" /><path d="M10.8 12.3L19 4.5M16 7.5l2.5 2.5M14 9.5l2 2" /></>,
   home: <><path d="M4 11l8-6.5 8 6.5" /><path d="M6 9.5V19a1 1 0 001 1h3.5v-5.5h3V20H17a1 1 0 001-1V9.5" /></>,
   info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.8v.2" /></>,
+  help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 16.8v.2" /></>,
   expand: <path d="M7 7l5 5-5 5M13 7l5 5-5 5" />,
   collapse: <path d="M17 7l-5 5 5 5M11 7l-5 5 5 5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,

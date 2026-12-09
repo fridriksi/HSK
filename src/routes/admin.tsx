@@ -33,6 +33,7 @@ import { registerThing } from './thing';
 import { registerHreinsun } from './hreinsun';
 import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerUmferd } from './umferd';
+import { registerHjalp } from './hjalp';
 import { docxToHtml } from '../docx';
 import { syncPeople } from '../people';
 import { KINDS } from '../campaigns';
@@ -346,6 +347,7 @@ registerClubSkil(app, page);
 registerThing(app, page);
 registerHreinsun(app, page, mediaUses);
 registerUmferd(app, page);
+registerHjalp(app, page);
 registerYfirferd(app, page, { dupes: (c, path) => dupesView(c, path), fixes: (db) => fixesView(db), mediaUses });
 registerMot(app, page);
 
