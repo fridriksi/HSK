@@ -1083,7 +1083,7 @@ try {
   const noConfirm = await admin.request.post(`${BASE}/stjorn/hreinsun`, { form: { x: 'notendur:1', stadfesta: 'nei' }, maxRedirects: 0 });
   ok(noConfirm.status() === 302 && (noConfirm.headers().location ?? '').includes('villa='), 'Hreinsun án staðfestingar er hafnað');
   await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}`);
-  await admin.click('form.danger-zone button');
+  await Promise.all([admin.waitForURL(/m=eytt/), admin.click('form.danger-zone button')]);
 
   // 9. Stjórnandi samþykkir
   await admin.goto(`${BASE}/stjorn`);
