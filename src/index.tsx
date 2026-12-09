@@ -7,6 +7,7 @@ import postur from './routes/postur';
 import { processQueue } from './campaigns';
 import { staticFile } from './static';
 import { registerMotOfficials } from './routes/mot';
+import { trackView } from './stats';
 
 const app = new Hono<AppEnv>();
 
@@ -43,6 +44,12 @@ app.use('*', async (c, next) => {
     const hit = path ? await one<{ new_path: string }>(c.env.DB, 'SELECT new_path FROM redirects WHERE old_key = ?', 'path:' + path) : null;
     if (hit) c.res = c.redirect(hit.new_path + new URL(c.req.url).search, 301);
   }
+});
+
+// Umferð: flettingar opinna síðna taldar án vafrakaka (sjá src/stats.ts)
+app.use('*', async (c, next) => {
+  await next();
+  trackView(c);
 });
 
 app.get('/css/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());

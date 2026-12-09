@@ -15,7 +15,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
     samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
-    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders', umferd: 'chart',
   };
   const link = (href: string, label: string, key: string | string[], badge?: number) => {
     const k = ([] as string[]).concat(key);
@@ -91,6 +91,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/stillingar', 'Forsíða og stillingar', 'stillingar')}
                       {link('/stjorn/styrktaradilar', features.auglysingar !== false ? 'Styrktaraðilar og auglýsingar' : 'Styrktaraðilar', ['styrktaradilar', 'auglysingar'])}
                       {link('/stjorn/skrar', 'Myndir og skjöl', 'skrar')}
+                      {link('/stjorn/umferd', 'Umferð', 'umferd')}
                       {user.role === 'admin' && link('/stjorn/notendur', 'Notendur', 'notendur')}
                     </ul>
                     {(features.skil !== false || features.umsoknir !== false) && <>

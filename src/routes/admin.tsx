@@ -32,6 +32,7 @@ import { skilRoutes, registerClubSkil } from './skil';
 import { registerThing } from './thing';
 import { registerHreinsun } from './hreinsun';
 import { registerYfirferd, yfirferdBadge } from './yfirferd';
+import { registerUmferd } from './umferd';
 import { registerMot } from './mot';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FEATURES, featureFlags, featureForPath, isMaster, masterView, setFeature } from '../features';
@@ -341,6 +342,7 @@ app.route('/skil', skilRoutes(page));
 registerClubSkil(app, page);
 registerThing(app, page);
 registerHreinsun(app, page, mediaUses);
+registerUmferd(app, page);
 registerYfirferd(app, page, { dupes: (c, path) => dupesView(c, path), fixes: (db) => fixesView(db), mediaUses });
 registerMot(app, page);
 
