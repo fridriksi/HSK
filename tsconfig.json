@@ -19,6 +19,7 @@
     "src"
   ],
   "exclude": [
-    "src/email-builder-client.ts"
+    "src/email-builder-client.ts",
+    "src/table-import-client.ts"
   ]
 }

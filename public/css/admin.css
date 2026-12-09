@@ -1192,3 +1192,10 @@ form.inline { display: inline; }
 /* Dagsetningarreitir: sama hæð og aðrir reitir (dagatalstáknið hækkar þá annars um 2px) */
 :is(.field, .mot-row, .mot-new, .mot-settings, .mot-ev-settings, .mot-inline, .mot-athlete-form, .mis-form, .kt-panel) :is(input[type=date], input[type=datetime-local], input[type=time]) { height: 44px; }
 .fb-field :is(input[type=date], input[type=datetime-local], input[type=time]) { height: 40px; }
+/* Innlestur úr Excel/CSV (src/routes/innlestur.tsx) */
+form[data-table-import] [hidden] { display: none; }
+[data-import-map], [data-import-status] { grid-column: 1 / -1; margin: 0; }
+.import-tbl td:first-child { width: 1%; }
+.import-map-tbl select { min-height: 40px; width: 100%; }
+.import-map-tbl td:last-child { width: 40%; }
+@media (max-width: 720px) { .import-map-tbl th:nth-child(2), .import-map-tbl td:nth-child(2) { display: none; } }

@@ -23,6 +23,8 @@ function walk(dir) {
 walk('public');
 const [recordImport] = buildSync({ entryPoints: ['src/record-import.ts'], format: 'esm', platform: 'browser', bundle: true, write: false, minify: true, target: 'es2022' }).outputFiles;
 addAsset('/js/record-import.js', TYPES['.js'], Buffer.from(recordImport.contents));
+const [tableImport] = buildSync({ entryPoints: ['src/table-import-client.ts'], format: 'esm', platform: 'browser', bundle: true, write: false, minify: true, target: 'es2022' }).outputFiles;
+addAsset('/js/table-import.js', TYPES['.js'], Buffer.from(tableImport.contents));
 const [catalogueClient] = buildSync({ entryPoints: ['src/record-catalogue-client.mjs'], format: 'esm', platform: 'browser', bundle: true, write: false, minify: true, target: 'es2022' }).outputFiles;
 addAsset('/js/record-catalogue.js', TYPES['.js'], Buffer.from(catalogueClient.contents));
 const [grantAwardsClient] = buildSync({ entryPoints: ['src/grant-awards-client.mjs'], format: 'esm', platform: 'browser', bundle: true, write: false, minify: true, target: 'es2022' }).outputFiles;

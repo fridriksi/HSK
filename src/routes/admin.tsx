@@ -35,6 +35,7 @@ import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerUmferd } from './umferd';
 import { registerHjalp } from './hjalp';
 import { registerLeit } from './leit';
+import { registerInnlestur } from './innlestur';
 import { namesOf, sagaItems, lowName } from '../saga-index';
 import { registerFolk, PeopleTabs, staleBoards, clubBoardDue, upcomingBirthdays, HONOR_SUGGESTIONS } from './folk';
 import { DashHead, DashSection, Spark, MonthBars, MONTHS_SHORT, MONTHS, greeting } from '../views/dash';
@@ -396,6 +397,7 @@ registerUmferd(app, page);
 registerHjalp(app, page);
 registerLeit(app, page);
 registerFolk(app, page, staffOnly);
+registerInnlestur(app, page, staffOnly);
 registerYfirferd(app, page, { dupes: (c, path) => dupesView(c, path), fixes: (db) => fixesView(db), mediaUses });
 registerMot(app, page);
 
@@ -2109,7 +2111,7 @@ app.get('/einstaklingar', async (c) => {
     const roleLine = (p: PersonListRow, r: PersonRole) => <span class="role-line">{r.role || 'Í stjórn'}{r.org !== p.club && <span class="muted"> · {r.org}</span>}</span>;
     return page(c, 'Einstaklingaskrá', 'einstaklingar', (
       <>
-        <h1>Einstaklingaskrá</h1>
+        <div class="title-row"><h1>Einstaklingaskrá</h1><a class="btn ghost" href="/stjorn/einstaklingar/innlestur"><Icon name="upload" />Lesa inn úr Excel</a></div>
         <PeopleTabs on="" />
         {msg && <div class="flash ok" role="status">{msg}</div>}
         <p class="lead">Allir einstaklingar HSK á einum stað: keppendur, þingfulltrúar og fólk í stjórn HSK, nefndum, ráðum og stjórnum aðildarfélaga, með netfangi, síma og heimilisfangi.
@@ -3408,9 +3410,10 @@ app.get('/ny-met', async (c) => {
   const entries = rows.filter((r) => r.entry).length;
   return page(c, 'HSK met', 'ny-met', (
     <>
-      <div class="title-row"><h1>HSK met</h1><a class="btn" href="/stjorn/ny-met/nytt">Skrá met</a></div>
+      <div class="title-row"><h1>HSK met</h1><a class="btn ghost" href="/stjorn/ny-met/innlestur"><Icon name="upload" />Lesa inn úr Excel</a><a class="btn" href="/stjorn/ny-met/nytt">Skrá met</a></div>
       <nav class="subtabs"><a href="/stjorn/ny-met" class="on">Skráð met</a><a href="/stjorn/met">Metaskrár (Excel)</a></nav>
       <p class="lead">Öll met eins og þau birtast á síðunni <a href="/mot/hsk-met" target="_blank">HSK met</a>. {entries > 0 ? `${entries} met hafa verið skráð hér í vefumsjón og má breyta þeim.` : 'Met sem skráð eru hér birtast strax í töflunni.'} Met úr metaskrám breytast í gegnum metaskrána sjálfa.</p>
+      {c.req.query('m') && <div class="flash ok" role="status">{c.req.query('m')}</div>}
       <RecordCatalogue rows={rows} admin />
     </>
   ));
@@ -3531,9 +3534,10 @@ app.get('/:type', async (c) => {
       {(t.key === 'ny-met' || t.key === 'met') ? (
         // HSK met: stök met og metaskrár (Excel) á einum stað, með flipum
         <>
-          <div class="title-row"><h1>HSK met</h1><a class="btn" href={`/stjorn/${t.key}/nytt`}>{t.key === 'ny-met' ? 'Skrá nýtt met' : 'Hlaða inn metaskrá'}</a></div>
+          <div class="title-row"><h1>HSK met</h1>{t.key === 'ny-met' && <a class="btn ghost" href="/stjorn/ny-met/innlestur"><Icon name="upload" />Lesa inn úr Excel</a>}<a class="btn" href={`/stjorn/${t.key}/nytt`}>{t.key === 'ny-met' ? 'Skrá nýtt met' : 'Hlaða inn metaskrá'}</a></div>
           <nav class="subtabs"><a href="/stjorn/ny-met" class={t.key === 'ny-met' ? 'on' : ''}>Skráð met</a><a href="/stjorn/met" class={t.key === 'met' ? 'on' : ''}>Metaskrár (Excel)</a></nav>
           <p class="lead">{t.key === 'ny-met' ? 'Stök met sem skráð eru hér birtast strax í töflunni á síðunni HSK met.' : 'Heilar metaskrár í Excel. Metin í þeim birtast í sömu töflu á síðunni HSK met.'}</p>
+          {c.req.query('m') && <div class="flash ok" role="status">{c.req.query('m')}</div>}
         </>
       ) : (t.key === 'styrktaradilar' || t.key === 'auglysingar') ? (
         // Styrktaraðilar og auglýsingar: ein síða í vefumsjón með flipum; aðskilið á vefnum

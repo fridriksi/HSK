@@ -34,7 +34,7 @@ function numberText(value: number, format: string) {
   return String(value).replace('.', ',');
 }
 
-function cellText(value: CellValue, format: string, date1904: boolean): string {
+export function cellText(value: CellValue, format: string, date1904: boolean): string {
   if (value === null || value === undefined) return '';
   if (value instanceof Date) {
     if (CLOCK_FORMAT.test(format)) {

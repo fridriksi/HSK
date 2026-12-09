@@ -368,6 +368,21 @@ const GROUPS: Group[] = [
         </>,
       },
       {
+        id: 'innlestur', title: 'Lesa inn mörg met eða einstaklinga úr Excel', summary: 'Heil tafla í einu úr .xlsx- eða CSV-skrá.', who: 'staff', area: 'met',
+        keywords: 'innlestur lesa inn excel csv xlsx mörg met margir einstaklingar sniðmát tafla flytja inn', open: { href: '/stjorn/einstaklingar/innlestur', label: 'Opna innlestur einstaklinga' },
+        body: () => <>
+          <ol>
+            <li>Smelltu á <B>Lesa inn úr Excel</B> efst í <B>Einstaklingaskrá</B> eða <B>HSK met</B>.</li>
+            <li>Veldu skrá (.xlsx eða .csv). Hver lína er einn einstaklingur eða eitt met og fyrsta línan á að vera fyrirsagnir. <B>Sækja sniðmát (CSV)</B> gefur tóma töflu með réttum dálkum.</li>
+            <li>Fyrir hvern dálk í skránni velur þú reit, t.d. <B>Netfang</B> eða <B>Árangur</B>. Algeng heiti (Nafn, Netfang, GSM, Grein, Dagsetning …) eru pöruð sjálfkrafa. <B>Sleppa</B> þýðir að dálkurinn er ekki lesinn.</li>
+            <li><B>Skoða innlestur</B> sýnir hverja línu sem <B>Nýtt</B>, <B>Uppfært</B>, <B>Óbreytt</B> eða <B>Villa</B> með skýringu. Ekkert er vistað enn.</li>
+            <li><B>Lesa inn</B> vistar allt nema línur með villu. Lagaðu þær í skránni og lestu hana inn aftur; það sem þegar er komið inn tvískráist ekki.</li>
+          </ol>
+          <p><B>Einstaklingar</B> eru bornir saman við skrána eftir kennitölu, svo netfangi og loks nafni. Finnist einstaklingur fá netfang, sími, heimilisfang og félag gildin úr skránni, en tómur reitur eyðir engu og athugasemd bætist við þær sem fyrir eru. Ef tveir heita sama nafni þarf kennitölu eða netfang í skránni. Félag má skrifa stytt, t.d. „Umf. Selfoss“.</p>
+          <p><B>Met</B> sem eru þegar skráð (sama grein, árangur og nafn) eru ekki skráð aftur. Dagsetning má vera 14.6.2026 eða 2026-06-14. Ef enginn dálkur er fyrir flokk gildir flokkurinn sem valinn er fyrir alla skrána, t.d. <B>Utanhúss</B>.</p>
+        </>,
+      },
+      {
         id: 'keppendur', title: 'Laga keppanda eða sameina tvítekin nöfn', summary: 'Sama manneskja með tvær nafnamyndir.', who: 'staff', area: 'keppendur',
         keywords: 'keppandi sameina tvískráning nafn leiðrétting félag keppandasíða',
         body: () => <>
@@ -433,6 +448,7 @@ const GROUPS: Group[] = [
           <p><B>Einstaklingaskrá</B> er í valmyndinni undir <B>Aðildarfélög</B>. Þar eru keppendur, þingfulltrúar og allir í stjórnum, nefndum og ráðum, með netfangi, síma og heimilisfangi.</p>
           <ul>
             <li>Leitaðu eftir nafni, netfangi eða síma og síaðu eftir <B>Hópur</B>, nefnd eða félagi. <B>Sækja lista (CSV)</B> opnast í Excel.</li>
+            <li><B>Lesa inn úr Excel</B> skráir eða uppfærir marga í einu úr .xlsx- eða CSV-skrá (sjá „Lesa inn mörg met eða einstaklinga úr Excel“).</li>
             <li>Fólk í stjórnum og nefndum kemur sjálfkrafa þegar nefnd eða félag er vistað.</li>
             <li>Þegar einhver er tekinn úr stjórn eða nefnd og annar settur í staðinn verður hlutverk þess sem hætti <B>Óvirkt</B> og sá nýi fær það sem <B>Virkt</B>. Sagan heldur sér: hún sést undir <B>Fyrri hlutverk</B> á spjaldi einstaklingsins og sem <B>Fyrri stjórnarmenn</B> á síðu félagsins eða nefndarinnar.</li>
             <li>Veldu <B>Staða: Fyrri hlutverk</B> og félag til að sjá alla sem hafa verið í stjórn þess.</li>

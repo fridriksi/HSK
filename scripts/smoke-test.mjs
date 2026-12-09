@@ -419,6 +419,47 @@ try {
   await recPage.uncheck('input[name=gildandi]');
   ok(curCount !== allCount && (await recPage.textContent('[data-record-count]')) === allCount, 'Sían „Aðeins gild met“ fækkar metum og öll birtast aftur án hennar');
 
+  // 3j2. Innlestur úr CSV: forskoðun sýnir nýtt, villu og tvískráningu; ekkert vistast fyrr en „Lesa inn“
+  {
+    const csvFile = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from('\ufeff' + text) });
+    await admin.goto(`${BASE}/stjorn/ny-met/innlestur`);
+    await admin.setInputFiles('#imp-file', csvFile('met.csv', `Grein;Árangur;Keppandi;Dags.\n100 m;10,01;Innlestrarson ${stamp};14.6.2026\nKúluvarp;15,00;Innlestrarson ${stamp};32.1.2026\n`));
+    await admin.waitForSelector('[data-import-map] select[data-col]');
+    const mapped = await admin.$$eval('select[data-col]', (s) => s.map((x) => x.value).join(','));
+    await admin.click('button[data-import-submit]');
+    await admin.waitForSelector('.import-tbl');
+    const prev = await admin.textContent('.import-tbl');
+    ok(mapped === 'event,result,athlete,date' && prev.includes('100 m hlaup') && prev.includes('skilst ekki'), 'Innlestur meta: dálkar paraðir sjálfkrafa og forskoðun sýnir nýtt met og villu');
+    await admin.click('button:has-text("Lesa inn 1 met")');
+    await admin.waitForURL(/\/stjorn\/ny-met\?m=/);
+    ok((await admin.textContent('.flash.ok')).includes('1 met skráð'), 'Innlestur meta: gilda línan er skráð og villulínunni sleppt');
+    await admin.goto(`${BASE}/stjorn/ny-met/innlestur`);
+    await admin.setInputFiles('#imp-file', csvFile('met.csv', `Grein;Árangur;Nafn;Dagsetning\n100 m hlaup;10,01;Innlestrarson ${stamp};2026-06-14\n`));
+    await admin.waitForSelector('[data-import-map] select[data-col]');
+    await admin.click('button[data-import-submit]');
+    await admin.waitForSelector('.import-tbl');
+    ok((await admin.textContent('.import-tbl')).includes('þegar skráð') && await admin.locator('button:has-text("Lesa inn")').count() === 0, 'Innlestur meta: met sem er þegar skráð er ekki skráð aftur');
+
+    await admin.goto(`${BASE}/stjorn/einstaklingar/innlestur`);
+    await admin.setInputFiles('#imp-file', csvFile('folk.csv', `Nafn;Netfang;GSM;Félag\nInnlestur Prufuson ${stamp};innlestur.${stamp}@daemi.is;888 1234;\nÖnnur Prufa ${stamp};ekki-netfang;;\n`));
+    await admin.waitForSelector('[data-import-map] select[data-col]');
+    await admin.click('button[data-import-submit]');
+    await admin.waitForSelector('.import-tbl');
+    ok((await admin.textContent('.import-tbl')).includes('ekki gilt'), 'Innlestur einstaklinga: ógilt netfang er villa í forskoðun');
+    await admin.click('button:has-text("Lesa inn 1 einstakling")');
+    await admin.waitForURL(/\/stjorn\/einstaklingar\?m=/);
+    await admin.goto(`${BASE}/stjorn/einstaklingar/innlestur`);
+    await admin.setInputFiles('#imp-file', csvFile('folk.csv', `Nafn;Sími\nInnlestur Prufuson ${stamp};899 4321\n`));
+    await admin.waitForSelector('[data-import-map] select[data-col]');
+    await admin.click('button[data-import-submit]');
+    await admin.waitForSelector('.import-tbl');
+    ok((await admin.textContent('.import-tbl')).includes('Uppfært'), 'Innlestur einstaklinga: sami einstaklingur er uppfærður en ekki tvískráður');
+    await admin.click('button:has-text("Lesa inn 1 einstakling")');
+    await admin.waitForURL(/\/stjorn\/einstaklingar\?m=/);
+    await admin.goto(`${BASE}/stjorn/einstaklingar?q=${encodeURIComponent(`Innlestur Prufuson ${stamp}`)}`);
+    ok((await admin.textContent('.person-tbl')).includes('899 4321') && await admin.locator('.person-tbl tbody tr').count() === 1, 'Innlestur einstaklinga: síminn uppfærður og einn einstaklingur í skránni');
+  }
+
   // 3k. Skrá nýtt met: gilt met í völdum flokki birtist og varað er við röngum aldursflokki
   await admin.goto(`${BASE}/stjorn/ny-met/nytt`);
   await admin.selectOption('#f_event', '60 m hlaup');
