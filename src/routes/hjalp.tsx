@@ -547,6 +547,20 @@ const GROUPS: Group[] = [
           </ul>
         </>,
       },
+      {
+        id: 'postsaga', title: 'Póstsaga: barst pósturinn?', summary: 'Staða innskráningartengla, tilkynninga og prufupósta.', who: 'staff', area: 'samskipti',
+        keywords: 'póstsaga kerfispóstur barst ekki innskráningartengill skoppaði afhent opnað resend ruslpóstur', open: { href: '/stjorn/samskipti/postsaga', label: 'Opna Póstsögu' },
+        body: () => <>
+          <p>Flipinn <B>Póstsaga</B> í <B>Samskiptum</B> sýnir allan stakan póst sem vefurinn sendir, t.d. innskráningartengla, tilkynningar og prufupósta, með stöðu hvers og eins.</p>
+          <ul>
+            <li><B>Sendur:</B> farinn frá vefnum. <B>Afhentur:</B> pósthólf viðtakandans tók við honum. Ef hann finnst samt ekki er hann líklega í ruslpósti.</li>
+            <li><B>Skoppaði</B> eða <B>Lokað:</B> netfangið er rangt eða pósthólfið hafnar pósti. Skýringin er í dálkinum <B>Nánar</B>.</li>
+            <li><B>Ekki sendur:</B> póstþjónustan var ekki tengd þegar pósturinn átti að fara.</li>
+            <li>Smelltu á netfang til að sjá allan póst sem hefur farið á það. <B>Staða: Öll vandamál</B> sýnir það sem ekki komst til skila.</li>
+          </ul>
+          <p>Aðeins viðtakandi og efnislína eru geymd, ekki efni póstsins, og sagan er hreinsuð eftir eitt ár.</p>
+        </>,
+      },
     ],
   },
   {

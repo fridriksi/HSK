@@ -17,6 +17,17 @@ type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, o
 const isStaff = (u: User) => u.role === 'admin' || u.role === 'editor';
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
+type MailRow = {
+  id: number; to_email: string; subject: string; kind: string; provider: string; message_id: string | null; status: string; error: string;
+  created_at: string; delivered_at: string | null; opened_at: string | null; clicked_at: string | null;
+};
+/** Staða pósts í póstsögu: heiti og skýring á villu */
+const MAIL_STATUS: Record<string, [string, string]> = {
+  sent: ['Sendur', ''], delivered: ['Afhentur', ''], bounced: ['Skoppaði', 'Pósthólfið tók ekki við:'],
+  failed: ['Mistókst', 'Sending mistókst:'], suppressed: ['Lokað', 'Netfangið er á bannlista:'], complained: ['Kvörtun', ''],
+  not_sent: ['Ekki sendur', ''],
+};
+
 const TABS: [string, string][] = [
   ['', 'Allt'], ['drog', 'Drög'], ['timasett', 'Tímasett'], ['bidur_samthykktar', 'Bíður samþykktar'], ['i_sendingu', 'Í sendingu'], ['sent', 'Sent'], ['rusl', 'Rusl'],
 ];
@@ -78,7 +89,7 @@ export function samskiptiRoutes(page: PageFn) {
           </div>
         )}
         {!mailReady(c.env) && <div class="flash err" role="status">Póstþjónusta er ekki tengd. Hægt er að skrifa drög og velja viðtakendur, en ekki senda.</div>}
-        <nav class="subtabs">{TABS.map(([k, l]) => <a href={'/stjorn/samskipti' + qs({ tab: k })} class={tab === k ? 'on' : ''}>{l}</a>)}<a href="/stjorn/samskipti/tengilidir">Tengiliðir</a></nav>
+        <nav class="subtabs">{TABS.map(([k, l]) => <a href={'/stjorn/samskipti' + qs({ tab: k })} class={tab === k ? 'on' : ''}>{l}</a>)}<a href="/stjorn/samskipti/tengilidir">Tengiliðir</a>{isStaff(user) && <a href="/stjorn/samskipti/postsaga">Póstsaga</a>}</nav>
         <div class="kpi-row">
           <div class="kpi"><span>Póstar sendir</span><strong>{fmtNum(kpi?.sent ?? 0)}</strong><small>síðustu 30 daga</small></div>
           <div class="kpi"><span>Afhent</span><strong>{fmtNum(kpi?.delivered ?? 0)}</strong><small>{pct(kpi?.delivered ?? 0, kpi?.sent ?? 0)}% af sendum</small></div>
@@ -143,6 +154,70 @@ export function samskiptiRoutes(page: PageFn) {
     return c.redirect(`/stjorn/samskipti/${r.meta.last_row_id}`);
   });
 
+  // ---------- Póstsaga: kerfispóstur (innskráning, tilkynningar, prufupóstar) og staða hans ----------
+  app.get('/postsaga', async (c) => {
+    const user = c.get('user')!;
+    if (!isStaff(user)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
+    const db = c.env.DB;
+    const q = (c.req.query('q') || '').trim();
+    const stada = c.req.query('stada') || '';
+    const limit = Math.min(1000, Math.max(50, Number(c.req.query('fjoldi')) || 100));
+    const where: string[] = [];
+    const p: unknown[] = [];
+    if (q) { where.push('(to_email LIKE ? OR subject LIKE ?)'); p.push(`%${q}%`, `%${q}%`); }
+    if (stada === 'vandi') where.push("status IN ('failed', 'bounced', 'complained', 'suppressed', 'not_sent')");
+    else if (stada) { where.push('status = ?'); p.push(stada); }
+    const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
+    const rows = await all<MailRow>(db, `SELECT * FROM mail_log ${w} ORDER BY id DESC LIMIT ?`, ...p, limit + 1);
+    const more = rows.length > limit;
+    const kpi = await one<{ n: number; delivered: number; opened: number; problems: number }>(db,
+      `SELECT count(*) AS n, sum(status IN ('delivered')) AS delivered, sum(opened_at IS NOT NULL) AS opened,
+         sum(status IN ('failed', 'bounced', 'complained', 'suppressed', 'not_sent')) AS problems
+       FROM mail_log WHERE created_at >= datetime('now', '-30 days')`);
+    const qs = (extra: Record<string, string>) => '?' + new URLSearchParams(Object.entries({ q, stada, ...extra }).filter(([, v]) => v));
+    return page(c, 'Póstsaga', 'samskipti', (
+      <>
+        <div class="title-row"><h1>Póstsaga</h1></div>
+        <nav class="subtabs"><a href="/stjorn/samskipti">Útsendingar</a><a href="/stjorn/samskipti/tengilidir">Tengiliðir</a><a href="/stjorn/samskipti/postsaga" class="on">Póstsaga</a></nav>
+        <p class="lead">Allur stakur póstur sem vefurinn sendir: innskráningartenglar, tilkynningar, svör við umsóknum og prufupóstar úr Samskiptum. Staðan uppfærist frá póstþjónustunni (Resend) þegar pósturinn er afhentur, opnaður eða skoppar. Aðeins viðtakandi og efnislína eru geymd og sagan er hreinsuð eftir eitt ár.</p>
+        <div class="kpi-row">
+          <div class="kpi"><span>Sendir póstar</span><strong>{fmtNum(kpi?.n ?? 0)}</strong><small>síðustu 30 daga</small></div>
+          <div class="kpi"><span>Afhent</span><strong>{pct(kpi?.delivered ?? 0, kpi?.n ?? 0)}%</strong><small>{fmtNum(kpi?.delivered ?? 0)} af {fmtNum(kpi?.n ?? 0)}</small></div>
+          <div class="kpi"><span>Opnað</span><strong>{fmtNum(kpi?.opened ?? 0)}</strong><small>ef mæling er virk</small></div>
+          <div class="kpi"><span>Vandamál</span><strong>{fmtNum(kpi?.problems ?? 0)}</strong><small><a href="/stjorn/samskipti/postsaga?stada=vandi">Skoða</a></small></div>
+        </div>
+        <form method="get" class="toolbar filter-bar">
+          <div class="fb-field"><label for="ps-q">Leit</label><input id="ps-q" name="q" type="search" value={q} placeholder="Netfang eða efnislína" /></div>
+          <div class="fb-field"><label for="ps-s">Staða</label><select id="ps-s" name="stada" data-autosubmit>
+            <option value="">Allar stöður</option><option value="vandi" selected={stada === 'vandi'}>Öll vandamál</option>
+            {Object.entries(MAIL_STATUS).map(([k, [l]]) => <option value={k} selected={stada === k}>{l}</option>)}</select></div>
+          <button class="btn small">Leita</button>
+        </form>
+        {!rows.length ? <p class="muted">{q || stada ? 'Enginn póstur fannst.' : 'Enginn póstur hefur verið skráður enn. Póstsagan byrjaði 9. desember 2026.'}</p> : (
+          <table class="tbl mail-log">
+            <thead><tr><th>Sent</th><th>Viðtakandi</th><th>Efnislína</th><th>Staða</th><th>Nánar</th></tr></thead>
+            <tbody>{rows.slice(0, limit).map((r) => (
+              <tr>
+                <td class="nowrap">{dateTime(r.created_at)}</td>
+                <td><a href={'/stjorn/samskipti/postsaga' + qs({ q: r.to_email, stada: '' })}>{r.to_email}</a></td>
+                <td>{r.subject}{r.kind === 'prufa' && <span class="tag">Prufa</span>}</td>
+                <td><span class={`tag ml-${r.status}`}>{(MAIL_STATUS[r.status] ?? [r.status])[0]}</span></td>
+                <td class="small">{[
+                  r.delivered_at ? `Afhent ${dateTime(r.delivered_at)}` : '',
+                  r.opened_at ? `Opnað ${dateTime(r.opened_at)}` : '',
+                  r.clicked_at ? `Smellt ${dateTime(r.clicked_at)}` : '',
+                  r.error ? (MAIL_STATUS[r.status]?.[1] ?? '') + ' ' + r.error : '',
+                  r.status === 'not_sent' ? 'Póstþjónusta var ekki tengd' : '',
+                ].filter(Boolean).join(' · ')}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+        {more && <p><a class="btn ghost" href={'/stjorn/samskipti/postsaga' + qs({ fjoldi: String(limit + 100) })}>Hlaða meira</a></p>}
+      </>
+    ));
+  });
+
   // ---------- Tengiliðir ----------
   app.get('/tengilidir', async (c) => {
     const user = c.get('user')!;
@@ -167,7 +242,7 @@ export function samskiptiRoutes(page: PageFn) {
     return page(c, 'Tengiliðir', 'samskipti', (
       <>
         <div class="title-row"><h1>Tengiliðir</h1></div>
-        <nav class="subtabs"><a href="/stjorn/samskipti">Útsendingar</a><a href="/stjorn/samskipti/tengilidir" class="on">Tengiliðir</a></nav>
+        <nav class="subtabs"><a href="/stjorn/samskipti">Útsendingar</a><a href="/stjorn/samskipti/tengilidir" class="on">Tengiliðir</a>{isStaff(user) && <a href="/stjorn/samskipti/postsaga">Póstsaga</a>}</nav>
         {msg && <div class="flash ok" role="status">{msg}</div>}
         <p class="lead">Fólk sem hægt er að senda fjölpóst á. Svæði og íþróttagreinar ráðast af félaginu sem tengiliðurinn tilheyrir.</p>
         <form method="get" class="toolbar filter-bar">

@@ -518,6 +518,10 @@ try {
   ok(ownerSees && editorHidden, 'Master: Umsóknir faldar öðrum en eigandanum sér þær áfram');
 
   // 3n. Samskipti: tengiliðir fluttir inn, útsending búin til, prufupóstur, sending og niðurstöður (þróunarhamur sendir ekki í raun)
+  {
+    const saga = await (await admin.request.get(`${BASE}/stjorn/samskipti/postsaga?q=stjornandi%40hsk.is`)).text();
+    ok(saga.includes('Nýtt lykilorð á vef HSK') && saga.includes('mail-log'), 'Póstsaga: innskráningarpóstur er skráður með stöðu');
+  }
   await admin.goto(`${BASE}/stjorn/samskipti/tengilidir`);
   const campClub = await admin.$eval('#c-club option:nth-child(2)', (o) => ({ id: o.value, name: o.textContent.trim() }));
   await admin.fill('textarea[name=rows]', [

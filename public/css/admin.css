@@ -1199,3 +1199,8 @@ form[data-table-import] [hidden] { display: none; }
 .import-map-tbl select { min-height: 40px; width: 100%; }
 .import-map-tbl td:last-child { width: 40%; }
 @media (max-width: 720px) { .import-map-tbl th:nth-child(2), .import-map-tbl td:nth-child(2) { display: none; } }
+/* Póstsaga (Samskipti) */
+.tag.ml-delivered { background: var(--ok-bg); color: var(--ok); }
+.tag.ml-bounced, .tag.ml-failed, .tag.ml-suppressed, .tag.ml-complained, .tag.ml-not_sent { background: var(--danger-bg); color: var(--danger); }
+.mail-log .tag { margin-left: 8px; }
+.mail-log td:nth-child(4) .tag { margin-left: 0; }

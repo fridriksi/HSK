@@ -1,4 +1,5 @@
 // Samskipti: val á viðtakendum, biðröð, sending í gegnum Postmark og vinnsla á stöðutilkynningum (webhooks)
+import { logMail } from './mail';
 import { type Env, all, one, run, getSetting } from './lib';
 import { type EmailContent, parseContent, legacyContent, emptyContent, renderEmail, contentText } from './email-blocks';
 
@@ -278,6 +279,7 @@ export async function sendTest(env: Env, c: Campaign, emails: string[]): Promise
   const valid = emails.map((e) => e.trim()).filter((e) => EMAIL_RE.test(e)).slice(0, 5);
   if (mode === 'dev') return { ok: valid.length, errors: [] };
   const results = await sendBatch(env, await Promise.all(valid.map((email) => buildMessage(env, c, unit, { name: '', email }, { test: true }))), `prufa-${c.id}-${Date.now()}`);
+  for (const [i, r] of results.entries()) await logMail(env.DB, valid[i], `[Prufa] ${c.subject}`, 'prufa', { ok: r.ErrorCode === 0, provider: mode, id: r.MessageID, error: r.ErrorCode ? r.Message : '' });
   return { ok: results.filter((r) => r.ErrorCode === 0).length, errors: results.filter((r) => r.ErrorCode !== 0).map((r) => `${r.To}: ${r.Message}`) };
 }
 

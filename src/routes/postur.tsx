@@ -1,6 +1,7 @@
 // Opinberar slóðir samskiptakerfisins: stöðutilkynningar frá Resend eða Postmark og afskráning af póstlista
 import { Hono } from 'hono';
 import type { AppEnv } from '../lib';
+import { logMailEvent } from '../mail';
 import { fromResendEvent, handleWebhook, readUnsubscribeToken, unsubscribe, verifyResend } from '../campaigns';
 
 const app = new Hono<AppEnv>();
@@ -12,6 +13,7 @@ app.post('/postmark/webhook/:key', async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== 'object') return c.text('Ógilt', 400);
   await handleWebhook(c.env, body as Record<string, unknown>);
+  await logMailEvent(c.env.DB, body as Record<string, unknown>);
   return c.text('ok');
 });
 
@@ -25,7 +27,7 @@ app.post('/resend/webhook', async (c) => {
   let event: unknown;
   try { event = JSON.parse(body); } catch { return c.text('Ógilt', 400); }
   const e = fromResendEvent(event as { type?: string; data?: Record<string, unknown> });
-  if (e) await handleWebhook(c.env, e);
+  if (e) { await handleWebhook(c.env, e); await logMailEvent(c.env.DB, e); }
   return c.text('ok');
 });
 

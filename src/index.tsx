@@ -69,7 +69,10 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
   // Á mínútu fresti: sendir tímasettar útsendingar og næstu lotur úr biðröð
-  async scheduled(_event: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
+  async scheduled(event: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
     ctx.waitUntil(processQueue(env));
+    // Einu sinni á sólarhring (kl. 3:00): póstsaga eldri en eitt ár er hreinsuð
+    const t = new Date(event.scheduledTime);
+    if (t.getUTCHours() === 3 && t.getUTCMinutes() === 0) ctx.waitUntil(env.DB.prepare("DELETE FROM mail_log WHERE created_at < datetime('now', '-1 year')").run());
   },
 } satisfies ExportedHandler<AppEnv['Bindings']>;
