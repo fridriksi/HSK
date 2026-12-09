@@ -61,7 +61,16 @@
             if (input.dataset.pfill !== undefined && input.form) {
               const f = input.form, ct = p.contact || {};
               const put = (name, val) => { const el = f.querySelector(`[name=${name}]`); if (el && val && !el.value) { el.value = String(val); el.dispatchEvent(new Event('change', { bubbles: true })); } };
-              put('email', ct.email); put('phone', ct.phone); put('job_title', ct.title);
+              put('email', ct.email); put('phone', ct.phone);
+              // Titill: fellilisti; titill utan listans fer í „Annað …“
+              const js = f.querySelector('select[name=job_title]');
+              if (js && ct.title && !js.value) {
+                const hit = [...js.options].find((o) => o.value === ct.title);
+                js.value = hit ? ct.title : (js.dataset.other || '');
+                const other = f.querySelector('[name=job_title__other]');
+                if (!hit && other) other.value = ct.title;
+                js.dispatchEvent(new Event('change', { bubbles: true }));
+              } else if (!js) put('job_title', ct.title);
               const cs = f.querySelector('select[name=club_id]');
               if (cs && ct.club_id && !cs.value && [...cs.options].some((o) => o.value === String(ct.club_id))) { cs.value = String(ct.club_id); cs.dispatchEvent(new Event('change', { bubbles: true })); }
               if (!picked) { picked = document.createElement('p'); picked.className = 'help'; scope.appendChild(picked); }

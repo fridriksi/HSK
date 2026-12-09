@@ -3077,6 +3077,27 @@ function adminOnly(c: Context<AppEnv>) {
 
 // Titlar sem stungið er upp á (hægt að skrifa annað)
 const JOB_TITLES = ['Formaður', 'Varaformaður', 'Gjaldkeri', 'Ritari', 'Meðstjórnandi', 'Framkvæmdastjóri', 'Starfsmaður', 'Þjálfari'];
+const JOB_OTHER = 'Annað';
+/** Titill notanda: fellilisti eins og aðrir, „Annað …“ opnar textareit fyrir eigið heiti (t.d. Ljósmyndari) */
+const JobTitleField = ({ value }: { value?: string | null }) => {
+  const v = (value ?? '').trim();
+  const custom = !!v && !JOB_TITLES.includes(v);
+  return (
+    <div class="field"><label for="job_title">Titill</label>
+      <select id="job_title" name="job_title" data-other={JOB_OTHER}>
+        <option value="">— Enginn titill —</option>
+        {JOB_TITLES.map((t) => <option value={t} selected={t === v}>{t}</option>)}
+        <option value={JOB_OTHER} selected={custom}>Annað …</option>
+      </select>
+      <input type="text" class="other-input" id="job_title_other" name="job_title__other" value={custom ? v : ''} placeholder="T.d. Ljósmyndari" aria-label="Titill: annað" hidden={!custom} />
+    </div>
+  );
+};
+/** Titill úr formi: valinn titill eða eigið heiti ef „Annað“ er valið */
+const jobTitleOf = (f: FormData) => {
+  const t = String(f.get('job_title') || '').trim();
+  return (t === JOB_OTHER ? String(f.get('job_title__other') || '').trim() : t).slice(0, 80);
+};
 const USER_ROLES: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 const USER_ERRORS: Record<string, string> = {
   netfang: 'Sláðu inn gilt netfang.',
@@ -3156,7 +3177,7 @@ app.get('/notendur', async (c) => {
           <div class="field name-lookup"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} autocomplete="off" data-psearch data-pfill /><small class="help">Byrjaðu að skrifa nafn til að sækja netfang, síma og félag úr einstaklingaskrá.</small></div>
           <div class="field"><label for="email">Netfang</label><input id="email" name="email" type="email" required value={v('email')} /></div>
           <div class="field"><label for="phone">Símanúmer</label><input id="phone" name="phone" type="tel" autocomplete="tel" value={v('phone')} placeholder="T.d. 899 1234" /></div>
-          <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" list="job-titles" value={v('job_title')} placeholder="T.d. Formaður eða Ljósmyndari" /></div>
+          <JobTitleField value={v('job_title')} />
           <div class="field"><label for="role">Aðgangur</label><AccessSelect roles={roles} value={v('role') || 'club'} /></div>
           <ClubField clubs={clubs} value={v('club_id') ? Number(v('club_id')) : null} />
           <ExpiryField value={v('expires_at')} />
@@ -3165,7 +3186,6 @@ app.get('/notendur', async (c) => {
             : <div class="field wide"><small class="help">Tölvupóstur er ekki tengdur, svo boð er ekki sent. Notandinn skráir sig inn með Google-aðgangi sínum á /stjorn.</small></div>}
           <div class="form-actions wide"><button class="btn">Stofna notanda</button></div>
         </form>
-        <datalist id="job-titles">{JOB_TITLES.map((t) => <option value={t} />)}</datalist>
         <script src={asset('/js/einstaklingar.js')} defer></script>
       </section>
       <section class="panel roles" id="hlutverk">
@@ -3275,7 +3295,7 @@ app.post('/notendur/nytt', async (c) => {
   const f = await c.req.formData();
   const email = String(f.get('email') || '').trim().toLowerCase();
   const name = String(f.get('name') || '').trim().slice(0, 120);
-  const jobTitle = String(f.get('job_title') || '').trim().slice(0, 80);
+  const jobTitle = jobTitleOf(f);
   const phone = String(f.get('phone') || '').trim().slice(0, 30);
   const { role, roleId } = await readAccess(c.env.DB, String(f.get('role') || ''));
   const clubId = role === 'club' && f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null;
@@ -3313,7 +3333,7 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
         <div class="form-grid">
           <div class="field"><label for="name">Nafn</label><input id="name" name="name" value={u.name} required /></div>
           <div class="field"><label for="phone">Símanúmer</label><input id="phone" name="phone" type="tel" autocomplete="tel" value={u.phone} /></div>
-          <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" value={u.job_title} list="job-titles" placeholder="T.d. Formaður eða Gjaldkeri" /></div>
+          <JobTitleField value={u.job_title} />
           <div class="field"><label for="role">Aðgangur</label>
             <AccessSelect roles={roles} value={accessValue(u)} disabled={self} />
             {self && <small class="help">Þú getur ekki breytt eigin aðgangi.</small>}</div>
@@ -3324,7 +3344,6 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
           <div class="field wide"><h2 class="sub-h">Lykilorð</h2></div>
           <PasswordFields />
         </div>
-        <datalist id="job-titles">{JOB_TITLES.map((t) => <option value={t} />)}</datalist>
         <div class="form-actions"><button class="btn">Vista</button><a class="btn ghost cancel" href="/stjorn/notendur">Hætta við</a></div>
       </form>
       {clubToggle}
@@ -3348,7 +3367,7 @@ app.post('/notendur/:id{[0-9]+}', async (c) => {
   if (role === 'club' && !clubId) return c.redirect(`/stjorn/notendur/${id}?villa=club`);
   const active = self ? 1 : f.get('active') === '0' ? 0 : 1;
   await run(c.env.DB, 'UPDATE users SET name = ?, phone = ?, job_title = ?, role = ?, club_id = ?, active = ?, access_role_id = ?, expires_at = ? WHERE id = ?',
-    String(f.get('name') || '').trim().slice(0, 120), String(f.get('phone') || '').trim().slice(0, 30), String(f.get('job_title') || '').trim().slice(0, 80), role, clubId, active, roleId, expires, id);
+    String(f.get('name') || '').trim().slice(0, 120), String(f.get('phone') || '').trim().slice(0, 30), jobTitleOf(f), role, clubId, active, roleId, expires, id);
   if (pw) await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), id);
   // Lokaður notandi er skráður út strax
   if (!active) await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ?', id);
