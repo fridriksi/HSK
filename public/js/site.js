@@ -265,3 +265,49 @@ document.querySelectorAll('.share-bar').forEach((bar) => {
     })
     .catch(() => {});
 })();
+
+// Fundargerðir og skjöl: texti skjals opnast í glugga á síðunni í stað þess að sækja Word-skjalið.
+// PDF opnast í sama glugga á breiðum skjá; í síma er PDF-tengillinn opnaður venjulega.
+(() => {
+  const dlg = document.querySelector('[data-doc-dialog]');
+  if (!dlg || typeof dlg.showModal !== 'function') return;
+  const body = dlg.querySelector('[data-doc-dialog-body]');
+  const title = dlg.querySelector('[data-doc-dialog-title]');
+  const pageLink = dlg.querySelector('[data-doc-dialog-page]');
+  let opener = null;
+  const open = (a, html, href) => {
+    opener = a;
+    title.textContent = a.dataset.docTitle || a.textContent.trim();
+    pageLink.href = href;
+    body.innerHTML = html;
+    dlg.showModal();
+    body.scrollTop = 0;
+    body.focus();
+  };
+  document.addEventListener('click', async (ev) => {
+    const a = ev.target.closest('a[data-doc-open], a[data-doc-pdf]');
+    if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    if (a.dataset.docPdf) {
+      if (window.matchMedia('(max-width: 720px)').matches) return;
+      ev.preventDefault();
+      const f = document.createElement('iframe');
+      f.className = 'doc-pdf'; f.src = a.dataset.docPdf; f.title = a.dataset.docTitle || '';
+      open(a, '', a.dataset.docPdf);
+      body.appendChild(f);
+      return;
+    }
+    ev.preventDefault();
+    open(a, '<p class="muted">Sæki skjalið …</p>', a.getAttribute('href'));
+    try {
+      const r = await fetch(a.dataset.docOpen, { headers: { Accept: 'text/html' } });
+      if (!r.ok) throw new Error(String(r.status));
+      body.innerHTML = await r.text();
+    } catch {
+      body.innerHTML = '<p>Ekki tókst að sækja skjalið. <a href="' + a.getAttribute('href') + '">Opna það sem síðu</a>.</p>';
+    }
+  });
+  dlg.querySelector('[data-doc-dialog-close]').addEventListener('click', () => dlg.close());
+  // Smellt utan við gluggann lokar honum
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { body.innerHTML = ''; if (opener) opener.focus(); });
+})();

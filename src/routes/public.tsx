@@ -567,6 +567,36 @@ app.get('/urslit/:id{[0-9]+}', async (c) => {
   ), { description: `Úrslit: ${r.title}, ${dateLong(r.date)}${r.sport ? ` · ${r.sport}` : ''}` });
 });
 
+// ---------- Skjal: texti fundargerðar eða annars skjals á vefnum ----------
+// Opnast í glugga í skjalalistanum (?brot=1 skilar aðeins textanum) eða sem sérsíða með deilitengli.
+const DOC_CATS: Record<string, string> = { fundargerd: 'Fundargerð', arsskyrsla: 'Ársskýrsla', arsreikningur: 'Ársreikningur', log: 'Lög og reglugerðir', eydublad: 'Eyðublað', aaetlun: 'Stefna eða áætlun', met: 'Metaskrá', annad: 'Skjal' };
+const fileKind = (f: string) => /\.pdf$/i.test(f) ? 'PDF' : /\.docx?$/i.test(f) ? 'Word' : /\.xlsx?$/i.test(f) ? 'Excel' : 'skjal';
+
+app.get('/skjal/:id{[0-9]+}', async (c) => {
+  const d = await one<{ id: number; title: string; category: string; date: string; file: string; body: string; content: string }>(c.env.DB,
+    'SELECT id, title, category, date, file, body, content FROM documents WHERE id = ?', c.req.param('id'));
+  if (!d) return notFound(c);
+  if (!d.content) return d.file ? c.redirect(d.file, 302) : notFound(c);
+  const download = d.file ? <a class="btn ghost" href={d.file} download><Icon name="download" />Sækja frumskjal ({fileKind(d.file)})</a> : null;
+  if (c.req.query('brot') === '1') {
+    c.header('Cache-Control', 'no-store');
+    return c.html((<div class="doc-view"><Prose html={d.content} />{download && <p class="doc-actions">{download}</p>}</div>).toString());
+  }
+  const list = (await modulePage(c.env.DB, 'documents', { title: 'Fundargerðir og skjöl', path: '/um-hsk/fundargerdir' }));
+  return render(c, d.title, (
+    <article class="article">
+      <PageHead title={d.title} crumbs={[{ title: list.title, path: list.path }]} kicker={DOC_CATS[d.category] ?? 'Skjal'} />
+      <div class="wrap article-body reading">
+        <p class="meta">{dateLong(d.date)}</p>
+        <div class="doc-view table-wrap"><Prose html={d.content} /></div>
+        {download && <p class="doc-actions">{download}</p>}
+        <ShareBar url={new URL('/skjal/' + d.id, c.req.url).href} title={d.title} />
+        <p class="back-row"><a class="back-link" href={list.path}><Icon name="chevronLeft" />Allar fundargerðir og skjöl</a></p>
+      </div>
+    </article>
+  ), { description: `${DOC_CATS[d.category] ?? 'Skjal'}: ${d.title}, ${dateLong(d.date)}` });
+});
+
 // ---------- Keppendur: öll úrslit eins keppanda ----------
 
 type EntryRow = { result_id: number; kind: string; heading: string; place: number | null; name: string; name_key: string; partner: string; club: string; club_id: number | null; opp_club_id: number | null; perf: string; born: number | null; title: string; date: string; sport: string; club_name: string | null; club_slug: string | null };
@@ -861,7 +891,7 @@ app.get('/leit', async (c) => {
       all<{ id: number; title: string; starts_at: string; description: string }>(db, `SELECT id, title, starts_at, description FROM events WHERE status = 'published' AND (title LIKE ? OR description LIKE ?) ORDER BY starts_at DESC LIMIT ${lim('vidburdur', 20)}`, like, like),
       all<{ id: number; title: string; date: string; body: string }>(db, `SELECT id, title, date, body FROM results WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY date DESC LIMIT ${lim('urslit', 20)}`, like, like),
       all<{ slug: string; name: string; sports: string }>(db, `SELECT slug, name, sports FROM clubs WHERE name LIKE ? OR sports LIKE ? LIMIT ${lim('felag', 20)}`, like, like),
-      all<{ id: number; title: string; date: string; file: string; body: string }>(db, `SELECT id, title, date, file, body FROM documents WHERE title LIKE ? OR body LIKE ? ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, like, like),
+      all<{ id: number; title: string; date: string; file: string; body: string; content: string }>(db, `SELECT id, title, date, file, body, content FROM documents WHERE title LIKE ? OR body LIKE ? OR content LIKE ? ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, like, like, like),
     ]);
     const athletes = await all<{ name: string; name_key: string; n: number; sports: string }>(db,
       `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, group_concat(DISTINCT r.sport) AS sports FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published'
@@ -873,7 +903,7 @@ app.get('/leit', async (c) => {
       ...n.map((x) => ({ type: 'Frétt', title: x.title, url: '/frett/' + x.slug, date: x.published_at, snippet: plainText(x.body, 160) })),
       ...e.map((x) => ({ type: 'Viðburður', title: x.title, url: '/vidburdur/' + x.id, date: x.starts_at, snippet: plainText(x.description, 160) })),
       ...r.map((x) => ({ type: 'Úrslit', title: x.title, url: '/urslit/' + x.id, date: x.date, snippet: '' })),
-      ...d.map((x) => ({ type: 'Skjal', title: x.title, url: x.file || '/um-hsk/fundargerdir', date: x.date, snippet: plainText(x.body, 120) })),
+      ...d.map((x) => ({ type: 'Skjal', title: x.title, url: x.content ? '/skjal/' + x.id : x.file || '/um-hsk/fundargerdir', date: x.date, snippet: plainText(x.body || x.content, 120) })),
     ];
   }
   return render(c, 'Leit', (
@@ -1476,9 +1506,9 @@ app.get('/*', async (c) => {
       const params: unknown[] = [];
       if (cat) { where.push('category = ?'); params.push(cat); }
       if (year) { where.push("substr(date, 1, 4) = ?"); params.push(year); }
-      for (const w of term.split(/\s+/).filter(Boolean)) { where.push('(title LIKE ? OR body LIKE ?)'); params.push(`%${w}%`, `%${w}%`); }
-      const rows = await all<{ id: number; title: string; category: string; date: string; file: string; body: string }>(c.env.DB,
-        `SELECT * FROM documents ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY date DESC LIMIT 500`, ...params);
+      for (const w of term.split(/\s+/).filter(Boolean)) { where.push('(title LIKE ? OR body LIKE ? OR content LIKE ?)'); params.push(`%${w}%`, `%${w}%`, `%${w}%`); }
+      const rows = await all<{ id: number; title: string; category: string; date: string; file: string; body: string; has_content: number }>(c.env.DB,
+        `SELECT id, title, category, date, file, body, content <> '' AS has_content FROM documents ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY date DESC LIMIT 500`, ...params);
       const cats: Record<string, string> = { fundargerd: 'Fundargerðir', arsskyrsla: 'Ársskýrslur', arsreikningur: 'Ársreikningar', log: 'Lög og reglugerðir', eydublad: 'Eyðublöð', aaetlun: 'Stefnur og áætlanir', met: 'Metaskrár', annad: 'Annað' };
       // Inngangstexti flokks: undirsíða skjalasafnsins með sama slóðarheiti og flokkurinn
       const intro = cat ? children.find((ch) => ch.slug === cat) : undefined;
@@ -1511,7 +1541,17 @@ app.get('/*', async (c) => {
                   {list.map((d) => (
                     <li>
                       <time>{dateLong(d.date)}</time>
-                      {d.file ? <div class="doc-main"><a href={d.file}><Icon name="file" />{d.title}</a>{d.body && <div class="doc-desc"><Prose html={d.body} /></div>}</div> : <details><summary>{d.title}</summary><Prose html={d.body} /></details>}
+                      {d.file || d.has_content ? (
+                        // Texti skjalsins opnast í glugga á síðunni; PDF opnast í glugga vafrans. Frumskjalið má sækja.
+                        <div class="doc-main">
+                          {d.has_content
+                            ? <a href={'/skjal/' + d.id} data-doc-open={'/skjal/' + d.id + '?brot=1'} data-doc-title={d.title}><Icon name="file" />{d.title}</a>
+                            : /\.pdf$/i.test(d.file)
+                              ? <a href={d.file} data-doc-pdf={d.file} data-doc-title={d.title}><Icon name="file" />{d.title}</a>
+                              : <a href={d.file}><Icon name="file" />{d.title}</a>}
+                          {d.body && <div class="doc-desc"><Prose html={d.body} /></div>}
+                        </div>
+                      ) : <details><summary>{d.title}</summary><Prose html={d.body} /></details>}
                       <span class="muted small">{cats[d.category] ?? d.category}</span>
                     </li>
                   ))}
@@ -1519,6 +1559,14 @@ app.get('/*', async (c) => {
               </section>
             ))}
           </div>
+          <dialog class="doc-dialog" data-doc-dialog aria-labelledby="doc-dialog-title">
+            <div class="doc-dialog-head">
+              <h2 id="doc-dialog-title" data-doc-dialog-title></h2>
+              <a class="btn ghost small" href="#" target="_blank" data-doc-dialog-page>Opna sem síðu</a>
+              <button type="button" class="btn ghost small" data-doc-dialog-close aria-label="Loka"><Icon name="close" /></button>
+            </div>
+            <div class="doc-dialog-body" data-doc-dialog-body tabindex={-1}></div>
+          </dialog>
         </>
       );
       break;

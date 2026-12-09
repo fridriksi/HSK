@@ -260,6 +260,8 @@ Uppbygging í vefumsjón:
 - **Nafn einstaklings**: textareitur með `personSearch: true` leitar í einstaklingaskrá HSK og keppendum í úrslitum (`/js/einstaklingar.js`, `/stjorn/einstaklingar.json`). Tillögur birtast sem `.mot-psuggest` undir reitnum; við val fyllist félagafellilistinn (`select[name=club]`) út ef hann er tómur. Aðgangssvæði sem nota leitina þurfa `/einstaklingar.json` í `prefixes` (`src/access.ts`).
 - **Nafn inn í ritil** (t.d. Úrslit): `personSearch: true` á `richtext`-reit setur leitarreitinn „Setja inn nafn keppanda“ (`.name-lookup`) fyrir ofan ritilinn. Valið nafn fer inn þar sem bendillinn er, rétt stafsett, og leitarreiturinn tæmist.
 
+- **Skjal í glugga** (fundargerðir og skjöl): skjal með texta (`documents.content`) opnast í `<dialog class="doc-dialog">` á listasíðunni; tengillinn vísar á `/skjal/:id` svo hann virkar án JavaScript og má deila. PDF opnast í sama glugga á breiðum skjá. Frumskjalið er alltaf hægt að sækja (*Sækja frumskjal (Word)*). Í síma fyllir glugginn skjáinn.
+
 ### Fellilistar
 
 Sama orðalag alls staðar í vefumsjón og á vefnum:

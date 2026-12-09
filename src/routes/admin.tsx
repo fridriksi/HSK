@@ -33,6 +33,7 @@ import { registerThing } from './thing';
 import { registerHreinsun } from './hreinsun';
 import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerUmferd } from './umferd';
+import { docxToHtml } from '../docx';
 import { registerMot } from './mot';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FEATURES, featureFlags, featureForPath, isMaster, masterView, setFeature } from '../features';
@@ -3400,6 +3401,17 @@ async function saveItem(c: Context<AppEnv>, t: ContentType, id: number | null) {
   // Ný færsla í lista sem raðað er með því að draga fer aftast
   if (t.dragSort && !id) data.sort = ((await one<{ s: number }>(db, `SELECT coalesce(max(sort), 0) + 1 AS s FROM ${t.table}`))?.s ?? 1);
   if (t.table === 'results' && typeof data.body === 'string') data.body = preToTables(stripKennitolur(data.body));
+  // Fundargerð í Word (.docx): textinn er lesinn úr skjalinu svo hún opnist á vefnum, nema texti hafi verið skrifaður
+  if (t.table === 'documents') {
+    const file = String(data.file ?? '');
+    const newFile = file !== String(existing?.file ?? '');
+    const typed = String(data.content ?? '').replace(/<[^>]*>|&nbsp;/g, '').trim();
+    if (/\.docx$/i.test(file) && file.startsWith('/media/') && (newFile || !typed)) {
+      const obj = await c.env.MEDIA.get(decodeURIComponent(file.slice('/media/'.length)));
+      const html = obj ? await docxToHtml(await obj.arrayBuffer()) : '';
+      if (html) data.content = sanitizeHtml(html);
+    }
+  }
   const cols = Object.keys(data);
   const hasUpdated = ['news', 'events', 'results', 'records', 'clubs', 'committees', 'documents', 'sponsors', 'albums'].includes(t.table);
   if (id) {
