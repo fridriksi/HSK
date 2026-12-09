@@ -229,8 +229,8 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
           <summary><strong>Lesa inn úrslit úr Roster</strong></summary>
           <form method="post" action={`/stjorn/mot/${m.id}/roster`}>
             <p class="help">Opnaðu úrslitin í Roster (PDF vistað úr vafra), afritaðu allan textann og límdu hér. Greinar, keppendur og árangur bætast við mótið. Þannig má líka lesa inn eldri mót og bera stigakeppnina saman.</p>
-            <textarea name="text" rows={8} placeholder="60M 60m · Men · Senior · Final · Group A (of 4) 03/21/2026, 01:30 PM&#10;Place Lane Athlete Team Bib React. Result&#10;1 3"></textarea>
-            <button class="btn ghost">Lesa inn</button>
+            <div class="field"><label for="roster-text">Texti úr Roster</label><textarea id="roster-text" name="text" rows={8} placeholder="60M 60m · Men · Senior · Final · Group A (of 4) 03/21/2026, 01:30 PM&#10;Place Lane Athlete Team Bib React. Result&#10;1 3"></textarea></div>
+            <div class="form-actions"><button class="btn ghost">Lesa inn</button></div>
           </form>
         </details>
       </>
@@ -313,7 +313,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
           <form method="post" action={`/stjorn/mot/${m.id}/grein/${ev.id}/sveit`} class="panel mot-inline">
             <h2>Bæta við sveit</h2>
             <label>Heiti sveitar<input name="relay_name" required placeholder="Umf. Selfoss A" /></label>
-            <label>Félag<select name="club_id"><option value="">Gestir</option>{d.clubs.map((x) => <option value={x.id}>{x.name}</option>)}</select></label>
+            <label>Félag<select name="club_id"><option value="">— Gestir utan HSK —</option>{d.clubs.map((x) => <option value={x.id}>{x.name}</option>)}</select></label>
             <button class="btn ghost">Bæta við</button>
           </form>
         )}
@@ -456,7 +456,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
               <p class="help">Kennitala er skylda svo aldursflokkur sé réttur (5. gr. reglugerðar). Ef hún er ekki við höndina má leita að keppandanum í einstaklingaskrá HSK með því að slá inn nafnið. Kennitalan er dulkóðuð og aðeins stjórnendur HSK sjá hana; aðrir sjá fæðingardag.</p>
               {manage ? (
                 <div class="mot-row">
-                  <label>Félag<select name="club_id"><option value="">Gestur (utan HSK)</option>{d.clubs.map((x) => <option value={x.id} selected={clubFilter === x.id}>{x.name}</option>)}</select></label>
+                  <label>Félag<select name="club_id"><option value="">— Gestur utan HSK —</option>{d.clubs.map((x) => <option value={x.id} selected={clubFilter === x.id}>{x.name}</option>)}</select></label>
                   <label>Félag gests<input name="club_name" placeholder="T.d. FH" /></label>
                   <label>Lið<input name="team" placeholder="T.d. Ungmennafélag Selfoss 11 ára" /></label>
                   <label>Keppnisnúmer<input name="bib" size={5} /></label>

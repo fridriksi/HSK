@@ -1081,7 +1081,7 @@ const GrantForm = ({ fields, intro, values = {}, error, rounds = [] }: { fields:
         <div class="gf">
           <label for="g-uthlutun">Úthlutun sem sótt er um í *</label>
           <select id="g-uthlutun" name="uthlutun" required>
-            {rounds.length > 1 && <option value="">Veldu úthlutun</option>}
+            {rounds.length > 1 && <option value="">Veldu úthlutun …</option>}
             {rounds.map((r) => <option value={String(r.id)} selected={values.uthlutun === String(r.id) || rounds.length === 1}>{r.title}{r.deadline ? ` – umsóknir berist fyrir ${shortDate(r.deadline)}` : ''}</option>)}
           </select>
           <small>Úthlutað er úr sjóðnum 1. maí og 1. nóvember. Umsóknir þurfa að berast fyrir 1. apríl vegna úthlutunar í maí og fyrir 1. október vegna úthlutunar í nóvember.</small>
@@ -1095,7 +1095,7 @@ const GrantForm = ({ fields, intro, values = {}, error, rounds = [] }: { fields:
           case 'textarea': input = <textarea id={id} name={f.name} rows={6} required={f.required}>{values[f.name] ?? ''}</textarea>; break;
           case 'select': input = (
             <select id={id} name={f.name} required={f.required}>
-              <option value="">Veldu</option>
+              <option value="">Veldu …</option>
               {(f.options ?? []).map((o) => <option value={o} selected={values[f.name] === o}>{o}</option>)}
             </select>
           ); break;
@@ -1197,7 +1197,7 @@ const PageFormView = ({ pageId, f, values = {}, error }: { pageId: number; f: Pa
         const input = x.type === 'textarea' ? <textarea id={id} name={x.name} rows={5} required={x.required}>{values[x.name] ?? ''}</textarea>
           : x.type === 'select' ? (
             <select id={id} name={x.name} required={x.required}>
-              <option value="">Veldu</option>
+              <option value="">Veldu …</option>
               {(x.options ?? []).map((o) => <option value={o} selected={values[x.name] === o}>{o}</option>)}
             </select>
           )
@@ -1397,7 +1397,7 @@ app.get('/*', async (c) => {
                   {older.length > 0 && <div class="record-older">
                     <FilterField id={`record-edition-${index}`} label="Eldri útgáfur">
                       <select id={`record-edition-${index}`} data-link-select disabled>
-                        <option value="">Veldu ár</option>
+                        <option value="">Veldu ár …</option>
                         {older.map((d) => <option value={recordLink(d.file, d.id)}>{d.year ?? d.title}</option>)}
                       </select>
                     </FilterField>

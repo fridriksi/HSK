@@ -193,7 +193,7 @@ export function samskiptiRoutes(page: PageFn) {
             <div class="field"><label for="c-name">Nafn</label><input id="c-name" name="name" /></div>
             <div class="field"><label for="c-email">Netfang</label><input id="c-email" name="email" type="email" /></div>
             <div class="field"><label for="c-phone">Sími</label><input id="c-phone" name="phone" /></div>
-            {isStaff(user) && <div class="field"><label for="c-club">Félag</label><select id="c-club" name="club_id"><option value="">HSK (ekkert félag)</option>{clubs.map((cl) => <option value={String(cl.id)}>{cl.name}</option>)}</select></div>}
+            {isStaff(user) && <div class="field"><label for="c-club">Félag</label><select id="c-club" name="club_id"><option value="">— HSK, ekkert félag —</option>{clubs.map((cl) => <option value={String(cl.id)}>{cl.name}</option>)}</select></div>}
             <div class="field"><label for="c-kind">Hlutverk</label><select id="c-kind" name="kind">{Object.entries(KINDS).map(([k, l]) => <option value={k} selected={k === 'felagi'}>{l}</option>)}</select></div>
             <div class="form-actions wide"><button class="btn">Bæta við</button></div>
           </form>

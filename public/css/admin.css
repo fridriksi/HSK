@@ -405,7 +405,7 @@ details.notes textarea, details.notes input { width: 100%; margin-top: 6px; font
 .aud-count { margin: 12px 0 4px; padding: 8px 10px; background: var(--tint); border-radius: 6px; font-weight: 700; }
 .camp-start { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .camp-start label { font-weight: 600; }
-.camp-start select { flex: 1 1 200px; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.camp-start select { flex: 1 1 200px; font: inherit; padding: 9px 11px; border: 1px solid var(--field); border-radius: 4px; background: #fff; }
 .camp-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .camp-tabs button { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; cursor: pointer; color: var(--muted); }
 .camp-tabs button.on { color: var(--blue); border-bottom-color: var(--blue); }
@@ -458,7 +458,7 @@ tr.dragging { opacity: .5; background: var(--tint); }
 /* Velja úr myndasafni */
 .media-picker { width: min(960px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 0; border-radius: 6px; padding: 20px 22px; box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
 .athlete-picker { width: min(560px, calc(100vw - 32px)); }
-.athlete-picker input[type=search] { width: 100%; padding: 10px 12px; border: 1px solid var(--field); border-radius: 6px; font: inherit; }
+.athlete-picker input[type=search] { width: 100%; padding: 9px 11px; border: 1px solid var(--field); border-radius: 4px; font: inherit; }
 .ap-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 50vh; }
 .ap-list button { display: grid; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
 .ap-list button:hover, .ap-list button:focus-visible { background: var(--tint); }
@@ -596,7 +596,7 @@ h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 18px; }
 .camp-stepper button.done:not(.on) .n { background: var(--ok); border-color: var(--ok); color: #fff; }
 .camp-pane > .camp-card { max-width: 820px; padding: 22px 26px; gap: 12px; }
 .camp-pane > .camp-card h2 { margin: 0 0 4px; font-size: var(--h-section); }
-.camp-pane .camp-card input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), .camp-pane .camp-card select, .camp-pane .camp-card textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.camp-pane .camp-card input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), .camp-pane .camp-card select, .camp-pane .camp-card textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 9px 11px; border: 1px solid var(--field); border-radius: 4px; background: #fff; }
 .camp-pane .camp-card .field { display: grid; gap: 4px; }
 .camp-pane .camp-card .field label { font-weight: 700; }
 .aud-count.big { font-size: 1.05rem; margin: 0 0 6px; }
@@ -638,10 +638,10 @@ h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 18px; }
 .eb-field { display: grid; gap: 4px; font-size: var(--fs-label); }
 .eb-field > span { font-weight: 700; }
 .eb-field small { color: var(--muted); }
-.eb-field input[type=text], .eb-field select { width: 100%; box-sizing: border-box; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; }
+.eb-field input[type=text], .eb-field select { width: 100%; box-sizing: border-box; font: inherit; padding: 7px 10px; border: 1px solid var(--field); border-radius: 4px; background: #fff; }
 .eb-check { display: flex; gap: 8px; align-items: center; font-size: var(--fs-label); font-weight: 600; }
 .eb-color { display: flex; align-items: center; gap: 10px; }
-.eb-color input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+.eb-color input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--field); border-radius: 4px; background: #fff; cursor: pointer; }
 .eb-link { font: inherit; font-size: var(--fs-small); background: none; border: 0; padding: 0; color: var(--blue); cursor: pointer; text-align: left; justify-self: start; }
 .eb-link:hover { text-decoration: underline; }
 .eb-image { display: grid; gap: 8px; }
@@ -1187,3 +1187,7 @@ form.inline { display: inline; }
 
 /* Skil: núverandi stjórn félags */
 .board-now { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-label); }
+
+/* Dagsetningarreitir: sama hæð og aðrir reitir (dagatalstáknið hækkar þá annars um 2px) */
+:is(.field, .mot-row, .mot-new, .mot-settings, .mot-ev-settings, .mot-inline, .mot-athlete-form, .mis-form, .kt-panel) :is(input[type=date], input[type=datetime-local], input[type=time]) { height: 44px; }
+.fb-field :is(input[type=date], input[type=datetime-local], input[type=time]) { height: 40px; }
