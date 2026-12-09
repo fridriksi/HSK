@@ -280,4 +280,6 @@ export const Email: FC<{ value: string | null | undefined; plain?: boolean; clas
   return e ? <a class={'contact-link' + (cls ? ' ' + cls : '')} href={'mailto:' + e}>{!plain && <Icon name="mail" />}{e}</a> : null;
 };
 
-export const Prose: FC<{ html: string }> = ({ html }) => <div class="prose">{raw(html)}</div>;
+// Myndir í efni af gamla vefnum vantar stundum alt; tómt alt segir skjálesurum að myndin sé skraut og sleppa henni
+const withAlt = (html: string) => html.replace(/<img\b(?![^>]*\balt=)/gi, '<img alt=""');
+export const Prose: FC<{ html: string }> = ({ html }) => <div class="prose">{raw(withAlt(html))}</div>;
