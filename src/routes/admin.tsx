@@ -1259,9 +1259,9 @@ app.get('/stillingar', async (c) => {
           <div class="field"><label for="contact_phone">Sími</label><input id="contact_phone" name="contact_phone" value={await s('contact_phone', '482 1189')} /></div>
           <div class="field"><label for="contact_email">Netfang</label><input id="contact_email" name="contact_email" type="email" value={await s('contact_email', 'hsk@hsk.is')} /></div>
           <div class="field"><label for="office_hours">Opnunartími skrifstofu</label><textarea id="office_hours" name="office_hours" rows={3}>{await s('office_hours')}</textarea><small class="help">Ein lína fyrir hvern tíma, t.d. „Virka daga 10–12 og 13–15“.</small></div>
-          <div class="field wide"><h3 style="margin: 12px 0 0">Starfsfólk skrifstofu</h3><small class="help">Birtist á síðunni Skrifstofa HSK.</small></div>
+          <div class="field wide"><h2 class="sub-h">Starfsfólk skrifstofu</h2><small class="help">Birtist á síðunni Skrifstofa HSK.</small></div>
           <FieldInput f={{ name: 'office_staff', label: 'Starfsfólk', type: 'board', roles: OFFICE_ROLES, wide: true, addLabel: 'Bæta við starfsmanni' }} value={await s('office_staff', '[]')} />
-          <div class="field wide"><h3 style="margin: 12px 0 0">Samfélagsmiðlar</h3><small class="help">Slóðir á miðla HSK. Röð með tenglum birtist neðst á öllum síðum, fyrir ofan fótinn, um leið og a.m.k. ein slóð er skráð.</small></div>
+          <div class="field wide"><h2 class="sub-h">Samfélagsmiðlar</h2><small class="help">Slóðir á miðla HSK. Röð með tenglum birtist neðst á öllum síðum, fyrir ofan fótinn, um leið og a.m.k. ein slóð er skráð.</small></div>
           <div class="field"><label for="social_facebook">Facebook</label><input id="social_facebook" name="social_facebook" type="url" placeholder="https://www.facebook.com/…" value={await s('social_facebook')} /></div>
           <div class="field"><label for="social_instagram">Instagram</label><input id="social_instagram" name="social_instagram" type="url" placeholder="https://www.instagram.com/…" value={await s('social_instagram')} /></div>
           <div class="field"><label for="social_tiktok">TikTok</label><input id="social_tiktok" name="social_tiktok" type="url" placeholder="https://www.tiktok.com/@…" value={await s('social_tiktok')} /></div>
@@ -1897,7 +1897,7 @@ async function keppandiPage(c: Context<AppEnv, '/keppendur/:key'>) {
             <form method="post" action={`/stjorn/keppendur/${key}`} class="merge-form" data-merge-form data-self={key}>
               <input type="hidden" name="action" value="merge" />
               <input type="hidden" name="into" value="" data-merge-into />
-              <button type="button" class="btn ghost" data-merge-pick>Velja keppanda…</button>
+              <button type="button" class="btn ghost" data-merge-pick>Velja keppanda</button>
               <span class="merge-pick" data-merge-name></span>
               <button class="btn" data-merge-submit disabled>Sameina</button>
             </form>
@@ -2558,7 +2558,7 @@ app.get('/umsoknir/uthlutun/ny', async (c) => {
         <p class="lead">{k.help}{k.applications && ' Félögin velja úthlutunina í umsóknarforminu á vefnum á meðan hún er opin.'}</p>
         <form method="post" action="/stjorn/umsoknir/uthlutun" class="edit-form">
           <RoundFields r={{ kind, year, deadline: k.deadline ? `${year}-${k.deadline}` : null, award_date: k.award ? `${year}-${k.award}` : null }} />
-          <div class="form-actions"><button class="btn">Stofna úthlutun</button><a class="btn ghost cancel" href="/stjorn/umsoknir/uthlutun/ny" data-back>Til baka</a></div>
+          <div class="form-actions"><button class="btn">Stofna úthlutun</button><a class="btn ghost cancel" href="/stjorn/umsoknir/uthlutun/ny" data-back>Hætta við</a></div>
         </form>
         </>
       )}
@@ -2931,7 +2931,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
               <button class="btn ghost" name="action" value="afturkalla" formnovalidate data-confirm-btn="Afturkalla ákvörðunina? Umsóknin verður aftur óafgreidd og úthlutunin hverfur af vefnum.">Afturkalla ákvörðun</button>
             </>
           )}
-          <a class="btn ghost cancel" href="/stjorn/umsoknir" data-back>Til baka</a>
+          <a class="btn ghost cancel" href="/stjorn/umsoknir" data-back>Hætta við</a>
         </div>
       </form>
 
@@ -3576,8 +3576,8 @@ app.get('/:type', async (c) => {
           {list.map((r) => (
             <tr data-id={dragging ? String(r.id) : undefined} draggable={dragging ? 'true' : undefined}>
               {dragging && <td class="drag-col"><span class="drag-handle" title="Dragðu til að raða" aria-hidden="true"><Icon name="grip" /></span>
-                <button type="button" class="sort-btn" data-move="-1" aria-label={`Færa ${String(r[t.titleField] ?? '')} upp`}><Icon name="arrowUp" /></button>
-                <button type="button" class="sort-btn" data-move="1" aria-label={`Færa ${String(r[t.titleField] ?? '')} niður`}><Icon name="arrowDown" /></button></td>}
+                <button type="button" class="icon-btn" data-move="-1" title="Færa upp" aria-label={`Færa ${String(r[t.titleField] ?? '')} upp`}><Icon name="chevronUp" /></button>
+                <button type="button" class="icon-btn" data-move="1" title="Færa niður" aria-label={`Færa ${String(r[t.titleField] ?? '')} niður`}><Icon name="chevronDown" /></button></td>}
               {t.listColumns.map((col, i) => <td>{i === 0 ? <a href={`/stjorn/${t.key}/${r.id}`}><strong>{fmt(col, r)}</strong></a> : fmt(col, r)}</td>)}
             </tr>
           ))}

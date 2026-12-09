@@ -138,7 +138,7 @@ export const EntryForm: FC<{
 
       <div class="form-actions mot-save">
         <button class="btn">Vista árangur</button>
-        {back && <a class="btn ghost" href={back}>Til baka</a>}
+        {back && <a class="btn ghost" href={back}>Hætta við</a>}
         <span class="muted small" data-mot-saved></span>
       </div>
       {addable && addable.length > 0 && (

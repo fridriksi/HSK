@@ -703,7 +703,7 @@ try {
   // 3u5. Samkeyrsla: saga og HSK met borin saman við nöfn í einstaklingaskrá
   await admin.goto(`${BASE}/stjorn/einstaklingar/samkeyrsla`);
   ok((await admin.locator('main').innerText()).includes('tengd sjálfkrafa'), 'Samkeyrsla: síðan opnast með yfirliti');
-  const rej = admin.locator('form[action$="/samkeyrsla/hafna"]').first();
+  const rej = admin.locator('form[action$="/samkeyrsla/hafna"]:visible').first();
   if (await rej.count()) {
     const nm = await rej.locator('input[name=name]').inputValue(), pid = await rej.locator('input[name=person]').inputValue();
     const pair = `form[action$="/samkeyrsla/hafna"]:has(input[name=name][value="${nm.replace(/"/g, '\\"')}"]):has(input[name=person][value="${pid}"])`;

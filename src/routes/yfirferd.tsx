@@ -234,7 +234,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
                     <form method="post" action="/stjorn/yfirferd/tengja" id={fid} class="inline">
                       <input type="hidden" name="ids" value={g.ids} /><input type="hidden" name="name" value={g.name} /><input type="hidden" name="club_id" value={g.club_id == null ? '' : String(g.club_id)} />
                       {g.candidates.length > 0 && <button class="btn small" name="action" value="link">Sami einstaklingur</button>}
-                      <button class="btn small ghost" name="action" value="new">Nýr einstaklingur</button>
+                      <button class="btn small ghost" name="action" value="new">Skrá nýjan einstakling</button>
                     </form>
                   </td>
                 </tr>

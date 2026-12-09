@@ -17,7 +17,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-.tbl th, .tbl td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.tbl th, .tbl td { padding: 12px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
 .tbl thead th { border-top: 0; background: var(--tint); font: 600 .85rem var(--body); color: var(--muted); white-space: nowrap; }
 .tbl thead th:first-child { border-top-left-radius: 5px; }
 .tbl thead th:last-child { border-top-right-radius: 5px; }
@@ -51,26 +51,26 @@
   .tbl.t-cards, .t-cards tbody { display: block; border: 0; border-radius: 0; background: none; }
   .t-cards thead { display: none; }
   .t-cards.t-sortable thead { display: block; }
-  .t-cards thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 12px; }
-  .t-cards thead tr::before { content: 'Raða eftir'; flex-basis: 100%; font-size: .85rem; font-weight: 600; color: var(--muted); }
+  .t-cards thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px; }
+  .t-cards thead tr::before { content: 'Raða eftir'; flex-basis: 100%; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
   .tbl.t-cards thead tr th { display: none; width: auto; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; }
   .tbl.t-cards thead tr th:has(.t-sort) { display: block; }
-  .t-cards thead .t-sort { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 600 .88rem var(--body); color: var(--ink); }
+  .t-cards thead .t-sort { padding: 4px 12px; min-height: 32px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 600 var(--fs-small) var(--body); color: var(--ink); }
   .t-cards thead th[aria-sort] .t-sort { background: var(--blue); border-color: var(--blue); color: #fff; }
   .t-cards thead th[aria-sort] .t-sort::after { color: #fff; }
-  .t-cards tbody tr { display: block; padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .t-cards tbody tr { display: block; padding: 12px 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .t-cards tbody tr[hidden] { display: none; }
   .t-cards tbody tr > *, .t-cards tbody tr:nth-child(even) > *, .t-cards tbody tr:hover > * {
-    display: flex; gap: 12px; min-width: 0; width: auto; padding: 3px 0; border: 0; background: none;
+    display: flex; gap: 12px; min-width: 0; width: auto; padding: 4px 0; border: 0; background: none;
     text-align: left; white-space: normal; overflow-wrap: anywhere;
   }
   .t-cards tbody tr > [data-label]::before { content: attr(data-label); flex: 0 0 38%; color: var(--muted); font-size: .85rem; font-weight: 600; padding-top: .1em; }
   .t-cards tbody tr > [data-label='']::before { display: none; }
   .t-cards tbody tr > * > .t-val { flex: 1; min-width: 0; }
-  .t-cards tbody tr > .t-title { display: block; padding: 0 0 6px; font-size: 1.02rem; font-weight: 600; }
+  .t-cards tbody tr > .t-title { display: block; padding: 0 0 8px; font-size: var(--fs-body); font-weight: 600; }
   .t-cards tbody tr > .t-title::before { display: none; }
   .t-cards tbody tr > :only-child { padding: 0; font-weight: 400; }
   .t-cards tbody tr > :empty, .t-cards tbody tr > .empty { display: none; }
   .t-cards .row-actions { justify-content: flex-start; padding-top: 8px; }
-  .t-cards .row-actions > * { margin: 0 6px 0 0; }
+  .t-cards .row-actions > * { margin: 0 8px 0 0; }
 }
