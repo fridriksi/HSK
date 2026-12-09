@@ -1022,6 +1022,23 @@
     });
   }
 
+  // Mótakerfi: nýtt mót út frá boðuðu móti í Mót og viðburðir
+  const meetNew = document.querySelector('form[data-meet-new]');
+  if (meetNew) {
+    const ev = meetNew.querySelector('[name=event_id]');
+    const set = (name, val, force) => { const el = meetNew.querySelector(`[name=${name}]`); if (el && (force || !el.value)) el.value = val || ''; };
+    const guessKind = (t) => /unglinga/i.test(t) ? 'unglingamot' : /aldursflokka/i.test(t) ? 'aldursflokkamot' : /héraðsleik/i.test(t) ? 'heradsleikar'
+      : /vormót/i.test(t) ? 'vormot' : /fatlaðra/i.test(t) ? 'fatladra' : /héraðsmót/i.test(t) ? 'heradsmot' : '';
+    ev?.addEventListener('change', () => {
+      const o = ev.selectedOptions[0];
+      if (!o || !o.value) return;
+      const d = o.dataset;
+      set('name', d.title, true); set('location', d.location, true); set('start_date', d.start, true); set('end_date', d.end || d.start, true);
+      const k = guessKind(d.title || ''); if (k) set('kind', k, true);
+      const indoor = meetNew.querySelector('[name=indoor]'); if (indoor) indoor.checked = /innanhúss|\binni\b|höll/i.test(`${d.title} ${d.location}`);
+    });
+  }
+
   // Fellilisti með „Annað“: textareitur fyrir eigið heiti birtist þegar „Annað“ er valið
   document.querySelectorAll('select[data-other]').forEach((sel) => {
     const box = document.getElementById(sel.id + '_other');

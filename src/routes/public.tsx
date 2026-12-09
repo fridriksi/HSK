@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import {
   type AppEnv, all, one, slugify, DEFAULT_TILES, getSetting, dateLong, today, plainText, weekday, timeOf, monthYear, escapeHtml,
-  fmtNum,
+  fmtNum, motPublic,
 } from '../lib';
 import {
   Layout, PageHead, SectionTabs, NewsCard, EventItem, ResultItem, DateBox, Pager, Prose, Phone, Email,
@@ -419,6 +419,8 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
     "SELECT e.*, coalesce(cm.name, cl.name) AS club_name FROM events e LEFT JOIN clubs cl ON cl.id = e.club_id LEFT JOIN committees cm ON cm.id = e.committee_id WHERE e.id = ? AND e.status = 'published'", c.req.param('id'));
   if (!e) return notFound(c);
   const results = await all<{ id: number; title: string; date: string; sport: string }>(c.env.DB, `SELECT id, title, date, sport FROM results WHERE event_id = ? AND status = 'published' AND ${RESULT_OK('results')}`, e.id);
+  // Mót í mótakerfinu tengt þessu móti: lifandi úrslit og stigakeppni
+  const liveMeet = (await motPublic(c.env)) ? await one<{ slug: string; name: string }>(c.env.DB, 'SELECT slug, name FROM meets WHERE event_id = ? AND published = 1', e.id) : null;
   const albums = await all<{ slug: string; title: string }>(c.env.DB, `SELECT slug, title FROM albums WHERE event_id = ? AND ${ALBUM_OK('albums')}`, e.id);
   const news = await all<{ slug: string; title: string; published_at: string }>(c.env.DB,
     "SELECT slug, title, published_at FROM news WHERE event_id = ? AND status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC LIMIT 20", e.id);
@@ -453,6 +455,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
           {e.attachment && <a class={e.url ? 'btn ghost' : 'btn'} href={e.attachment}><Icon name="file" />{isMot ? 'Boðsbréf og reglugerð' : 'Fylgiskjal'}</a>}
           <a class="btn ghost" href={`/vidburdur/${e.id}.ics`}><Icon name="calendar" />Bæta í dagatal</a>
         </p>
+        {liveMeet && <p><a class="btn ghost" href={`/mot/beint/${liveMeet.slug}`}><Icon name="trophy" />Lifandi úrslit og stigakeppni</a></p>}
         {results.length > 0 && <><h2>Úrslit</h2><ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul></>}
         {news.length > 0 && <><h2>Fréttir um mótið</h2><ul class="event-news">{news.map((n) => <li><a href={'/frett/' + n.slug}>{n.title}</a> <span class="muted">{dateLong(n.published_at)}</span></li>)}</ul></>}
         {albums.length > 0 && <><h2>Myndir</h2><ul>{albums.map((a) => <li><a href={'/album/' + a.slug}>{a.title}</a></li>)}</ul></>}

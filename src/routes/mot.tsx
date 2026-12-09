@@ -94,6 +94,14 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const meets = await all<Meet & { n_events: number; n_athletes: number }>(db, `SELECT m.*, (SELECT count(*) FROM meet_events WHERE meet_id = m.id) AS n_events,
       (SELECT count(*) FROM meet_athletes WHERE meet_id = m.id) AS n_athletes FROM meets m ${manage ? '' : "WHERE m.status <> 'drog'"} ORDER BY m.start_date DESC, m.id DESC`);
     const [opid, vefur] = await Promise.all([getSetting(db, 'motakerfi_opid', '0'), getSetting(db, 'motakerfi_vefur', '0')]);
+    // Boðuð mót í Mót og viðburðir sem eru ekki enn í mótakerfinu (frjálsíþróttir fyrst)
+    type Ev = { id: number; title: string; starts_at: string; ends_at: string | null; location: string; sport: string; reg_deadline: string | null };
+    const evs = manage ? await all<Ev>(db, `SELECT id, title, starts_at, ends_at, location, sport, reg_deadline FROM events
+      WHERE kind = 'mot' AND status = 'published' AND starts_at >= date('now', '-60 days') AND id NOT IN (SELECT event_id FROM meets WHERE event_id IS NOT NULL)
+      ORDER BY sport <> 'Frjálsíþróttir', starts_at`) : [];
+    const evOpt = (e: Ev) => <option value={String(e.id)} data-title={e.title} data-location={e.location} data-start={e.starts_at.slice(0, 10)}
+      data-end={(e.ends_at ?? '').slice(0, 10)} data-deadline={(e.reg_deadline ?? '').slice(0, 10)}>{e.title} ({dmy(e.starts_at.slice(0, 10))})</option>;
+    const frj = evs.filter((e) => e.sport === 'Frjálsíþróttir'), adrir = evs.filter((e) => e.sport !== 'Frjálsíþróttir');
     return page(c, 'Mótakerfi', 'mot', (
       <>
         <h1>Mótakerfi</h1>
@@ -106,15 +114,22 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
         {manage && (
           <details class="panel" open={meets.length === 0}>
             <summary><strong>Stofna nýtt mót</strong></summary>
-            <form method="post" action="/stjorn/mot" class="mot-new">
-              <label>Heiti mótsins<input name="name" required placeholder="Héraðsmót HSK innanhúss" /></label>
-              <label>Tegund móts<select name="kind">{Object.entries(MEET_KINDS).map(([k, v]) => <option value={k}>{v.label}</option>)}</select></label>
-              <label>Staður<input name="location" placeholder="Selfosshöllin" /></label>
-              <label>Fyrsti dagur<input type="date" name="start_date" required /></label>
-              <label>Síðasti dagur<input type="date" name="end_date" /></label>
-              <label class="check"><input type="checkbox" name="indoor" value="1" /> Innanhúss (enginn vindur mældur)</label>
-              <p class="help">Tegundin stillir stigakeppni, fjölda tilrauna og aldursflokka eftir boðsbréfum HSK. Öllu má breyta síðar.</p>
-              <button class="btn">Stofna mót</button>
+            <form method="post" action="/stjorn/mot" class="form-grid mot-create" data-meet-new>
+              <div class="field wide"><label for="m-event">Boðað mót</label>
+                <select id="m-event" name="event_id">
+                  <option value="">Nýtt mót, ekki í Mót og viðburðir</option>
+                  {frj.length > 0 && <optgroup label="Frjálsíþróttir">{frj.map(evOpt)}</optgroup>}
+                  {adrir.length > 0 && <optgroup label="Aðrar greinar">{adrir.map(evOpt)}</optgroup>}
+                </select>
+                <small class="help">Veldu mót sem er þegar boðað í <a href="/stjorn/vidburdir">Mót og viðburðir</a>. Heiti, staður og dagar fyllast út og mótin tengjast.</small></div>
+              <div class="field"><label for="m-name">Heiti mótsins</label><input id="m-name" name="name" required placeholder="T.d. Héraðsmót HSK innanhúss" /></div>
+              <div class="field"><label for="m-kind">Tegund móts</label><select id="m-kind" name="kind">{Object.entries(MEET_KINDS).map(([k, v]) => <option value={k}>{v.label}</option>)}</select>
+                <small class="help">Tegundin stillir stigakeppni, fjölda tilrauna og aldursflokka eftir boðsbréfum HSK. Öllu má breyta síðar.</small></div>
+              <div class="field"><label for="m-loc">Staður</label><input id="m-loc" name="location" placeholder="T.d. Selfosshöllin" /></div>
+              <div class="field"><label for="m-start">Fyrsti dagur</label><input id="m-start" type="date" name="start_date" required /></div>
+              <div class="field"><label for="m-end">Síðasti dagur</label><input id="m-end" type="date" name="end_date" /></div>
+              <div class="field"><span class="field-label">Aðstæður</span><label class="check"><input type="checkbox" name="indoor" value="1" /> Innanhúss (enginn vindur mældur)</label></div>
+              <div class="form-actions wide"><button class="btn">Stofna mót</button></div>
             </form>
           </details>
         )}
@@ -148,6 +163,10 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, slug, name, str(f, 'location'), start, /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : start, indoor ? 1 : 0,
       kind.scoring, kind.attempts, kind.maxEvents, kind.guests, `Flokkar: ${cats}`, kindKey, c.get('user')!.id);
     const id = Number(r.meta.last_row_id);
+    // Tengt boðuðu móti: skráningarfrestur fylgir
+    const evId = Number(f.get('event_id')) || 0;
+    const ev = evId ? await one<{ id: number; reg_deadline: string | null }>(c.env.DB, "SELECT id, reg_deadline FROM events WHERE id = ? AND kind = 'mot'", evId) : null;
+    if (ev) await run(c.env.DB, 'UPDATE meets SET event_id = ?, reg_deadline = coalesce(reg_deadline, ?) WHERE id = ?', ev.id, ev.reg_deadline ? ev.reg_deadline.slice(0, 10) : null, id);
     await logMeet(c.env.DB, id, null, userName(c), 'stofnaði mót', name);
     return c.redirect(`/stjorn/mot/${id}?m=vistad`);
   });
@@ -163,11 +182,13 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     for (const e of d.entries) { count.set(e.event_id, (count.get(e.event_id) ?? 0) + 1); if (e.result || e.status) done.set(e.event_id, (done.get(e.event_id) ?? 0) + 1); }
     const days = [...new Set(d.events.map((e) => e.day))].sort();
     const cats = (m.notes.match(/^Flokkar: (.*)$/m)?.[1] ?? 'Fullorðnir');
+    const linked = m.event_id ? await one<{ id: number; title: string }>(c.env.DB, 'SELECT id, title FROM events WHERE id = ?', m.event_id) : null;
     return page(c, m.name, 'mot', (
       <>
         <p><a class="back" href="/stjorn/mot"><Icon name="chevronLeft" />Öll mót</a></p>
         <div class="title-row"><h1>{m.name}</h1><span class="muted">{meetDates(m)} · {m.location} · {MEET_STATUS[m.status]}</span></div>
         <Tabs m={m} on="" />
+        {linked && <p class="muted small">Tengt boðuðu móti í Mót og viðburðir: <a href={`/stjorn/vidburdir/${linked.id}`}>{linked.title}</a></p>}
         <div class="kpi-row">
           <div class="kpi"><span>Greinar</span><strong>{d.events.length}</strong><small>{d.events.filter((e) => e.status === 'lokid').length} lokið</small></div>
           <div class="kpi"><span>Keppendur</span><strong>{d.athletes.length}</strong><small>{d.athletes.filter((a) => a.guest || a.club_id == null).length} gestir</small></div>

@@ -7,7 +7,7 @@ import {
 export type Meet = {
   id: number; slug: string; name: string; location: string; start_date: string; end_date: string; indoor: number; status: string;
   reg_deadline: string; published: number; scoring: number; points: string; relay_factor: number; max_events: number | null;
-  guests_allowed: number; attempts: number; notes: string; updated_at: string; kind: string;
+  guests_allowed: number; attempts: number; notes: string; updated_at: string; kind: string; event_id?: number | null;
 };
 export type Official = { id: number; meet_id: number; name: string; token: string; event_ids: string; valid_until: string };
 export type DbEntry = MeetEntry & { relay_club_id: number | null; updated_at: string; updated_by: string };
