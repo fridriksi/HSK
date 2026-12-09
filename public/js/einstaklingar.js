@@ -4,7 +4,7 @@
 (() => {
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   document.querySelectorAll('input[data-psearch]').forEach((input) => {
-    const scope = input.closest('[data-prow]') || input.closest('.field') || input.form;
+    const scope = input.closest('[data-prow]') || input.closest('.name-lookup') || input.closest('.field') || input.form;
     const pid = scope.querySelector('[data-person-id]');
     const pkey = scope.querySelector('[data-person-key]');
     const kt = scope.querySelector('[data-kt]');
@@ -43,6 +43,17 @@
           box.hidden = !list.length;
           box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
             const p = list[Number(b.dataset.i)];
+            // Í ritli (Úrslit): nafnið fer inn þar sem bendillinn er og leitarreiturinn tæmist
+            if (input.dataset.pinsert) {
+              const ed = window.tinymce && window.tinymce.get(input.dataset.pinsert);
+              if (ed) { ed.focus(); ed.insertContent(esc(p.name)); }
+              else { const ta = document.getElementById(input.dataset.pinsert); if (ta) ta.setRangeText(p.name, ta.selectionStart, ta.selectionEnd, 'end'); }
+              if (!picked) { picked = document.createElement('p'); picked.className = 'help'; scope.appendChild(picked); }
+              picked.textContent = `Sett inn: ${p.name} (${p.info}).`;
+              picked.hidden = false;
+              input.value = ''; last = ''; box.hidden = true;
+              return;
+            }
             input.value = p.name;
             if (pid) pid.value = p.kind === 'person' ? String(p.id) : '';
             if (pkey) pkey.value = p.kind === 'keppandi' ? p.key : '';

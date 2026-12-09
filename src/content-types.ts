@@ -30,7 +30,7 @@ export type Field = {
   /** Texti á hnappnum sem bætir við línu í 'board'-reit (sjálfgefið „Bæta við í stjórn“) */
   addLabel?: string;
   sectionHelp?: string;
-  /** Textareitur með leit í einstaklingaskrá HSK og keppendum í úrslitum (einstaklingar.js) */
+  /** Leit í einstaklingaskrá HSK og keppendum í úrslitum (einstaklingar.js). Í textareit fer valið nafn í reitinn; í ritli (richtext) fer það inn þar sem bendillinn er */
   personSearch?: boolean;
   /** Fyrir 'suggest': hvaðan tillögur koma (t.d. greinar úr HSK met) */
   suggest?: 'record_events' | 'record_groups' | 'record_places';
@@ -154,7 +154,7 @@ export const contentTypes: ContentType[] = [
       { name: 'title', label: 'Heiti móts', type: 'text', required: true, wide: true },
       { name: 'date', label: 'Dagsetning', type: 'date', required: true },
       { name: 'sport', label: 'Íþróttagrein', type: 'select', options: { '': '— Ekkert —', ...sportOptions }, other: 'Annað' },
-      { name: 'body', label: 'Úrslit', type: 'richtext', help: 'Hægt er að líma töflu beint úr Excel inn í ritilinn.', wide: true },
+      { name: 'body', label: 'Úrslit', type: 'richtext', personSearch: true, help: 'Hægt er að líma töflu beint úr Excel inn í ritilinn. Settu bendilinn í reit og leitaðu að nafni keppanda fyrir ofan ritilinn; nafnið fer inn rétt stafsett svo úrslitin tengist síðu keppandans.', wide: true },
       { name: 'attachment', label: 'Úrslit sem PDF', type: 'file' },
     ],
     listColumns: [{ field: 'title', label: 'Mót' }, { field: 'sport', label: 'Grein' }, { field: 'date', label: 'Dags.', format: 'date' }, { field: 'status', label: 'Staða', format: 'status' }],

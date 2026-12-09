@@ -915,3 +915,7 @@ form.inline { display: inline; }
 .input-unit { position: relative; }
 .input-unit input { width: 100%; padding-right: 48px; font-variant-numeric: tabular-nums; }
 .input-unit > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-small); pointer-events: none; }
+
+/* Nafnaleit fyrir ofan ritil (Úrslit) */
+.name-lookup { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; max-width: 480px; }
+.name-lookup .mot-psuggest, .name-lookup .help { margin: 0; }

@@ -8,7 +8,7 @@ export const AREAS: Area[] = [
   { key: 'frettir', label: 'Fréttir og greinar', href: '/stjorn/frettir', prefixes: ['/frettir'], icon: 'news' },
   { key: 'myndasofn', label: 'Myndasöfn', href: '/stjorn/myndasofn', prefixes: ['/myndasofn'], icon: 'image' },
   { key: 'vidburdir', label: 'Mót og viðburðir', href: '/stjorn/vidburdir', prefixes: ['/vidburdir'], icon: 'calendar' },
-  { key: 'urslit', label: 'Úrslit', href: '/stjorn/urslit', prefixes: ['/urslit'], icon: 'trophy' },
+  { key: 'urslit', label: 'Úrslit', href: '/stjorn/urslit', prefixes: ['/urslit', '/einstaklingar.json'], icon: 'trophy' },
   { key: 'met', label: 'HSK met', href: '/stjorn/ny-met', prefixes: ['/ny-met', '/met', '/met-gild', '/einstaklingar.json'], icon: 'medal' },
   { key: 'mot', label: 'Mótakerfi', href: '/stjorn/mot', prefixes: ['/mot', '/einstaklingar.json'], icon: 'trophy' },
   { key: 'keppendur', label: 'Keppendur', href: '/stjorn/keppendur', prefixes: ['/keppendur', '/keppendur-tviskraning', '/keppendur.json', '/einstaklingar.json'], icon: 'user' },

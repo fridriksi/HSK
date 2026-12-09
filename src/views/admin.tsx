@@ -184,6 +184,18 @@ export const FieldInput: FC<{ f: Field; value: unknown; options?: Opt[]; otherTe
       break;
     case 'richtext':
       input = <textarea id={id} name={f.name} class="rte" rows={14}>{v}</textarea>;
+      // Nafnaleit: valið nafn fer inn í ritilinn þar sem bendillinn er (einstaklingar.js)
+      if (f.personSearch) input = (
+        <>
+          <div class="name-lookup">
+            <label for={id + '_pq'}>Setja inn nafn keppanda</label>
+            <input id={id + '_pq'} type="search" autocomplete="off" placeholder="Leita að nafni" data-psearch data-pinsert={id} />
+            <div class="mot-psuggest" data-psuggest hidden></div>
+            <p class="help" data-ppicked hidden></p>
+          </div>
+          {input}
+        </>
+      );
       break;
     case 'select': {
       // Með „other“: ef „Annað“ er valið (eða vistað gildi er ekki í listanum) birtist reitur fyrir eigið heiti

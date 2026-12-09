@@ -258,6 +258,7 @@ Uppbygging í vefumsjón:
 - **Mótshaldari / félag**: einn fellilisti (`type: 'club'`) með *HSK* efst, síðan flokkunum *Nefndir og ráð HSK* og *Aðildarfélög*, og *Annað …* neðst. Ekki hafa sérstakan textareit fyrir sama hlut við hliðina.
 - **Félag sem texti** (t.d. félag methafa): `type: 'clubname', other: 'Annað'`. Fellilisti með öllum aðildarfélögum HSK (vistað sem heiti félagsins) og *Annað …* fyrir félag utan HSK. Eldra gildi sem er ekki á listanum birtist undir *Annað*.
 - **Nafn einstaklings**: textareitur með `personSearch: true` leitar í einstaklingaskrá HSK og keppendum í úrslitum (`/js/einstaklingar.js`, `/stjorn/einstaklingar.json`). Tillögur birtast sem `.mot-psuggest` undir reitnum; við val fyllist félagafellilistinn (`select[name=club]`) út ef hann er tómur. Aðgangssvæði sem nota leitina þurfa `/einstaklingar.json` í `prefixes` (`src/access.ts`).
+- **Nafn inn í ritil** (t.d. Úrslit): `personSearch: true` á `richtext`-reit setur leitarreitinn „Setja inn nafn keppanda“ (`.name-lookup`) fyrir ofan ritilinn. Valið nafn fer inn þar sem bendillinn er, rétt stafsett, og leitarreiturinn tæmist.
 
 ### Fellilistar
 
