@@ -124,7 +124,7 @@ app.get('/innskraning', async (c) => {
         <button class="btn">Skrá inn</button>
       </form>
       <p class="or"><span>eða</span></p>
-      {googleEnabled(c.env) && <a class="btn google" href="/stjorn/google">Skrá inn með Google</a>}
+      {googleEnabled(c.env) && <a class="btn ghost" href="/stjorn/google">Skrá inn með Google</a>}
       <form method="post" action="/stjorn/innskraning">
         <label for="email">Fá innskráningartengil í tölvupósti</label>
         <input id="email" name="email" type="email" required autocomplete="email" placeholder="nafn@hsk.is" />
