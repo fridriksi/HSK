@@ -41,6 +41,14 @@
     });
   };
 
+  // Sömu skilaboð birtast aðeins einu sinni (almenn skilaboð síðunnar og skilaboð einstakra síðna)
+  const seenFlash = new Set();
+  document.querySelectorAll('.flash').forEach((f) => {
+    const t = f.textContent.trim();
+    if (!t) return;
+    if (seenFlash.has(t)) f.remove(); else seenFlash.add(t);
+  });
+
   // Flipastikur í síma: virki flipinn sýnilegur og dofnun hverfur þegar komið er á enda
   document.querySelectorAll('.subtabs').forEach((bar) => {
     const on = bar.querySelector('a.on');

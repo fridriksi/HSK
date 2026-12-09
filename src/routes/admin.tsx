@@ -2331,7 +2331,7 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
 
 app.get('/einstaklingar/:id{[0-9]+}', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
-  return personPage(c, Number(c.req.param('id')), c.req.query('m') === 'vistad' ? 'Vistað.' : c.req.query('m') === 'sameinad' ? 'Einstaklingarnir voru sameinaðir.' : '');
+  return personPage(c, Number(c.req.param('id')), c.req.query('m') === 'sameinad' ? 'Einstaklingarnir voru sameinaðir.' : '');
 });
 
 app.post('/einstaklingar/:id{[0-9]+}', async (c) => {
