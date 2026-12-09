@@ -140,7 +140,7 @@ export type SearchHit = {
 /** SQL-útgáfa af fold(): lágstafir og íslenskir stafir án kommu (SQLite lower() nær aðeins yfir ASCII) */
 const FOLD_PAIRS: [string, string][] = [['á', 'a'], ['Á', 'a'], ['é', 'e'], ['É', 'e'], ['í', 'i'], ['Í', 'i'], ['ó', 'o'], ['Ó', 'o'], ['ú', 'u'], ['Ú', 'u'],
   ['ý', 'y'], ['Ý', 'y'], ['ð', 'd'], ['Ð', 'd'], ['þ', 'th'], ['Þ', 'th'], ['æ', 'ae'], ['Æ', 'ae'], ['ö', 'o'], ['Ö', 'o']];
-const foldSql = (col: string) => FOLD_PAIRS.reduce((x, [a, b]) => `replace(${x}, '${a}', '${b}')`, `lower(${col})`);
+export const foldSql = (col: string) => FOLD_PAIRS.reduce((x, [a, b]) => `replace(${x}, '${a}', '${b}')`, `lower(${col})`);
 
 export async function searchPersons(db: D1Database, q: string, clubScope: number | null, limit = 12): Promise<SearchHit[]> {
   const words = nameKey(q).split('-').filter(Boolean).slice(0, 4);

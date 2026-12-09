@@ -892,6 +892,9 @@ try {
   await admin.fill('#name', 'Prófunar Formaður');
   await admin.selectOption('#club_id', { label: 'Ungmennafélag Selfoss' });
   ok(await admin.locator('#password').count() === 0, 'Nýr notandi: engir lykilorðsreitir');
+  const nuLeit = await admin.request.get(`${BASE}/stjorn/notendur/leit.json?q=${encodeURIComponent('Fulltrúi Eitt')}`);
+  const nuRows = nuLeit.ok() ? await nuLeit.json() : null;
+  ok(Array.isArray(nuRows) && nuRows.every((r) => r.kind === 'person' || r.kind === 'tengilidur'), 'Nýr notandi: nafnaleit sýnir aðeins einstaklingaskrá og tengiliði');
   await admin.click('button:has-text("Stofna notanda")');
   await admin.waitForURL(/m=(stofnadur|bodid)/);
 

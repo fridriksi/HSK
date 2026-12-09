@@ -46,7 +46,7 @@ import { registerMot } from './mot';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FEATURES, featureFlags, featureForPath, isMaster, masterView, setFeature } from '../features';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
-import { type Person, canSeeKt, personLog, revealKt, searchPersons, setPersonKt } from '../persons';
+import { type Person, canSeeKt, foldSql, personLog, revealKt, searchPersons, setPersonKt } from '../persons';
 import { dmy as dmyKt, maskKt, parseKt, ktEnabled, ktHash } from '../kennitala';
 
 const app = new Hono<AppEnv>();
@@ -2388,17 +2388,39 @@ app.get('/einstaklingar.json', async (c) => {
   const u = c.get('user')!;
   const scope = isStaff(u) || u.areas ? null : (u.club_id ?? -1);
   const rows = await searchPersons(c.env.DB, (c.req.query('q') || '').slice(0, 80), scope);
-  // Stofnun notanda: netfang, sími, félag og hlutverk úr einstaklingaskrá (aðeins starfsfólk)
-  const ids = c.req.query('samband') && isStaff(u) ? rows.filter((r) => r.kind === 'person' && r.id).map((r) => Number(r.id)) : [];
-  const contact = new Map((ids.length ? await all<{ id: number; email: string; phone: string; club_id: number | null; title: string | null }>(c.env.DB,
-    `SELECT p.id, p.email, p.phone, p.club_id,
-       (SELECT pr.role FROM person_roles pr WHERE pr.person_id = p.id AND pr.current = 1 AND pr.role <> '' ORDER BY pr.committee_id IS NULL, pr.id LIMIT 1) AS title
-     FROM persons p WHERE p.id IN (${ids.map(() => '?').join(',')})`, ...ids) : []).map((x) => [x.id, x]));
   return c.json(rows.map((r) => ({ id: r.id, key: r.key, kind: r.kind, similar: r.similar, name: r.name, gender: r.gender, has_kt: !!r.has_kt,
-    club: r.club ?? '', ...(contact.has(Number(r.id)) ? { contact: contact.get(Number(r.id)) } : {}),
+    club: r.club ?? '',
     info: (r.kind === 'person'
       ? [r.birth_date ? `f. ${dmyKt(r.birth_date)}` : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar']
       : ['í úrslitum', r.club ?? '', r.born ? `f. ${r.born}` : '', r.last ? `síðast ${r.last.slice(0, 4)}` : '']).filter(Boolean).join(' · ') })));
+});
+
+// Stofna notanda: leit í einstaklingaskrá og tengiliðum Samskipta (ekki keppendum úr úrslitum).
+// Skilar netfangi, síma, félagi og núverandi hlutverki svo formið fyllist út. Aðeins starfsfólk.
+app.get('/notendur/leit.json', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const words = nameKey((c.req.query('q') || '').slice(0, 80)).split('-').filter(Boolean).slice(0, 4);
+  if (!words.length) return c.json([]);
+  const match = (col: string) => words.map(() => `${foldSql(col)} LIKE ?`).join(' AND ');
+  const args = words.map((w) => `%${w}%`);
+  type Hit = { id: number; name: string; email: string; phone: string; club_id: number | null; club: string | null; title: string | null; birth_date?: string | null };
+  const persons = await all<Hit>(c.env.DB,
+    `SELECT p.id, p.name, p.email, p.phone, p.club_id, cl.name AS club, p.birth_date,
+       (SELECT pr.role FROM person_roles pr WHERE pr.person_id = p.id AND pr.current = 1 AND pr.role <> '' ORDER BY pr.committee_id IS NULL, pr.id LIMIT 1) AS title
+     FROM persons p LEFT JOIN clubs cl ON cl.id = p.club_id WHERE ${match('p.name')} ORDER BY p.name LIMIT 10`, ...args);
+  const contacts = await all<Hit & { kind: string }>(c.env.DB,
+    `SELECT t.id, t.name, t.email, t.phone, t.club_id, cl.name AS club, t.kind, NULL AS title
+     FROM contacts t LEFT JOIN clubs cl ON cl.id = t.club_id
+     WHERE ${match('t.name')} AND (t.person_id IS NULL OR t.person_id NOT IN (${persons.map((p) => p.id).join(',') || 0})) ORDER BY t.name LIMIT 10`, ...args);
+  const titleOf: Record<string, string> = { formadur: 'Formaður', stjorn: 'Stjórnarmaður', thjalfari: 'Þjálfari' };
+  return c.json([
+    ...persons.map((p) => ({ id: p.id, kind: 'person', similar: false, name: p.name,
+      info: [p.birth_date ? `f. ${dmyKt(p.birth_date)}` : '', p.club ?? '', p.email].filter(Boolean).join(' · '),
+      contact: { email: p.email, phone: p.phone, club_id: p.club_id, title: p.title } })),
+    ...contacts.map((t) => ({ id: t.id, kind: 'tengilidur', similar: false, name: t.name,
+      info: [t.club ?? 'HSK', t.email].filter(Boolean).join(' · '),
+      contact: { email: t.email, phone: t.phone, club_id: t.club_id, title: titleOf[t.kind] ?? null } })),
+  ]);
 });
 
 app.get('/keppendur.json', async (c) => {

@@ -27,12 +27,13 @@
         if (q === last) return;
         last = q;
         try {
-          const r = await fetch(`/stjorn/einstaklingar.json?q=${encodeURIComponent(q)}${input.dataset.pfill !== undefined ? '&samband=1' : ''}`, { credentials: 'same-origin' });
+          const r = await fetch(`${input.dataset.pfill !== undefined ? '/stjorn/notendur/leit.json' : '/stjorn/einstaklingar.json'}?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
           const list = r.ok ? await r.json() : [];
           if (input.value.trim() !== q) return;
           const groups = [
             ['Í einstaklingaskrá HSK', (p) => p.kind === 'person' && !p.similar],
             ['Keppendur í úrslitum', (p) => p.kind === 'keppandi' && !p.similar],
+            ['Tengiliðir í Samskiptum', (p) => p.kind === 'tengilidur'],
             ['Líkt nafn. Er þetta sami einstaklingur?', (p) => p.similar],
           ];
           box.innerHTML = groups.map(([title, test]) => {
@@ -40,7 +41,8 @@
             return items.length ? `<p class="small muted">${title}</p>` + items.map(([p, i]) =>
               `<button type="button" class="btn ghost small" data-i="${i}">${esc(p.name)} <span class="muted">${esc(p.info)}</span></button>`).join('') : '';
           }).join('');
-          box.hidden = !list.length;
+          if (!list.length && input.dataset.pfill !== undefined) box.innerHTML = '<p class="small muted">Enginn með þetta nafn í einstaklingaskrá eða tengiliðum. Fylltu reitina út hér fyrir neðan.</p>';
+          box.hidden = !list.length && input.dataset.pfill === undefined;
           box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
             const p = list[Number(b.dataset.i)];
             // Í ritli (Úrslit): nafnið fer inn þar sem bendillinn er og leitarreiturinn tæmist
