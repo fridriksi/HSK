@@ -31,7 +31,7 @@ export const newId = () => Date.now().toString(36) + (seq++).toString(36) + Math
 export function newBlock(type: BlockType, ctx: { unit?: string; social?: Social } = {}): Block {
   const id = newId();
   switch (type) {
-    case 'header': return { id, type, logo: '/img/hsk-merki-512.png', title: ctx.unit === undefined || ctx.unit === 'HSK' ? 'Héraðssambandið Skarphéðinn' : ctx.unit, align: 'left', bg: '' };
+    case 'header': return { id, type, logo: HSK_LOGO, title: ctx.unit === undefined || ctx.unit === 'HSK' ? 'Héraðssambandið Skarphéðinn' : ctx.unit, align: 'left', bg: '' };
     case 'heading': return { id, type, text: 'Fyrirsögn', size: 'h1', align: 'left' };
     case 'text': return { id, type, html: '<p>Skrifaðu textann hér. Smelltu á textann til að breyta honum.</p>' };
     case 'image': return { id, type, src: '', alt: '', href: '', full: false };
@@ -54,7 +54,6 @@ export const TEMPLATES: { key: TemplateKey; label: string; help: string }[] = [
 
 export function templateBlocks(key: TemplateKey, ctx: { unit?: string; social?: Social; news?: NewsItem[] } = {}): Block[] {
   const b = (type: BlockType, extra: Record<string, unknown> = {}) => ({ ...newBlock(type, ctx), ...extra }) as Block;
-  const social = Object.values(ctx.social ?? {}).some(Boolean) ? [b('social')] : [];
   switch (key) {
     case 'frettabref': return [
       b('header'),
@@ -62,8 +61,6 @@ export function templateBlocks(key: TemplateKey, ctx: { unit?: string; social?: 
       b('text', { html: '<p>Kæru félagar,</p><p>hér er það helsta úr starfi HSK undanfarið.</p>' }),
       b('news', { items: (ctx.news ?? []).slice(0, 3) }),
       b('button', { text: 'Fleiri fréttir á vefnum', href: 'https://hsk.is/frettir', align: 'center' }),
-      b('divider'),
-      ...social,
     ];
     case 'tilkynning': return [
       b('header'),
@@ -78,7 +75,6 @@ export function templateBlocks(key: TemplateKey, ctx: { unit?: string; social?: 
       b('heading', { text: 'Heiti viðburðar' }),
       b('text', { html: '<p><strong>Hvenær:</strong> laugardaginn 1. janúar kl. 10<br><strong>Hvar:</strong> Selfossi</p><p>Stutt lýsing á viðburðinum.</p>' }),
       b('button', { text: 'Skrá mig', align: 'center' }),
-      ...social,
     ];
     default: return [b('header'), b('text', { html: '<p></p>' })];
   }
@@ -160,7 +156,11 @@ export function renderBlock(b: Block, d: Design, ctx: RenderCtx): string {
   switch (b.type) {
     case 'header': {
       const bg = b.bg || d.accent;
-      const logo = b.logo ? `<img src="${img(b.logo)}" width="44" height="44" alt="" style="display:inline-block;vertical-align:middle;width:44px;height:44px;border:0;border-radius:50%;background:#ffffff;margin-right:12px">` : '';
+      // Merki HSK er hringlaga PNG (44 × 44). Önnur merki (t.d. félaga) halda hlutföllum sínum: föst hæð, breidd eftir mynd.
+      const src = b.logo === OLD_HSK_LOGO ? HSK_LOGO : b.logo;
+      const logo = !src ? '' : src === HSK_LOGO
+        ? `<img src="${img(src)}" width="44" height="44" alt="HSK" style="display:inline-block;vertical-align:middle;width:44px;height:44px;border:0;margin-right:12px">`
+        : `<img src="${img(src)}" height="44" alt="" style="display:inline-block;vertical-align:middle;height:44px;width:auto;max-width:132px;border:0;margin-right:12px">`;
       return `<tr><td style="background:${bg};padding:18px 32px;text-align:${b.align};${d.radius ? `border-radius:${d.radius}px ${d.radius}px 0 0;` : ''}">${logo}<span style="display:inline-block;vertical-align:middle;color:#ffffff;font-family:${font};font-size:18px;font-weight:bold;line-height:1.3">${esc(b.title)}</span></td></tr>`;
     }
     case 'heading': {
@@ -204,15 +204,41 @@ export function renderBlock(b: Block, d: Design, ctx: RenderCtx): string {
     case 'social': {
       const links = SOCIAL_LABELS.filter(([k]) => safeUrl(b.links?.[k], ctx.site));
       if (!links.length) return ctx.editor ? row('<div class="eb-empty">Settu inn slóðir á samfélagsmiðla</div>', 'padding-top:12px;padding-bottom:12px;') : '';
-      const pills = links.map(([k, l]) => `<a href="${url(b.links[k])}" style="display:inline-block;margin:4px;padding:8px 14px;border-radius:20px;background:${d.accent};color:#ffffff;font-family:${font};font-size:14px;font-weight:bold;text-decoration:none">${l}</a>`).join('');
-      return row(`<div style="text-align:${b.align}">${pills}</div>`, 'padding-top:16px;padding-bottom:16px;');
+      const icons = links.map(([k, l]) => socialIcon(k, l, url(b.links[k]), ctx.site, d.accent)).join('');
+      return row(`<div style="text-align:${b.align}">${icons}</div>`, 'padding-top:16px;padding-bottom:16px;');
     }
   }
   return '';
 }
 
-/** Allur pósturinn. footerHtml er fastur fótur (afskráning o.fl.) sem bætist alltaf við. */
-export function renderEmail(content: EmailContent, opts: { site: string; subject: string; footerHtml: string; editor?: boolean }): string {
+export const HSK_LOGO = '/img/postur/hsk-merki.png';
+const OLD_HSK_LOGO = '/img/hsk-merki-512.png';
+const ICON_FILE: Record<keyof Social, string> = { facebook: 'facebook', instagram: 'instagram', tiktok: 'tiktok', youtube: 'youtube', web: 'vefur' };
+/** HSK-blár (Pantone 286), litur fótarins í öllum póstum */
+export const HSK_BLUE = '#0033a0';
+
+/** Tákn samfélagsmiðils sem PNG (póstforrit sýna ekki SVG): hvítur hringur með bláu tákni, 32 × 32 */
+function socialIcon(k: keyof Social, label: string, href: string, site: string, ring = HSK_BLUE) {
+  return `<a href="${href}" title="${label}" style="display:inline-block;margin:0 6px;text-decoration:none"><img src="${esc(site)}/img/postur/${ICON_FILE[k]}.png" width="32" height="32" alt="${label}" style="display:block;width:32px;height:32px;border:0;border-radius:50%;${ring === HSK_BLUE ? '' : `box-shadow:0 0 0 1px ${ring};`}"></a>`;
+}
+
+/** Fastur fótur allra útsendinga: blár flötur með nafni, heimilisfangi, samfélagsmiðlum og afskráningu */
+export type FooterInfo = { name: string; contact: string[]; social: Social; reason: string; unsubUrl: string };
+
+export function renderFooter(f: FooterInfo, font: string, site: string, radius: number): string {
+  const links = SOCIAL_LABELS.filter(([k]) => safeUrl(f.social?.[k] ?? '', site));
+  const icons = links.length ? `<div style="margin:0 0 16px">${links.map(([k, l]) => socialIcon(k, l, esc(safeUrl(f.social[k]!, site)), site)).join('')}</div>` : '';
+  const contact = f.contact.filter(Boolean).map((x) => /@/.test(x) && !/\s/.test(x)
+    ? `<a href="mailto:${esc(x)}" style="color:#ffffff;text-decoration:underline">${esc(x)}</a>` : esc(x)).join(' &middot; ');
+  return `<tr><td style="background:${HSK_BLUE};padding:28px 32px;text-align:center;font-family:${font};color:#ffffff;${radius ? `border-radius:0 0 ${radius}px ${radius}px;` : ''}">
+${icons}<div style="font-size:15px;font-weight:bold;line-height:1.4;margin:0 0 4px">${esc(f.name)}</div>
+${contact ? `<div style="font-size:13px;line-height:1.6;color:#d6e0f5">${contact}</div>` : ''}
+<div style="font-size:12px;line-height:1.6;color:#c7d3ee;margin:16px 0 0">${esc(f.reason)}<br><a href="${esc(f.unsubUrl)}" style="color:#ffffff;text-decoration:underline">Afskrá af póstlista</a></div>
+</td></tr>`;
+}
+
+/** Allur pósturinn. footer er fastur fótur (samfélagsmiðlar, heimilisfang, afskráning) sem bætist alltaf við. */
+export function renderEmail(content: EmailContent, opts: { site: string; subject: string; footer: FooterInfo; editor?: boolean }): string {
   const d = content.design;
   const font = FONTS[d.font]?.[1] ?? FONTS.arial[1];
   const rows = content.blocks.map((b) => renderBlock(b, d, { site: opts.site, editor: opts.editor })).join('\n');
@@ -225,8 +251,8 @@ export function renderEmail(content: EmailContent, opts: { site: string; subject
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:${d.content};border-radius:${d.radius}px;overflow:hidden">
 ${rows}
 <tr><td style="height:28px;font-size:0;line-height:0">&nbsp;</td></tr>
+${renderFooter(opts.footer, font, opts.site, d.radius)}
 </table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="padding:16px 28px;font-family:${font};font-size:12px;line-height:1.5;color:#5b6582;text-align:center">${opts.footerHtml}</td></tr></table>
 </td></tr></table></body></html>`;
 }
 

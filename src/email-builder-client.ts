@@ -2,8 +2,8 @@
 // kubbum bætt við (smellt eða dregið), raðað, stilltir í hliðarstiku og texti skrifaður beint í póstinn.
 // Skref útsendingar (Upplýsingar → Viðtakendur → Hönnun → Yfirfara og senda) eru líka stýrð hér.
 import {
-  type Block, type BlockType, type Design, type EmailContent, type NewsItem, type Social, type TemplateKey,
-  BLOCK_LABELS, DEFAULT_DESIGN, FONTS, SOCIAL_LABELS, TEMPLATES, emptyContent, esc, newBlock, newId, parseContent, renderBlock, templateBlocks,
+  type Block, type BlockType, type Design, type EmailContent, type FooterInfo, type NewsItem, type Social, type TemplateKey,
+  BLOCK_LABELS, DEFAULT_DESIGN, FONTS, SOCIAL_LABELS, TEMPLATES, emptyContent, esc, newBlock, newId, parseContent, renderBlock, renderFooter, templateBlocks,
 } from './email-blocks';
 
 // Tákn úr sama safni og src/views/icons.tsx (sömu línur, sama þykkt)
@@ -179,7 +179,11 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
   const paper = root.querySelector<HTMLElement>('.eb-paper')!;
   const mail = root.querySelector<HTMLElement>('.eb-mail')!;
   const footer = root.querySelector<HTMLElement>('.eb-footer')!;
-  footer.innerHTML = `<p>${esc(root.dataset.footer || '')}</p><p><u>Afskrá af póstlista</u></p><small>Fastur fótur sem bætist alltaf neðst</small>`;
+  const footerInfo: FooterInfo = JSON.parse(root.dataset.footer || '{}');
+  const renderFooterBox = () => {
+    const d = state.design;
+    footer.innerHTML = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${renderFooter({ ...footerInfo, unsubUrl: '#' }, FONTS[d.font]?.[1] ?? '', '', d.radius)}</table><small>Fastur fótur sem bætist alltaf neðst</small>`;
+  };
   const sources = document.querySelector<HTMLElement>('.eb-sources');
 
   root.querySelectorAll<HTMLButtonElement>('[data-side]').forEach((b) => b.addEventListener('click', () => {
@@ -215,7 +219,8 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
     paper.style.background = d.bg;
     paper.classList.toggle('eb-mobile', mobile);
     mail.style.background = d.content;
-    mail.style.borderRadius = d.radius + 'px';
+    mail.style.borderRadius = `${d.radius}px ${d.radius}px 0 0`;
+    renderFooterBox();
     mail.style.fontFamily = FONTS[d.font]?.[1] ?? '';
     mail.style.setProperty('--eb-accent', d.accent);
     footer.style.fontFamily = FONTS[d.font]?.[1] ?? '';

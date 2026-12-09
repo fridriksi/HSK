@@ -691,7 +691,9 @@ h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 20px; }
 .eb-empty { display: grid; place-items: center; min-height: 90px; background: var(--tint); border: 2px dashed var(--line-strong); border-radius: 6px; color: var(--muted); font-size: 14px; font-family: var(--body); }
 .eb-add-end { display: block; width: calc(100% - 64px); margin: 16px 32px 0; padding: 12px; font: 600 var(--fs-label) var(--body); color: var(--blue); background: none; border: 2px dashed var(--line-strong); border-radius: 6px; cursor: pointer; }
 .eb-add-end:hover { border-color: var(--blue); background: var(--tint); }
-.eb-footer { max-width: 600px; margin: 16px auto 0; text-align: center; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.eb-footer { max-width: 600px; margin: 0 auto; text-align: center; font-size: 12px; line-height: 1.5; color: var(--muted); transition: max-width .2s; box-shadow: 0 1px 3px rgba(22,32,63,.08); }
+.eb-footer > small { display: block; padding-top: 8px; background: transparent; }
+.eb-mobile .eb-footer { max-width: 375px; }
 .eb-footer p { margin: 0 0 4px; }
 .eb-footer small { display: inline-block; margin-top: 8px; padding: 2px 8px; border: 1px dashed var(--line-strong); border-radius: 10px; font-size: 11px; }
 .eb-gallery { padding: 24px 32px 32px; font-family: var(--body); }

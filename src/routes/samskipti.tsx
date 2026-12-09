@@ -6,7 +6,7 @@ import { type AppEnv, type User, all, one, run, sanitizeHtml, dateTime, dateLong
 import { AREAS, SPORTS } from '../content-types';
 import {
   type Audience, type Campaign, KINDS, STATUS, REASONS, APPROVAL_LIMIT, parseAudience, audienceEmpty, audienceCounts, resolveAudience,
-  skipReason, senderName, emailHtml, sendTest, queueCampaign, processQueue, mailReady, campaignContent,
+  skipReason, senderName, emailHtml, footerInfo, sendTest, queueCampaign, processQueue, mailReady, campaignContent,
 } from '../campaigns';
 import { parseContent } from '../email-blocks';
 import { asset } from '../static';
@@ -277,7 +277,9 @@ export function samskiptiRoutes(page: PageFn) {
           <h2>Flytja inn úr Excel</h2>
           <p class="muted">Afritaðu dálkana <strong>Nafn, Netfang, Sími, Hlutverk{isStaff(user) && ', Félag'}</strong> úr Excel og límdu hér, ein lína á hvern tengilið. Hlutverk getur verið formaður, stjórn, þjálfari, forráðamaður eða félagi. Netföng sem eru þegar skráð í sama félag eru uppfærð.</p>
           <form method="post" action="/stjorn/samskipti/tengilidir/innflutningur">
-            <textarea name="rows" rows={6} placeholder={'Jón Jónsson\tjon@daemi.is\t8881234\tformaður' + (isStaff(user) ? '\tUmf. Selfoss' : '')}></textarea>
+            <div class="field"><label for="c-rows">Línur úr Excel</label>
+              <textarea id="c-rows" name="rows" rows={6} placeholder={'Jón Jónsson\tjon@daemi.is\t8881234\tformaður' + (isStaff(user) ? '\tUmf. Selfoss' : '')}></textarea>
+              <small class="help">Einn tengiliður í hverri línu. Dálkarnir mega vera aðskildir með dálkabili (beint úr Excel) eða semíkommu.</small></div>
             <div class="form-actions"><button class="btn">Flytja inn</button></div>
           </form>
         </section>
@@ -414,9 +416,8 @@ export function samskiptiRoutes(page: PageFn) {
     const disabled = !editable(k);
     const check = (on: boolean) => on ? <span class="step-ok">Tilbúið</span> : null;
     const content = campaignContent(k, unit);
-    const social = Object.fromEntries(await Promise.all(['facebook', 'instagram', 'tiktok', 'youtube'].map(async (s) => [s, await getSetting(db, 'social_' + s, '')])));
-    social.web = c.env.SITE_URL;
-    const footerText = `Þú færð þennan póst því þú ert skráð/ur á póstlista ${unit === 'HSK' ? 'HSK' : unit + ' innan HSK'}.`;
+    const foot = await footerInfo(c.env, k.sender_club_id, unit, '#');
+    const social = foot.social;
     const steps: [string, string, boolean][] = [
       ['honnun', 'Hönnun', content.blocks.length > 0],
       ['upplysingar', 'Upplýsingar', ready.subject],
@@ -528,7 +529,7 @@ export function samskiptiRoutes(page: PageFn) {
 
         <section class="camp-pane" data-step="honnun">
           <input type="hidden" name="content_json" value={JSON.stringify(content)} data-eb-input />
-          <div class="eb" data-eb data-unit={unit} data-social={JSON.stringify(social)} data-footer={footerText}
+          <div class="eb" data-eb data-unit={unit} data-social={JSON.stringify(social)} data-footer={JSON.stringify(foot)}
             data-news-url="/stjorn/samskipti/frettir.json" data-disabled={disabled ? '1' : '0'}>
             <p class="muted">Hleð ritli…</p>
           </div>

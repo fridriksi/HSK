@@ -1,7 +1,7 @@
 // Samskipti: val á viðtakendum, biðröð, sending í gegnum Postmark og vinnsla á stöðutilkynningum (webhooks)
 import { logMail } from './mail';
 import { type Env, all, one, run, getSetting } from './lib';
-import { type EmailContent, parseContent, legacyContent, emptyContent, renderEmail, contentText } from './email-blocks';
+import { type EmailContent, type FooterInfo, parseContent, legacyContent, emptyContent, renderEmail, contentText } from './email-blocks';
 
 export type Audience = {
   all?: boolean;           // allir tengiliðir (innan einingar sendanda ef félag sendir)
@@ -157,16 +157,28 @@ export function campaignContent(c: Campaign, unit: string): EmailContent {
   return legacyContent(c.header_image, c.body_html, unit);
 }
 
-function footerHtml(unit: string, address: string, unsubUrl: string) {
-  const unitText = unit === 'HSK' ? 'HSK' : `${unit} innan HSK`;
-  return `Þú færð þennan póst því þú ert skráð/ur á póstlista ${esc(unitText)}.<br>
-${address ? esc(`Héraðssambandið Skarphéðinn · ${address}`) + '<br>' : ''}<a href="${esc(unsubUrl)}" style="color:#5b6582">Afskrá af póstlista</a>`;
+/** Fótur póstsins: upplýsingar og samfélagsmiðlar sendanda (HSK eða aðildarfélags) */
+export async function footerInfo(env: Env, clubId: number | null, unit: string, unsubUrl: string): Promise<FooterInfo> {
+  const site = env.SITE_URL.replace(/\/$/, '');
+  const reason = `Þú færð þennan póst því þú ert skráð/ur á póstlista ${unit === 'HSK' ? 'HSK' : unit + ' innan HSK'}.`;
+  if (clubId) {
+    const cl = await one<{ name: string; email: string; phone: string; website: string; facebook: string; instagram: string; tiktok: string; youtube: string }>(env.DB,
+      'SELECT name, email, phone, website, facebook, instagram, tiktok, youtube FROM clubs WHERE id = ?', clubId);
+    if (cl) return { name: cl.name, contact: [cl.phone, cl.email], reason, unsubUrl,
+      social: { facebook: cl.facebook, instagram: cl.instagram, tiktok: cl.tiktok, youtube: cl.youtube, web: cl.website } };
+  }
+  const set = (k: string, d = '') => getSetting(env.DB, k, d);
+  return {
+    name: 'Héraðssambandið Skarphéðinn',
+    contact: [await set('contact_address', 'Selinu, Engjavegi 48, 800 Selfossi'), await set('contact_phone', '482 1189'), await set('contact_email', 'hsk@hsk.is')],
+    social: { facebook: await set('social_facebook'), instagram: await set('social_instagram'), tiktok: await set('social_tiktok'), youtube: await set('social_youtube'), web: site },
+    reason, unsubUrl,
+  };
 }
 
 export async function emailHtml(env: Env, c: Campaign, unit: string, unsubUrl: string): Promise<string> {
   const site = env.SITE_URL.replace(/\/$/, '');
-  const address = await getSetting(env.DB, 'contact_address', '');
-  return renderEmail(campaignContent(c, unit), { site, subject: c.subject, footerHtml: footerHtml(unit, address, unsubUrl) });
+  return renderEmail(campaignContent(c, unit), { site, subject: c.subject, footer: await footerInfo(env, c.sender_club_id, unit, unsubUrl) });
 }
 
 export function htmlToText(html: string): string {
