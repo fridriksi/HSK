@@ -190,9 +190,9 @@ Einn hnappaklasi: `.btn`. Hann er eins á vefnum og í vefumsjón.
 
 | Klasi | Útlit | Notkun |
 |---|---|---|
-| `.btn` | blár, hvítur texti, 2px rammi, radíus 4px, `9px 16px`, 700 .92rem (≈43px hár) | aðalaðgerð síðu eða forms: *Vista*, *Senda*, *Skrá frétt* |
+| `.btn` | blár, hvítur texti, 2px rammi, radíus 4px, `8px 16px`, 700 .92rem, minnst 40px hár | aðalaðgerð síðu eða forms: *Vista*, *Senda*, *Skrá frétt* |
 | `.btn.ghost` | hvítur, blár texti og rammi | aukaaðgerð: *Hætta við*, *Skoða á vef*, *Breytingasaga* |
-| `.btn.small` | `6px 12px`, .85rem (≈35px hár) | aðgerðir í töflulínum, síunarstikum og listum |
+| `.btn.small` | `4px 12px`, .85rem, minnst 32px hár (40px undir 720px) | aðgerðir í töflulínum, síunarstikum og listum |
 | `.btn.danger` | hvítur, rauður texti og rammi, fyllist við hover | eyðing: *Eyða*, *Fjarlægja* úr skrá |
 | `.btn:disabled` | gegnsæi .5 | óvirkur hnappur |
 

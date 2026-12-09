@@ -2098,6 +2098,7 @@ app.get('/einstaklingar', async (c) => {
     if (!(await one(db, 'SELECT 1 FROM person_roles LIMIT 1'))) await syncPeople(db, c.get('user')!.name || c.get('user')!.email);
     const view = await personListQuery(c);
     const { rows, total, q, hopur, nefnd, felag, stada } = view;
+    const samskipti = await samskiptiAccess(c.env, c.get('user') ?? null);
     const committees = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM committees ORDER BY sort, name');
     const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
     const totals = await one<{ n: number; kt: number; roles: number; email: number }>(db,
@@ -2112,7 +2113,7 @@ app.get('/einstaklingar', async (c) => {
         <PeopleTabs on="" />
         {msg && <div class="flash ok" role="status">{msg}</div>}
         <p class="lead">Allir einstaklingar HSK á einum stað: keppendur, þingfulltrúar og fólk í stjórn HSK, nefndum, ráðum og stjórnum aðildarfélaga, með netfangi, síma og heimilisfangi.
-          Stjórnir og nefndir uppfærast hér þegar þær eru vistaðar og fólkið verður um leið tengiliðir í <a href="/stjorn/samskipti/tengilidir">Samskiptum</a>. Kennitalan er dulkóðuð og aðeins stjórnendur HSK sjá hana.</p>
+          Stjórnir og nefndir uppfærast hér þegar þær eru vistaðar{samskipti ? <> og fólkið verður um leið tengiliðir í <a href="/stjorn/samskipti/tengilidir">Samskiptum</a></> : null}. Kennitalan er dulkóðuð og aðeins stjórnendur HSK sjá hana.</p>
         <form method="get" action="/stjorn/einstaklingar" class="toolbar filter-bar">
           <div class="fb-field"><label for="p-q">Leit</label><input id="p-q" type="search" name="q" value={q} placeholder="Nafn, netfang eða sími" /></div>
           <div class="fb-field"><label for="p-h">Hópur</label><select id="p-h" name="hopur" data-autosubmit>

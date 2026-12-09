@@ -318,6 +318,7 @@ const GROUPS: Group[] = [
             <li>Dragðu myndirnar inn. Þær minnka sjálfkrafa.</li>
             <li>Skrifaðu <B>Myndatexta</B>, dragðu myndir til að breyta röð og smelltu á <B>Vista myndatexta og röð</B>.</li>
           </ol>
+          <p>Albúm án mynda sést ekki á vefnum fyrr en mynd er komin í það. Sama gildir um úrslit án töflu, skjals og texta og skjöl án skráar og texta.</p>
           <p>Ef engin <B>Forsíðumynd</B> er valin er fyrsta myndin notuð. Myndir má færa í annað albúm með <B>Færa myndir í annað albúm</B>.</p>
         </>,
       },
@@ -359,7 +360,7 @@ const GROUPS: Group[] = [
         body: () => <>
           <ol>
             <li>Í <B>HSK met</B> smellir þú á <B>Skrá nýtt met</B>.</li>
-            <li>Veldu <B>Grein</B>, skrifaðu <B>Árangur</B> og leitaðu að <B>Nafni</B> keppanda. Veldu <B>Flokk</B>, <B>Aldursflokk</B> og hvenær <B>Met sett</B>.</li>
+            <li>Veldu <B>Grein</B>, skrifaðu <B>Árangur</B> og leitaðu að <B>Nafni</B> keppanda. Veldu <B>Flokk</B>, <B>Aldursflokk</B> og hvenær <B>Met sett</B>. Ef grein eða aldursflokkur er ekki á listanum velur þú <B>Annað</B> neðst og skrifar heitið.</li>
             <li>Formið sýnir <B>Gilt met núna</B>, svo þú sérð strax hvort nýja metið bætir það.</li>
             <li>Vistaðu.</li>
           </ol>
@@ -439,7 +440,7 @@ const GROUPS: Group[] = [
             <li><B>Tvítekningar</B> sýnir fólk sem gæti verið skráð tvisvar. Veldu hvorn á að halda og smelltu á <B>Sameina</B>; hinn ritháttur nafnsins tengist áfram sama einstaklingi. <B>Ekki sami</B> fjarlægir parið af listanum.</li>
             <li><B>Saga og met</B> ber nöfn úr sögu HSK (heiðursviðurkenningar, íþróttamenn, matmenn o.fl.) og HSK metum saman við einstaklingaskrána. Nöfn sem passa nákvæmlega tengjast sjálfkrafa; nöfn sem eru skrifuð öðruvísi (t.d. „Lárus Ingi Friðfinnsson“ og „Lárus Ingi Friðfinns Bjarnason“) birtast sem tillögur. <B>Tengja</B> skráir rithátinn á einstaklinginn og þá birtast viðurkenningar og met á spjaldinu og í ferlinum.</li>
             <li>Stjórnendur skrá <B>kennitölu</B> á spjaldi einstaklings. Þá tengjast skráningar á héraðsmót, önnur mót og héraðsþing með sömu kennitölu spjaldinu og fæðingardagur reiknast úr henni. Ef kennitalan er þegar á öðrum einstaklingi býðst að sameina þá. HSK met tengjast eftir nafni keppandans.</li>
-            <li>Viðurkenningar (t.d. gullmerki) eru skráðar á spjaldi einstaklings. <B>Afmæli og viðurkenningar</B> sýnir stórafmæli næstu 90 daga og allar viðurkenningar. <B>Ferill</B> neðst á spjaldinu sýnir hlutverk, mót, héraðsþing og viðurkenningar í tímaröð.</li>
+            <li>Viðurkenningar (t.d. gullmerki) eru skráðar á spjaldi einstaklings. <B>Afmæli og viðurkenningar</B> sýnir stórafmæli næstu 90 daga og allar viðurkenningar. Viðurkenningarnar birtast líka í töflu í kaflanum Heiðursviðurkenningar HSK á vefnum. <B>Ferill</B> neðst á spjaldinu sýnir hlutverk, mót, héraðsþing og viðurkenningar í tímaröð.</li>
             <li>Smelltu á nafn til að sjá núverandi og fyrri hlutverk og breyta upplýsingum. Breyting sem þú gerir þar heldur sér.</li>
             <li>Kennitölur eru dulkóðaðar og aðeins stjórnendur sjá þær.</li>
           </ul>
