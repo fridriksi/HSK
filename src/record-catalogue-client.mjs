@@ -14,9 +14,9 @@ if (catalogue) {
   const onlyCurrent = controls.elements.namedItem('gildandi');
   let current = new Set();
   const body = catalogue.querySelector('tbody');
-  const summary = catalogue.querySelector('[data-record-count]');
-  const prev = catalogue.querySelector('[data-record-prev]');
-  const next = catalogue.querySelector('[data-record-next]');
+  const summaries = Array.from(catalogue.querySelectorAll('[data-record-count]'));
+  const prevs = Array.from(catalogue.querySelectorAll('[data-record-prev]'));
+  const nexts = Array.from(catalogue.querySelectorAll('[data-record-next]'));
   const sortButtons = Array.from(catalogue.querySelectorAll('[data-record-sort]'));
   const icelandic = new Intl.Collator('is', { numeric: true });
   let records;
@@ -101,9 +101,10 @@ if (catalogue) {
       cell(tr, 'Engin met fundust með þessari leit.').colSpan = 7;
       body.append(tr);
     }
-    summary.textContent = activeRows.length ? `${formatRecordCount(start + 1)}–${formatRecordCount(end)} af ${formatRecordCount(activeRows.length)} metum` : '0 met';
-    prev.disabled = page === 0;
-    next.disabled = end >= activeRows.length;
+    const text = activeRows.length ? `${formatRecordCount(start + 1)}–${formatRecordCount(end)} af ${formatRecordCount(activeRows.length)} metum` : '0 met';
+    for (const summary of summaries) summary.textContent = text;
+    for (const prev of prevs) prev.disabled = page === 0;
+    for (const next of nexts) next.disabled = end >= activeRows.length;
     for (const button of sortButtons) {
       const th = button.closest('th');
       if (button.dataset.recordSort === sort) th.setAttribute('aria-sort', order === 'asc' ? 'ascending' : 'descending');
@@ -139,15 +140,18 @@ if (catalogue) {
     sort = column;
     filter();
   });
-  const turn = (by) => {
+  // Neðri hnapparnir færa lesandann efst í töfluna svo nýja síðan byrji þar
+  const turn = (by, i) => {
     page += by;
     render();
-    catalogue.querySelector('.record-table-scroll').scrollIntoView({ block: 'nearest' });
-    if (by > 0 && next.disabled) prev.focus({ preventScroll: true });
-    if (by < 0 && prev.disabled) next.focus({ preventScroll: true });
+    const top = summaries[0].closest('.record-catalogue-pages');
+    if (i > 0) top.scrollIntoView({ block: 'start' });
+    else catalogue.querySelector('.record-table-scroll').scrollIntoView({ block: 'nearest' });
+    if (by > 0 && nexts[i].disabled) prevs[i].focus({ preventScroll: true });
+    if (by < 0 && prevs[i].disabled) nexts[i].focus({ preventScroll: true });
   };
-  prev.addEventListener('click', () => turn(-1));
-  next.addEventListener('click', () => turn(1));
+  prevs.forEach((button, i) => button.addEventListener('click', () => turn(-1, i)));
+  nexts.forEach((button, i) => button.addEventListener('click', () => turn(1, i)));
 
   fetch(catalogue.dataset.recordCatalogue).then((res) => {
     if (!res.ok) throw new Error('Metaskrá fannst ekki');
@@ -171,5 +175,5 @@ if (catalogue) {
     controls.querySelector('fieldset').disabled = false;
     for (const button of sortButtons) button.disabled = false;
     filter();
-  }).catch(() => { summary.textContent = 'Ekki tókst að sækja síur og fleiri met. Endurhladdu síðuna til að reyna aftur.'; });
+  }).catch(() => { summaries[0].textContent = 'Ekki tókst að sækja síur og fleiri met. Endurhladdu síðuna til að reyna aftur.'; });
 }

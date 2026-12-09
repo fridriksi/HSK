@@ -36,6 +36,10 @@ export function RecordCatalogue({ rows, admin = false, hidden = new Set<string>(
         </tr>)}</tbody>
       </table>
     </div>
+    <div class="record-catalogue-pages record-catalogue-pages-end">
+      <p data-record-count aria-hidden="true">{rows.length ? `1–${Math.min(CATALOGUE_PAGE_SIZE, rows.length)} af ${formatRecordCount(rows.length)} metum` : '0 met'}</p>
+      <div><button type="button" class="btn ghost small" data-record-prev disabled>Fyrri síða</button> <button type="button" class="btn ghost small" data-record-next disabled>Næsta síða</button></div>
+    </div>
     <script type="module" src={asset('/js/record-catalogue.js')}></script>
   </section>;
 }

@@ -504,7 +504,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 
 .record-catalogue { margin-bottom: 32px; }
 .record-catalogue-form fieldset { padding: 0; margin: 0; border: 0; }
-.record-catalogue-pages { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-block: 16px 8px; }
+.record-catalogue-pages { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-block: 16px 8px; scroll-margin-top: 112px; }
 .record-catalogue-pages p { margin: 0; color: var(--muted); }
 .record-catalogue-pages button:disabled { opacity: .45; cursor: default; }
 .record-catalogue td:nth-child(5) { white-space: nowrap; }
