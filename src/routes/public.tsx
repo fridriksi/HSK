@@ -572,6 +572,26 @@ app.get('/urslit/:id{[0-9]+}', async (c) => {
 const DOC_CATS: Record<string, string> = { fundargerd: 'Fundargerð', arsskyrsla: 'Ársskýrsla', arsreikningur: 'Ársreikningur', log: 'Lög og reglugerðir', eydublad: 'Eyðublað', aaetlun: 'Stefna eða áætlun', met: 'Metaskrá', annad: 'Skjal' };
 const fileKind = (f: string) => /\.pdf$/i.test(f) ? 'PDF' : /\.docx?$/i.test(f) ? 'Word' : /\.xlsx?$/i.test(f) ? 'Excel' : 'skjal';
 
+// Gluggi sem skjöl opnast í (public/js/site.js): fundargerðir og þingskjöl
+const DocDialog = () => (
+  <dialog class="doc-dialog" data-doc-dialog aria-labelledby="doc-dialog-title">
+    <div class="doc-dialog-head">
+      <h2 id="doc-dialog-title" data-doc-dialog-title></h2>
+      <a class="btn ghost small" href="#" target="_blank" data-doc-dialog-page>Opna sem síðu</a>
+      <button type="button" class="btn ghost small" data-doc-dialog-close aria-label="Loka"><Icon name="close" /></button>
+    </div>
+    <div class="doc-dialog-body" data-doc-dialog-body tabindex={-1}></div>
+  </dialog>
+);
+
+// Tengill á skjal: texti opnast í glugganum, PDF í glugga vafrans (nema í síma), annað er sótt
+const DocLink = ({ page, file, title, icon }: { page: string | null; file: string; title: string; icon?: boolean }) => {
+  const ic = icon ? <Icon name="file" /> : null;
+  if (page) return <a href={page} data-doc-open={page + '?brot=1'} data-doc-title={title}>{ic}{title}</a>;
+  if (/\.pdf$/i.test(file)) return <a href={file} data-doc-pdf={file} data-doc-title={title}>{ic}{title}</a>;
+  return <a href={file}>{ic}{title}</a>;
+};
+
 app.get('/skjal/:id{[0-9]+}', async (c) => {
   const d = await one<{ id: number; title: string; category: string; date: string; file: string; body: string; content: string }>(c.env.DB,
     'SELECT id, title, category, date, file, body, content FROM documents WHERE id = ?', c.req.param('id'));
@@ -595,6 +615,32 @@ app.get('/skjal/:id{[0-9]+}', async (c) => {
       </div>
     </article>
   ), { description: `${DOC_CATS[d.category] ?? 'Skjal'}: ${d.title}, ${dateLong(d.date)}` });
+});
+
+// Þingskjal af héraðsþingi: texti Word- og Excel-skjala, birtur í glugga eða sem síða
+app.get('/thingskjal/:id{[0-9]+}', async (c) => {
+  const d = await one<{ id: number; title: string; file: string; content: string; atitle: string; slug: string; date: string | null; status: string }>(c.env.DB,
+    'SELECT d.id, d.title, d.file, d.content, a.title AS atitle, a.slug, a.date, a.status FROM assembly_docs d JOIN assemblies a ON a.id = d.assembly_id WHERE d.id = ?', c.req.param('id'));
+  if (!d || d.status !== 'published') return notFound(c);
+  if (!d.content) return c.redirect(d.file, 302);
+  const download = <a class="btn ghost" href={d.file} download><Icon name="download" />Sækja frumskjal ({fileKind(d.file)})</a>;
+  if (c.req.query('brot') === '1') {
+    c.header('Cache-Control', 'no-store');
+    return c.html((<div class="doc-view"><Prose html={d.content} /><p class="doc-actions">{download}</p></div>).toString());
+  }
+  const list = await modulePage(c.env.DB, 'assemblies', { title: 'Héraðsþing', path: '/um-hsk/heradsthing' });
+  return render(c, d.title, (
+    <article class="article">
+      <PageHead title={d.title} crumbs={[{ title: list.title, path: list.path }]} kicker={d.atitle} />
+      <div class="wrap article-body reading">
+        {d.date && <p class="meta">{dateLong(d.date)}</p>}
+        <div class="doc-view table-wrap"><Prose html={d.content} /></div>
+        <p class="doc-actions">{download}</p>
+        <ShareBar url={new URL('/thingskjal/' + d.id, c.req.url).href} title={d.title} />
+        <p class="back-row"><a class="back-link" href={list.path + '#' + d.slug}><Icon name="chevronLeft" />Öll þinggögn</a></p>
+      </div>
+    </article>
+  ), { description: `${d.atitle}: ${d.title}` });
 });
 
 // ---------- Keppendur: öll úrslit eins keppanda ----------
@@ -1380,7 +1426,7 @@ app.get('/*', async (c) => {
       // Héraðsþing úr vefumsjón (Héraðsþing): nýjasta þingið opið efst, eldri þing í felligluggum
       const list = await all<{ id: number; slug: string; title: string; date: string | null; location: string; intro: string }>(c.env.DB,
         "SELECT id, slug, title, date, location, intro FROM assemblies WHERE status = 'published' ORDER BY date DESC, id DESC");
-      const docs = await all<{ assembly_id: number; title: string; file: string }>(c.env.DB, 'SELECT assembly_id, title, file FROM assembly_docs ORDER BY sort, id');
+      const docs = await all<{ id: number; assembly_id: number; title: string; file: string; has_content: number }>(c.env.DB, "SELECT id, assembly_id, title, file, content <> '' AS has_content FROM assembly_docs ORDER BY sort, id");
       const body = (a: (typeof list)[number]) => {
         const mine = docs.filter((d) => d.assembly_id === a.id);
         return (
@@ -1388,7 +1434,7 @@ app.get('/*', async (c) => {
             {a.date && <p class="muted">{dateLong(a.date)}{a.location && ` · ${a.location}`}</p>}
             {a.intro && <Prose html={a.intro} />}
             {mine.length > 0
-              ? <div class="prose"><ul class="link-list">{mine.map((d) => <li><a href={d.file}>{d.title}</a></li>)}</ul></div>
+              ? <div class="prose"><ul class="link-list">{mine.map((d) => <li><DocLink page={d.has_content ? '/thingskjal/' + d.id : null} file={d.file} title={d.title} /></li>)}</ul></div>
               : <p class="muted">Þinggögn verða birt hér.</p>}
           </>
         );
@@ -1399,6 +1445,7 @@ app.get('/*', async (c) => {
           <section class="merged" id={latest.slug}><h2>{latest.title}</h2>{body(latest)}</section>
           {older.length > 0 && <h2 class="older-h">Eldri þing</h2>}
           <div class="accordion">{older.map((a) => <details class="acc" id={a.slug}><summary>{a.title}<Icon name="chevronDown" /></summary><div class="acc-body">{body(a)}</div></details>)}</div>
+          <DocDialog />
         </>
       ) : null;
       break;
@@ -1544,11 +1591,7 @@ app.get('/*', async (c) => {
                       {d.file || d.has_content ? (
                         // Texti skjalsins opnast í glugga á síðunni; PDF opnast í glugga vafrans. Frumskjalið má sækja.
                         <div class="doc-main">
-                          {d.has_content
-                            ? <a href={'/skjal/' + d.id} data-doc-open={'/skjal/' + d.id + '?brot=1'} data-doc-title={d.title}><Icon name="file" />{d.title}</a>
-                            : /\.pdf$/i.test(d.file)
-                              ? <a href={d.file} data-doc-pdf={d.file} data-doc-title={d.title}><Icon name="file" />{d.title}</a>
-                              : <a href={d.file}><Icon name="file" />{d.title}</a>}
+                          <DocLink page={d.has_content ? '/skjal/' + d.id : null} file={d.file} title={d.title} icon />
                           {d.body && <div class="doc-desc"><Prose html={d.body} /></div>}
                         </div>
                       ) : <details><summary>{d.title}</summary><Prose html={d.body} /></details>}
@@ -1559,14 +1602,7 @@ app.get('/*', async (c) => {
               </section>
             ))}
           </div>
-          <dialog class="doc-dialog" data-doc-dialog aria-labelledby="doc-dialog-title">
-            <div class="doc-dialog-head">
-              <h2 id="doc-dialog-title" data-doc-dialog-title></h2>
-              <a class="btn ghost small" href="#" target="_blank" data-doc-dialog-page>Opna sem síðu</a>
-              <button type="button" class="btn ghost small" data-doc-dialog-close aria-label="Loka"><Icon name="close" /></button>
-            </div>
-            <div class="doc-dialog-body" data-doc-dialog-body tabindex={-1}></div>
-          </dialog>
+          <DocDialog />
         </>
       );
       break;

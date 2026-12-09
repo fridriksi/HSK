@@ -1245,8 +1245,25 @@ async function saveAssembly(c: Context<AppEnv>, id: number | null) {
     const slug = await uniqueSlug(db, 'assemblies', title);
     id = Number((await run(db, 'INSERT INTO assemblies (slug, title, date, location, intro, status) VALUES (?, ?, ?, ?, ?, ?)', slug, title, date, a.location, a.intro, a.status)).meta.last_row_id);
   }
-  await run(db, 'DELETE FROM assembly_docs WHERE assembly_id = ?', id);
-  for (const [i, d] of docs.entries()) await run(db, 'INSERT INTO assembly_docs (assembly_id, title, file, sort) VALUES (?, ?, ?, ?)', id, d.title, d.file, i * 10);
+  // Skjöl haldast með sama númeri (slóðin /thingskjal/:id) og texta; ný Word-skjöl eru breytt í texta
+  const before = await all<{ id: number; file: string; content: string }>(db, 'SELECT id, file, content FROM assembly_docs WHERE assembly_id = ?', id);
+  const kept = new Set<number>();
+  for (const [i, d] of docs.entries()) {
+    const old = before.find((b) => b.file === d.file && !kept.has(b.id));
+    if (old) {
+      kept.add(old.id);
+      await run(db, 'UPDATE assembly_docs SET title = ?, sort = ? WHERE id = ?', d.title, i * 10, old.id);
+      continue;
+    }
+    let content = '';
+    if (/\.docx$/i.test(d.file) && d.file.startsWith('/media/')) {
+      const obj = await c.env.MEDIA.get(decodeURIComponent(d.file.slice('/media/'.length)));
+      const html = obj ? await docxToHtml(await obj.arrayBuffer()) : '';
+      if (html) content = sanitizeHtml(html);
+    }
+    await run(db, 'INSERT INTO assembly_docs (assembly_id, title, file, sort, content) VALUES (?, ?, ?, ?, ?)', id, d.title, d.file, i * 10, content);
+  }
+  for (const b of before) if (!kept.has(b.id)) await run(db, 'DELETE FROM assembly_docs WHERE id = ?', b.id);
   await logRevision(db, 'assemblies', id, c.get('user')!.id, 'update', { ...a, docs });
   return c.redirect(`/stjorn/heradsthing/${id}?m=vistad`);
 }
