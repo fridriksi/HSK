@@ -71,6 +71,17 @@
                 if (!hit && other) other.value = ct.title;
                 js.dispatchEvent(new Event('change', { bubbles: true }));
               } else if (!js) put('job_title', ct.title);
+              if (pid) pid.value = p.kind === 'person' ? String(p.id) : '';
+              // Stjórnir, nefndir og ráð úr einstaklingaskrá sýnd á forminu
+              const rf = f.querySelector('[data-person-roles]');
+              if (rf) {
+                const list = rf.querySelector('[data-role-list]'), empty = rf.querySelector('[data-role-empty]'), link = rf.querySelector('[data-role-link]');
+                const roles = p.kind === 'person' ? (ct.roles || []) : [];
+                list.innerHTML = roles.map((r) => `<li>${esc(r)}</li>`).join('');
+                if (empty) empty.hidden = roles.length > 0;
+                if (link) { link.hidden = p.kind !== 'person'; link.href = `/stjorn/einstaklingar/${p.id}`; }
+                rf.hidden = p.kind !== 'person';
+              }
               const cs = f.querySelector('select[name=club_id]');
               if (cs && ct.club_id && !cs.value && [...cs.options].some((o) => o.value === String(ct.club_id))) { cs.value = String(ct.club_id); cs.dispatchEvent(new Event('change', { bubbles: true })); }
               if (!picked) { picked = document.createElement('p'); picked.className = 'help'; scope.appendChild(picked); }

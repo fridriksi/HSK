@@ -2429,6 +2429,7 @@ app.get('/notendur/leit.json', async (c) => {
     `SELECT p.id, p.name, p.email, p.phone, p.club_id, cl.name AS club, p.birth_date,
        (SELECT pr.role FROM person_roles pr WHERE pr.person_id = p.id AND pr.current = 1 AND pr.role <> '' ORDER BY pr.committee_id IS NULL, pr.id LIMIT 1) AS title
      FROM persons p LEFT JOIN clubs cl ON cl.id = p.club_id WHERE ${match('p.name')} ORDER BY p.name LIMIT 10`, ...args);
+  const pRoles = await currentRoles(c.env.DB, persons.map((p) => p.id));
   const contacts = await all<Hit & { kind: string }>(c.env.DB,
     `SELECT t.id, t.name, t.email, t.phone, t.club_id, cl.name AS club, t.kind, NULL AS title
      FROM contacts t LEFT JOIN clubs cl ON cl.id = t.club_id
@@ -2437,7 +2438,7 @@ app.get('/notendur/leit.json', async (c) => {
   return c.json([
     ...persons.map((p) => ({ id: p.id, kind: 'person', similar: false, name: p.name,
       info: [p.birth_date ? `f. ${dmyKt(p.birth_date)}` : '', p.club ?? '', p.email].filter(Boolean).join(' · '),
-      contact: { email: p.email, phone: p.phone, club_id: p.club_id, title: p.title } })),
+      contact: { email: p.email, phone: p.phone, club_id: p.club_id, title: p.title, roles: (pRoles.get(p.id) ?? []).map(userRoleText) } })),
     ...contacts.map((t) => ({ id: t.id, kind: 'tengilidur', similar: false, name: t.name,
       info: [t.club ?? 'HSK', t.email].filter(Boolean).join(' · '),
       contact: { email: t.email, phone: t.phone, club_id: t.club_id, title: titleOf[t.kind] ?? null } })),
@@ -3098,6 +3099,34 @@ function adminOnly(c: Context<AppEnv>) {
 
 // Titlar sem stungið er upp á (hægt að skrifa annað)
 const JOB_TITLES = ['Formaður', 'Varaformaður', 'Gjaldkeri', 'Ritari', 'Meðstjórnandi', 'Framkvæmdastjóri', 'Starfsmaður', 'Þjálfari'];
+/** Einstaklingur notanda: tengdur beint eða fundinn eftir netfangi í einstaklingaskrá */
+const USER_PERSON = "coalesce(u.person_id, (SELECT p.id FROM persons p WHERE p.email <> '' AND lower(p.email) = lower(u.email) LIMIT 1))";
+type CurrentRole = { person_id: number; org: string; role: string; committee_id: number | null; club_id: number | null };
+/** Núverandi hlutverk (stjórnir, nefndir og ráð HSK fyrst, svo félög) fyrir einstaklinga */
+async function currentRoles(db: D1Database, personIds: number[]): Promise<Map<number, CurrentRole[]>> {
+  const ids = [...new Set(personIds.filter(Boolean))];
+  const out = new Map<number, CurrentRole[]>();
+  if (!ids.length) return out;
+  const rows = await all<CurrentRole>(db, `SELECT person_id, org, role, committee_id, club_id FROM person_roles WHERE current = 1 AND person_id IN (${ids.map(() => '?').join(',')})
+    ORDER BY committee_id IS NULL, CASE WHEN org LIKE 'Stjórn HSK%' THEN 0 WHEN org LIKE 'Framkvæmdastjórn%' THEN 1 ELSE 2 END, org`, ...ids);
+  for (const r of rows) {
+    const list = out.get(r.person_id) ?? [];
+    if (!list.some((x) => x.org === r.org && x.role === r.role)) list.push(r);
+    out.set(r.person_id, list);
+  }
+  return out;
+}
+const userRoleText = (r: CurrentRole) => r.role ? `${r.role}, ${r.org}` : r.org;
+/** Stjórnir, nefndir og ráð úr einstaklingaskrá: aðeins til sýnis, breytt í einstaklingaskrá */
+const PersonRolesField = ({ personId, roles }: { personId: number | null; roles: CurrentRole[] }) => (
+  <div class="field wide" data-person-roles hidden={!roles.length && !personId}>
+    <span class="field-label">Stjórn, nefndir og ráð</span>
+    <ul class="role-list" data-role-list>{roles.map((r) => <li>{userRoleText(r)}</li>)}</ul>
+    {!roles.length && <p class="muted small" data-role-empty>Ekki í stjórn, nefnd eða ráði samkvæmt einstaklingaskrá.</p>}
+    <small class="help">Úr einstaklingaskrá. {personId ? <a href={`/stjorn/einstaklingar/${personId}`} data-role-link>Opna í einstaklingaskrá</a> : <a href="#" data-role-link hidden>Opna í einstaklingaskrá</a>}. Hlutverkum er breytt þar.</small>
+  </div>
+);
+
 const JOB_OTHER = 'Annað';
 /** Titill notanda: fellilisti eins og aðrir, „Annað …“ opnar textareit fyrir eigið heiti (t.d. Ljósmyndari) */
 const JobTitleField = ({ value }: { value?: string | null }) => {
@@ -3128,8 +3157,8 @@ const USER_ERRORS: Record<string, string> = {
   lykilord: 'Settu lykilorð, því tölvupóstur er ekki tengdur og notandinn fær því ekki boðspóst.',
   club: 'Veldu félag fyrir félagsaðgang.',
 };
-type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number; phone: string; access_role_id: number | null; role_name: string | null; expires_at: string | null };
-const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password, u.phone, u.access_role_id, ar.name AS role_name, u.expires_at FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id LEFT JOIN access_roles ar ON ar.id = u.access_role_id AND u.role = 'editor'";
+type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number; phone: string; access_role_id: number | null; role_name: string | null; expires_at: string | null; person_id: number | null };
+const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password, u.phone, u.access_role_id, ar.name AS role_name, u.expires_at, " + USER_PERSON + " AS person_id FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id LEFT JOIN access_roles ar ON ar.id = u.access_role_id AND u.role = 'editor'";
 type AccessRole = { id: number; name: string; areas: string; users: number };
 const accessRoles = (db: D1Database) => all<AccessRole>(db, "SELECT r.id, r.name, r.areas, (SELECT count(*) FROM users u WHERE u.access_role_id = r.id AND u.role = 'editor' AND u.active = 1) AS users FROM access_roles r ORDER BY r.name");
 /** Gildi í „Aðgangur“: admin, editor, club eða r:<id> fyrir hlutverk (ritstjóri sem sér aðeins svæði hlutverksins) */
@@ -3183,6 +3212,7 @@ const clubToggle = raw(`<script>(()=>{const r=document.getElementById('role'),f=
 app.get('/notendur', async (c) => {
   const deny = adminOnly(c); if (deny) return deny;
   const users = await all<StaffRow>(c.env.DB, STAFF_SQL + ' ORDER BY u.active DESC, u.role, u.name, u.email');
+  const userRoles = await currentRoles(c.env.DB, users.map((u) => u.person_id ?? 0));
   const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
   const roles = await accessRoles(c.env.DB);
   const mail = mailReady(c.env);
@@ -3195,12 +3225,13 @@ app.get('/notendur', async (c) => {
       <section class="panel">
         <h2>Nýr notandi</h2>
         <form method="post" action="/stjorn/notendur/nytt" class="form-grid">
-          <div class="field name-lookup"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} autocomplete="off" data-psearch data-pfill /><small class="help">Byrjaðu að skrifa nafn til að sækja netfang, síma og félag úr einstaklingaskrá.</small></div>
+          <div class="field name-lookup"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} autocomplete="off" data-psearch data-pfill /><input type="hidden" name="person_id" value={v('person_id')} data-person-id /><small class="help">Byrjaðu að skrifa nafn til að sækja netfang, síma og félag úr einstaklingaskrá.</small></div>
           <div class="field"><label for="email">Netfang</label><input id="email" name="email" type="email" required value={v('email')} /></div>
           <div class="field"><label for="phone">Símanúmer</label><input id="phone" name="phone" type="tel" autocomplete="tel" value={v('phone')} placeholder="T.d. 899 1234" /></div>
           <JobTitleField value={v('job_title')} />
           <div class="field"><label for="role">Aðgangur</label><AccessSelect roles={roles} value={v('role') || 'club'} /></div>
           <ClubField clubs={clubs} value={v('club_id') ? Number(v('club_id')) : null} />
+          <PersonRolesField personId={null} roles={[]} />
           <ExpiryField value={v('expires_at')} />
           {mail
             ? <div class="field wide"><label class="check"><input type="checkbox" name="send" value="1" checked /> Senda boð í tölvupósti</label><small class="help">Notandinn fær tengil til að skrá sig inn. Eftir það skráir hann sig inn með netfanginu (tengill í pósti eða Google) og getur sett sér lykilorð sjálfur.</small></div>
@@ -3229,7 +3260,7 @@ app.get('/notendur', async (c) => {
           const gone = !!u.expires_at && u.expires_at < today;
           return (
           <tr class={u.active && !gone ? '' : 'inactive'}>
-            <td><a href={`/stjorn/notendur/${u.id}`}><strong>{u.name || u.email}</strong></a>{u.job_title && <span class="muted"> · {u.job_title}</span>}<div class="muted small">{u.email}{u.phone && <> · <a href={`tel:${u.phone.replace(/\s/g, '')}`}>{u.phone}</a></>}</div></td>
+            <td><a href={`/stjorn/notendur/${u.id}`}><strong>{u.name || u.email}</strong></a>{u.job_title && <span class="muted"> · {u.job_title}</span>}{(() => { const rs = (u.person_id && userRoles.get(u.person_id)) || []; return rs.length > 0 && <div class="muted small">{rs.slice(0, 2).map(userRoleText).join(' · ')}{rs.length > 2 && ` · og ${rs.length - 2} í viðbót`}</div>; })()}<div class="muted small">{u.email}{u.phone && <> · <a href={`tel:${u.phone.replace(/\s/g, '')}`}>{u.phone}</a></>}</div></td>
             <td>{!u.active ? <span class="muted">Lokaður</span> : <>{u.role_name ?? USER_ROLES[u.role] ?? u.role}{u.role === 'club' && u.club && <div class="muted small">{u.club}</div>}
               {u.expires_at && <div class={gone ? 'small err-text' : 'muted small'}>{gone ? 'Rann út' : 'Gildir til'} {dateLong(u.expires_at)}</div>}</>}</td>
             <td>{u.has_password ? 'Sett' : <span class="muted">Ekki sett</span>}</td>
@@ -3321,13 +3352,15 @@ app.post('/notendur/nytt', async (c) => {
   const { role, roleId } = await readAccess(c.env.DB, String(f.get('role') || ''));
   const clubId = role === 'club' && f.get('club_id') ? parseInt(String(f.get('club_id')), 10) || null : null;
   const expires = readExpiry(f);
-  const back = (villa: string) => c.redirect('/stjorn/notendur?' + new URLSearchParams({ villa, email, name, phone, job_title: jobTitle, role: roleId ? `r:${roleId}` : role, club_id: clubId ? String(clubId) : '', expires_at: expires ?? '' }) + '#email');
+  const back = (villa: string) => c.redirect('/stjorn/notendur?' + new URLSearchParams({ villa, email, name, phone, person_id: String(f.get('person_id') || ''), job_title: jobTitle, role: roleId ? `r:${roleId}` : role, club_id: clubId ? String(clubId) : '', expires_at: expires ?? '' }) + '#email');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return back('netfang');
   if (role === 'club' && !clubId) return back('club');
   if (await one(c.env.DB, 'SELECT id FROM users WHERE email = ?', email)) return back('til');
   const send = !!f.get('send') && mailReady(c.env);
-  const ins = await run(c.env.DB, 'INSERT INTO users (email, name, phone, job_title, role, club_id, access_role_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    email, name, phone, jobTitle, role, clubId, roleId, expires);
+  const personId = Number(f.get('person_id')) || null;
+  const person = personId ? await one<{ id: number }>(c.env.DB, 'SELECT id FROM persons WHERE id = ?', personId) : null;
+  const ins = await run(c.env.DB, 'INSERT INTO users (email, name, phone, job_title, role, club_id, access_role_id, expires_at, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    email, name, phone, jobTitle, role, clubId, roleId, expires, person?.id ?? null);
   // Nýlegar breytingar á yfirliti: stofnun notanda (aldrei lykilorð í sögunni)
   await logRevision(c.env.DB, 'users', Number(ins.meta.last_row_id), (c.get('realUser') ?? c.get('user'))!.id, 'create',
     { name: name || email, email, role, club_id: clubId, job_title: jobTitle, access_role_id: roleId, expires_at: expires });
@@ -3348,6 +3381,7 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
   const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
   const roles = await accessRoles(c.env.DB);
   const self = u.id === c.get('user')!.id;
+  const myRoles = u.person_id ? (await currentRoles(c.env.DB, [u.person_id])).get(u.person_id) ?? [] : [];
   return page(c, u.name || u.email, 'notendur', (
     <>
       <p><a class="back" href="/stjorn/notendur"><Icon name="chevronLeft" />Allir notendur</a></p>
@@ -3364,6 +3398,7 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
           <div class="field"><label for="active">Staða</label>
             <select id="active" name="active" disabled={self}><option value="1" selected={!!u.active}>Virkur</option><option value="0" selected={!u.active}>Lokaður (getur ekki skráð sig inn)</option></select></div>
           <ClubField clubs={clubs} value={u.club_id} />
+          {u.person_id && <PersonRolesField personId={u.person_id} roles={myRoles} />}
           {!self && <ExpiryField value={u.expires_at} />}
           <div class="field wide"><h2 class="sub-h">Lykilorð</h2></div>
           <PasswordFields />

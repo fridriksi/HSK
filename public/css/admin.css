@@ -1223,3 +1223,8 @@ form[data-table-import] [hidden] { display: none; }
 .confirm-dlg .cd-msg { margin: 0 0 20px; font-size: var(--fs-body); overflow-wrap: anywhere; }
 .confirm-dlg .form-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
 @media (max-width: 520px) { .confirm-dlg .form-actions .btn { flex: 1 1 100%; min-height: 40px; } }
+
+/* Stjórnir, nefndir og ráð notanda úr einstaklingaskrá */
+.role-list { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.role-list:empty { display: none; }
+[data-person-roles][hidden] { display: none; }
