@@ -210,7 +210,7 @@ export const contentTypes: ContentType[] = [
       { name: 'tiktok', label: 'TikTok', type: 'url' },
       { name: 'youtube', label: 'YouTube', type: 'url' },
       { name: 'board', label: 'Stjórnarmenn', type: 'board', wide: true, section: 'Stjórn félagsins', sectionHelp: 'Einn í hverri línu. Birtist á síðu félagsins, raðað eftir stöðu.' },
-      { name: 'board_date', label: 'Stjórn kjörin', type: 'date', help: 'Dagsetning aðalfundar þar sem stjórnin var kjörin. Uppfærðu hana eftir hvern aðalfund, líka ef stjórnin er óbreytt. Hún verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna í Einstaklingaskrá.' },
+      { name: 'board_date', label: 'Aðalfundur', type: 'date', help: 'Dagsetning aðalfundar þar sem stjórnin var kjörin. Sama dagsetning og „Aðalfundur haldinn“ í Skilum og uppfærist með henni. Hún verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna í Einstaklingaskrá.' },
       { name: 'description', label: 'Um félagið', type: 'richtext', wide: true, section: 'Um félagið', sectionHelp: 'Frjáls texti um félagið, t.d. saga, starfsemi og æfingar.' },
     ],
     listColumns: [{ field: 'name', label: 'Félag' }, { field: 'sports', label: 'Greinar' }, { field: 'updated_at', label: 'Uppfært', format: 'datetime' }],

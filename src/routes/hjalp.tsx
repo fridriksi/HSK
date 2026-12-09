@@ -435,7 +435,7 @@ const GROUPS: Group[] = [
             <li>Fólk í stjórnum og nefndum kemur sjálfkrafa þegar nefnd eða félag er vistað.</li>
             <li>Þegar einhver er tekinn úr stjórn eða nefnd og annar settur í staðinn verður hlutverk þess sem hætti <B>Óvirkt</B> og sá nýi fær það sem <B>Virkt</B>. Sagan heldur sér: hún sést undir <B>Fyrri hlutverk</B> á spjaldi einstaklingsins og sem <B>Fyrri stjórnarmenn</B> á síðu félagsins eða nefndarinnar.</li>
             <li>Veldu <B>Staða: Fyrri hlutverk</B> og félag til að sjá alla sem hafa verið í stjórn þess.</li>
-            <li>Skráðu dagsetningu aðalfundar í <B>Stjórn kjörin</B> (hjá félagi) eða <B>Skipuð</B> (hjá nefnd) þegar stjórnin er uppfærð. Hún verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna. <B>Staða stjórna</B> sýnir hvaða félög hafa ekki skráð aðalfund síðustu 13 mánuði, og félögin fá áminningu á yfirlitinu.</li>
+            <li>Félög skrá aðalfund í <B>Skil</B> (eða í reitinn <B>Aðalfundur</B> hjá félaginu, sem er sama dagsetning) og nefndir í <B>Skipuð</B>. Hún verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna. Staða stjórna er á síðunni <B>Skil félaga</B>: stjórn er <B>Uppfærð</B> þegar félagið hefur farið yfir hana eftir aðalfund síðustu 13 mánuði, og félögin fá áminningu á yfirlitinu.</li>
             <li><B>Tvítekningar</B> sýnir fólk sem gæti verið skráð tvisvar. Veldu hvorn á að halda og smelltu á <B>Sameina</B>; hinn ritháttur nafnsins tengist áfram sama einstaklingi. <B>Ekki sami</B> fjarlægir parið af listanum.</li>
             <li><B>Saga og met</B> ber nöfn úr sögu HSK (heiðursviðurkenningar, íþróttamenn, matmenn o.fl.) og HSK metum saman við einstaklingaskrána. Nöfn sem passa nákvæmlega tengjast sjálfkrafa; nöfn sem eru skrifuð öðruvísi (t.d. „Lárus Ingi Friðfinnsson“ og „Lárus Ingi Friðfinns Bjarnason“) birtast sem tillögur. <B>Tengja</B> skráir rithátinn á einstaklinginn og þá birtast viðurkenningar og met á spjaldinu og í ferlinum.</li>
             <li>Stjórnendur skrá <B>kennitölu</B> á spjaldi einstaklings. Þá tengjast skráningar á héraðsmót, önnur mót og héraðsþing með sömu kennitölu spjaldinu og fæðingardagur reiknast úr henni. Ef kennitalan er þegar á öðrum einstaklingi býðst að sameina þá. HSK met tengjast eftir nafni keppandans.</li>
@@ -459,13 +459,15 @@ const GROUPS: Group[] = [
       },
       {
         id: 'skil', title: 'Skil félaga', summary: 'Aðalfundur, starfsskýrsla, ársreikningur og félagatal.', who: 'all', area: 'skil',
-        keywords: 'skil félaga ársreikningur starfsskýrsla aðalfundur félagsmenn skattur',
+        keywords: 'skil félaga ársreikningur starfsskýrsla aðalfundur félagsmenn skattur staða stjórna stjórn uppfærð',
         body: () => <>
           <ol>
             <li>Félög opna <B>Mitt félag</B> og flipann <B>Skil</B>. Starfsfólk HSK sér yfirlit allra félaga í <B>Skil félaga</B>.</li>
             <li>Fylltu út <B>Aðalfundur haldinn</B>, hakaðu við <B>Starfsskýrsla</B>, hlaððu upp <B>Ársreikningur</B> og skráðu <B>Félagsmenn alls</B>.</li>
             <li>Fjöldi þingfulltrúa og skattur reiknast sjálfkrafa. Smelltu á <B>Vista skil</B>.</li>
+            <li>Eftir aðalfund: smelltu á <B>Uppfæra stjórn</B>, farðu yfir stjórnarmenn og vistaðu, líka ef stjórnin er óbreytt. Þá verður stjórnin <B>Uppfærð</B> í skilunum.</li>
           </ol>
+          <p>Yfirlitið <B>Skil félaga</B> sýnir líka stöðu stjórna (síuna <B>Stjórn ekki uppfærð</B>) og hvenær nefndir HSK voru skipaðar.</p>
           <p>Þegar starfsfólk hefur hakað við <B>Tölur staðfestar</B> getur félagið ekki breytt tölunum lengur.</p>
         </>,
       },

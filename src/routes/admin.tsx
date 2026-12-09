@@ -390,8 +390,8 @@ app.get('/', async (c) => {
             {boardDue && (
               <section class="panel attention">
                 <h2>Uppfærið stjórn félagsins</h2>
-                <p>{boardDue === 'vantar' ? 'Dagsetning aðalfundar hefur ekki verið skráð.' : 'Meira en ár er liðið frá skráðum aðalfundi.'} Farið yfir stjórnina eftir aðalfund og skráið dagsetninguna í reitinn <strong>Stjórn kjörin</strong>, líka ef stjórnin er óbreytt.</p>
-                <a class="btn" href={`/stjorn/felog/${user.club_id}`}>Uppfæra stjórn</a>
+                <p>{boardDue === 'vantar' ? 'Dagsetning aðalfundar hefur ekki verið skráð í Skil.' : boardDue === 'yfirfara' ? 'Stjórnin hefur ekki verið yfirfarin eftir síðasta aðalfund.' : 'Meira en ár er liðið frá skráðum aðalfundi.'} Skráið aðalfundinn í Skil og farið yfir stjórnina, líka ef hún er óbreytt.</p>
+                <a class="btn" href={`/stjorn/felog/${user.club_id}/skil`}>Opna skil</a>
               </section>
             )}
             <DashSection n={1} title="Senda inn">
@@ -495,7 +495,7 @@ app.get('/', async (c) => {
                 <li>
                   <span class="dash-big">{boardsDue}</span>
                   <div><strong>Stjórnir félaga ekki uppfærðar</strong><small>Aðalfundur ekki skráður síðustu 13 mánuði</small></div>
-                  <a class="dash-open" href="/stjorn/einstaklingar/stjornir">Opna<Icon name="arrowRight" /></a>
+                  <a class="dash-open" href="/stjorn/skil?stada=stjorn">Opna<Icon name="arrowRight" /></a>
                 </li>
               )}
             </ul>
@@ -3625,7 +3625,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               if (!shown.has(f)) return null;
               const head = pending; pending = null;
               return <>
-                {head && <div class="form-section"><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
+                {head && <div class="form-section" id={`hluti-${f.name}`}><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
                 <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string }[]>)[f.suggest] : opts[f.type as 'club' | 'clubname' | 'event' | 'album']} />
               </>;
             });
@@ -3954,6 +3954,13 @@ async function saveItem(c: Context<AppEnv>, t: ContentType, id: number | null) {
   // Úrslit lesin í línur (keppendur, félög, sæti) fyrir keppanda- og félagssíður
   if (t.table === 'results') await refreshEntries(db, id);
   // Fólk í stjórnum og nefndum: einstaklingaskrá og tengiliðir í Samskiptum uppfærast
+  // Aðalfundur félags er sá sami og „Aðalfundur haldinn“ í Skilum ársins
+  if (t.table === 'clubs' && typeof data.board_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.board_date)) {
+    const y = Number(data.board_date.slice(0, 4));
+    const rep = await one<{ agm_date: string | null; locked: number }>(db, 'SELECT agm_date, locked FROM club_reports WHERE club_id = ? AND year = ?', id, y);
+    if (!rep) await run(db, "INSERT INTO club_reports (club_id, year, agm_date, updated_by, updated_at) VALUES (?, ?, ?, ?, datetime('now'))", id, y, data.board_date, user.id);
+    else if (rep.agm_date !== data.board_date && (!rep.locked || isStaff(user))) await run(db, "UPDATE club_reports SET agm_date = ?, updated_by = ?, updated_at = datetime('now') WHERE club_id = ? AND year = ?", data.board_date, user.id, id, y);
+  }
   if (t.table === 'clubs' || t.table === 'committees') await syncPeople(db, user.name || user.email);
   if (action === 'submit') {
     const club = await one<{ name: string }>(db, 'SELECT name FROM clubs WHERE id = ?', user.club_id ?? 0);

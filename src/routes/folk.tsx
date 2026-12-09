@@ -1,4 +1,4 @@
-// Einstaklingaskrá, viðbætur: staða stjórna (áminning um aðalfund), tvítekningar og sameining,
+// Einstaklingaskrá, viðbætur: staða stjórna (sýnd á Skilum félaga), tvítekningar og sameining,
 // heiðursviðurkenningar og stórafmæli. Aðeins starfsfólk HSK (sama og Einstaklingaskrá).
 import type { Context, Hono } from 'hono';
 import type { Child } from 'hono/jsx';
@@ -18,24 +18,32 @@ const who = (c: Context<AppEnv>) => c.get('user')!.name || c.get('user')!.email;
 
 /** Flipar efst á síðum Einstaklingaskrár */
 export function PeopleTabs({ on }: { on: string }) {
-  const tabs: [string, string][] = [['', 'Einstaklingar'], ['stjornir', 'Staða stjórna'], ['tvitekningar', 'Tvítekningar'], ['samkeyrsla', 'Saga og met'], ['afmaeli', 'Afmæli og viðurkenningar']];
+  const tabs: [string, string][] = [['', 'Einstaklingar'], ['tvitekningar', 'Tvítekningar'], ['samkeyrsla', 'Saga og met'], ['afmaeli', 'Afmæli og viðurkenningar']];
   return <nav class="subtabs">{tabs.map(([k, l]) => <a href={`/stjorn/einstaklingar${k ? '/' + k : ''}`} class={on === k ? 'on' : undefined} aria-current={on === k ? 'page' : undefined}>{l}</a>)}</nav>;
 }
 
-// ---------- Staða stjórna ----------
-// Stjórn telst uppfærð ef aðalfundur („Stjórn kjörin“) var á síðustu 13 mánuðum
+// ---------- Staða stjórna (birt á síðunni Skil félaga) ----------
+// Stjórn félags telst uppfærð ef aðalfundur var á síðustu 13 mánuðum og stjórnin var yfirfarin (félagið vistað) eftir fundinn.
+// Dagsetning aðalfundar kemur úr Skilum (club_reports.agm_date) eða reitnum „Aðalfundur“ hjá félaginu (clubs.board_date).
 const STALE_DAYS = 395;
-export type BoardState = { id: number; name: string; board_date: string | null; members: number; changed: string | null; state: 'ok' | 'gamalt' | 'vantar' };
+export type BoardState = { id: number; name: string; board_date: string | null; members: number; changed: string | null; updated: string | null; state: 'ok' | 'yfirfara' | 'gamalt' | 'vantar' };
 
 export async function boardStates(db: D1Database, table: 'clubs' | 'committees'): Promise<BoardState[]> {
   const col = table === 'clubs' ? 'club_id' : 'committee_id';
+  const date = table === 'clubs'
+    ? `nullif(max(coalesce(t.board_date, ''), coalesce((SELECT max(cr.agm_date) FROM club_reports cr WHERE cr.club_id = t.id), '')), '')`
+    : 't.board_date';
   const rows = await all<Omit<BoardState, 'state'>>(db,
-    `SELECT t.id, t.name, t.board_date,
+    `SELECT t.id, t.name, ${date} AS board_date, ${table === 'clubs' ? 't.updated_at' : 'NULL'} AS updated,
        (SELECT count(*) FROM person_roles r WHERE r.${col} = t.id AND r.current = 1) AS members,
        (SELECT max(coalesce(r.changed_at, r.started_at)) FROM person_roles r WHERE r.${col} = t.id AND r.source <> 'skjal') AS changed
      FROM ${table} t ORDER BY ${table === 'clubs' ? 't.name' : 't.sort, t.name'}`);
   const now = Date.now();
-  return rows.map((r) => ({ ...r, state: !r.board_date ? 'vantar' : (now - Date.parse(r.board_date + 'T12:00:00Z')) / 86400000 > STALE_DAYS ? 'gamalt' : 'ok' }));
+  return rows.map((r) => {
+    const reviewed = [r.updated, r.changed].some((d) => d && d.slice(0, 10) >= r.board_date!);
+    const state: BoardState['state'] = !r.board_date ? 'vantar' : (now - Date.parse(r.board_date + 'T12:00:00Z')) / 86400000 > STALE_DAYS ? 'gamalt' : table === 'clubs' && !reviewed ? 'yfirfara' : 'ok';
+    return { ...r, state };
+  });
 }
 
 /** Fjöldi félaga sem hafa ekki uppfært stjórn eftir aðalfund síðustu 13 mánuði (fyrir yfirlitið) */
@@ -49,7 +57,23 @@ export async function clubBoardDue(db: D1Database, clubId: number): Promise<Boar
   return r && r.state !== 'ok' ? r.state : null;
 }
 
-const STATE_PILL: Record<BoardState['state'], [string, string]> = { ok: ['published', 'Uppfærð'], gamalt: ['pending', 'Komin á tíma'], vantar: ['', 'Dagsetning vantar'] };
+export const STATE_PILL: Record<BoardState['state'], [string, string]> = { ok: ['published', 'Uppfærð'], yfirfara: ['pending', 'Ekki yfirfarin'], gamalt: ['pending', 'Komin á tíma'], vantar: ['', 'Aðalfund vantar'] };
+
+/** Tafla yfir stöðu stjórna (Skil félaga) */
+export function BoardTable({ rows, href, dateLabel }: { rows: BoardState[]; href: string; dateLabel: string }) {
+  return (
+    <div class="table-wrap"><table class="tbl">
+      <thead><tr><th>Heiti</th><th>{dateLabel}</th><th class="num">Í stjórn</th><th>Síðast breytt</th><th>Staða</th></tr></thead>
+      <tbody>{rows.map((r) => <tr>
+        <td><a href={`${href}/${r.id}`}>{r.name}</a></td>
+        <td data-sort={r.board_date ?? ''}>{r.board_date ? dmyKt(r.board_date) : '—'}</td>
+        <td class="num">{r.members}</td>
+        <td data-sort={r.changed ?? ''}>{r.changed ? dmyKt(r.changed.slice(0, 10)) : '—'}</td>
+        <td><span class={`pill ${STATE_PILL[r.state][0]}`}>{STATE_PILL[r.state][1]}</span></td>
+      </tr>)}</tbody>
+    </table></div>
+  );
+}
 
 // ---------- Stórafmæli ----------
 export type Birthday = { id: number; name: string; birth_date: string; next: string; age: number; days: number; club: string | null; roles: number };
@@ -249,34 +273,8 @@ export function registerFolk(app: Hono<AppEnv>, page: PageFn, staffOnly: Guard) 
     return c.redirect('/stjorn/einstaklingar/samkeyrsla');
   });
 
-  app.get('/einstaklingar/stjornir', async (c) => {
-    const deny = staffOnly(c); if (deny) return deny;
-    const [clubs, committees] = await Promise.all([boardStates(c.env.DB, 'clubs'), boardStates(c.env.DB, 'committees')]);
-    const due = clubs.filter((r) => r.state !== 'ok').length;
-    const table = (rows: BoardState[], href: string, dateLabel: string) => (
-      <table class="tbl">
-        <thead><tr><th>Heiti</th><th>{dateLabel}</th><th>Í stjórn</th><th>Síðast breytt</th><th>Staða</th></tr></thead>
-        <tbody>{rows.map((r) => <tr>
-          <td><a href={`${href}/${r.id}`}>{r.name}</a></td>
-          <td data-sort={r.board_date ?? ''}>{r.board_date ? dmyKt(r.board_date) : '—'}</td>
-          <td>{r.members}</td>
-          <td data-sort={r.changed ?? ''}>{r.changed ? dmyKt(r.changed.slice(0, 10)) : '—'}</td>
-          <td><span class={`pill ${STATE_PILL[r.state][0]}`}>{STATE_PILL[r.state][1]}</span></td>
-        </tr>)}</tbody>
-      </table>
-    );
-    return page(c, 'Staða stjórna', 'einstaklingar', <>
-      <h1>Staða stjórna</h1>
-      <PeopleTabs on="stjornir" />
-      <p class="lead">Hvenær stjórnir aðildarfélaga voru síðast kjörnar. Félög skrá dagsetningu aðalfundar í reitinn <strong>Stjórn kjörin</strong> þegar þau uppfæra stjórnina.
-        Hún verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna í Einstaklingaskrá. Stjórn sem var kjörin fyrir meira en 13 mánuðum er komin á tíma.</p>
-      <p class="muted">{due ? `${due} af ${clubs.length} félögum þurfa að uppfæra stjórnina eða skrá dagsetningu aðalfundar.` : 'Öll félög hafa uppfært stjórnina síðustu 13 mánuði.'}</p>
-      <h2>Aðildarfélög</h2>
-      {table(clubs, '/stjorn/felog', 'Stjórn kjörin')}
-      <h2>Stjórn, nefndir og ráð HSK</h2>
-      {table(committees, '/stjorn/nefndir', 'Skipuð')}
-    </>);
-  });
+  // Staða stjórna er komin inn á Skil félaga
+  app.get('/einstaklingar/stjornir', (c) => c.redirect('/stjorn/skil?stada=stjorn', 301));
 
   app.get('/einstaklingar/tvitekningar', async (c) => {
     const deny = staffOnly(c); if (deny) return deny;

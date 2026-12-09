@@ -651,7 +651,7 @@ try {
   ok(await admin.locator('.honor-row:has-text("Gullmerki HSK")').count() === 1 && await admin.locator('.timeline ul li:has-text("Hlaut Gullmerki HSK")').count() === 1, 'Einstaklingaskrá: viðurkenning skráð og birtist í ferli');
   await admin.goto(`${BASE}/stjorn/einstaklingar/afmaeli`);
   ok(await admin.locator(`table tr:has-text("Nefndarformaður ${stamp}"):has-text("Gullmerki HSK")`).count() === 1, 'Afmæli og viðurkenningar: viðurkenningin er á listanum');
-  ok((await admin.goto(`${BASE}/stjorn/einstaklingar/stjornir`)).status() === 200 && await admin.locator(`tr:has-text("Prufunefnd ${stamp}") .pill`).innerText() === 'Uppfærð', 'Staða stjórna: nefnd með nýlegum fundi er uppfærð');
+  ok((await admin.goto(`${BASE}/stjorn/einstaklingar/stjornir`)).url().includes('/stjorn/skil?stada=stjorn') && await admin.locator(`#nefndir tr:has-text("Prufunefnd ${stamp}") .pill`).innerText() === 'Uppfærð', 'Staða stjórna (á Skilum félaga): nefnd með nýlegum fundi er uppfærð');
 
   // 3u3b. Kennitala á spjaldi: fæðingardagur reiknast og sama kennitala á öðrum býður sameiningu
   const ktOf = (ddmm, yyyy) => { for (let i = 20 + Math.floor(Math.random() * 60); i < 99; i++) { const x = ddmm + yyyy.slice(2) + String(i); const sum = [3, 2, 7, 6, 5, 4, 3, 2].reduce((t, w, j) => t + w * Number(x[j]), 0); let k = 11 - (sum % 11); if (k === 11) k = 0; if (k < 10) return x + k + '9'; } };
@@ -687,11 +687,12 @@ try {
   // 3u5. Samkeyrsla: saga og HSK met borin saman við nöfn í einstaklingaskrá
   await admin.goto(`${BASE}/stjorn/einstaklingar/samkeyrsla`);
   ok((await admin.locator('main').innerText()).includes('tengd sjálfkrafa'), 'Samkeyrsla: síðan opnast með yfirliti');
-  const sugg = admin.locator('.dup-tbl tbody tr');
-  const nSugg = await sugg.count();
-  if (nSugg) {
-    await Promise.all([admin.waitForURL(/samkeyrsla/), sugg.first().locator('button:has-text("Ekki sami")').click()]);
-    ok(await admin.locator('.dup-tbl tbody tr').count() === nSugg - 1, 'Samkeyrsla: „Ekki sami“ fjarlægir tillögu');
+  const rej = admin.locator('form[action$="/samkeyrsla/hafna"]').first();
+  if (await rej.count()) {
+    const nm = await rej.locator('input[name=name]').inputValue(), pid = await rej.locator('input[name=person]').inputValue();
+    const pair = `form[action$="/samkeyrsla/hafna"]:has(input[name=name][value="${nm.replace(/"/g, '\\"')}"]):has(input[name=person][value="${pid}"])`;
+    await Promise.all([admin.waitForNavigation(), rej.locator('button').click()]);
+    ok(await admin.locator(pair).count() === 0, 'Samkeyrsla: „Ekki sami“ fjarlægir tillögu');
   }
 
   // 3v. Hjálparsíða: leit finnur leiðbeiningar og opnar þær
@@ -904,8 +905,15 @@ try {
   const liveDel = await club.textContent('[data-skil-delegates]');
   await Promise.all([club.waitForURL(/skil.*m=vistad/), club.click('button:has-text("Vista skil")')]);
   const clubId = club.url().match(/felog\/(\d+)\/skil/)[1];
-  ok(liveDel.trim() === '5' && (await club.textContent('[data-skil-delegates]')).trim() === '5' && await club.locator('.skil-steps li.done').count() === 3,
+  ok(liveDel.trim() === '5' && (await club.textContent('[data-skil-delegates]')).trim() === '5' && await club.locator('.skil-steps li.done').count() >= 3,
     'Skil félags vistast og fulltrúar reiknast (1082 félagsmenn = 5 fulltrúar)');
+  // Stjórn félagsins er hluti af skilunum: aðalfundur í skilum verður dagsetning stjórnar, og stjórnin er uppfærð eftir að hún er vistuð
+  ok(await club.locator('section:has(h2:has-text("Stjórn félagsins"))').count() === 1, 'Skil félags sýna stöðu stjórnar');
+  await club.click('a:has-text("Uppfæra stjórn")');
+  ok(await club.inputValue('#f_board_date') === '2026-03-10', 'Aðalfundur úr skilum er dagsetning stjórnar hjá félaginu');
+  await Promise.all([club.waitForURL(/felog\/\d+\?m=/), club.click('.form-actions button:has-text("Vista")')]);
+  await club.goto(`${BASE}/stjorn/felog/${clubId}/skil`);
+  ok(await club.locator('.skil-steps li.done:has-text("Stjórn uppfærð")').count() === 1, 'Stjórn uppfærð eftir að félagið fer yfir hana');
   const otherSkil = await club.goto(`${BASE}/stjorn/felog/${clubId === '1' ? 2 : 1}/skil`);
   ok(otherSkil.status() === 403 && (await club.goto(`${BASE}/stjorn/skil`)) && club.url().includes(`/felog/${clubId}/skil`), 'Formaður sér aðeins skil síns félags');
   await admin.goto(`${BASE}/stjorn/skil`);

@@ -4,8 +4,11 @@
 import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { type AppEnv, type User, all, one, run, getSetting, setSetting, dateLong, fmtNum, today } from '../lib';
+import { dmy } from '../kennitala';
 import { FieldInput } from '../views/admin';
 import { Icon } from '../views/icons';
+import { boardStates, BoardTable, STATE_PILL, type BoardState } from './folk';
+import { syncPeople } from '../people';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 
@@ -48,8 +51,10 @@ export async function taxRate(db: D1Database, year: number): Promise<number> {
   return 0;
 }
 
-const items = (r: ClubReport | null) => [
+/** Skilaatriði. `board` er staða stjórnar (aðeins yfirstandandi ár): stjórn yfirfarin eftir aðalfund. */
+const items = (r: ClubReport | null, board?: BoardState['state'] | null) => [
   { key: 'agm', label: 'Aðalfundur', done: !!r?.agm_date },
+  ...(board ? [{ key: 'board', label: 'Stjórn uppfærð', done: board === 'ok' }] : []),
   { key: 'accounts', label: 'Ársreikningur', done: !!r?.accounts_file },
   { key: 'report', label: 'Starfsskýrsla', done: !!r?.report_done_at },
   { key: 'members', label: 'Félagsmannafjöldi', done: r?.members_total != null && r?.members_18 != null },
@@ -82,18 +87,23 @@ export function skilRoutes(page: PageFn) {
     years.sort((a, b) => b - a);
     const rate = await taxRate(db, year);
     const age = await taxAge(db, year);
+    const thisYear = year === currentYear();
+    const [boards, committees] = await Promise.all([boardStates(db, 'clubs'), boardStates(db, 'committees')]);
+    const board = new Map(boards.map((b) => [b.id, b]));
     const rep = (r: (typeof rows)[number]) => (r.id ? (r as ClubReport) : null);
-    const complete = (r: (typeof rows)[number]) => items(rep(r)).every((i) => i.done);
-    const shown = rows.filter((r) => filter === 'vantar' ? !complete(r) : filter === 'lokid' ? complete(r) : filter === 'oskattad' ? !r.tax_paid_at : true);
-    const count = (k: string) => rows.filter((r) => items(rep(r)).find((i) => i.key === k)?.done).length;
+    const its = (r: (typeof rows)[number]) => items(rep(r), thisYear ? board.get(r.cid)?.state : null);
+    const complete = (r: (typeof rows)[number]) => its(r).every((i) => i.done);
+    const shown = rows.filter((r) => filter === 'vantar' ? !complete(r) : filter === 'lokid' ? complete(r) : filter === 'oskattad' ? !r.tax_paid_at : filter === 'stjorn' ? board.get(r.cid)?.state !== 'ok' : true);
+    const count = (k: string) => rows.filter((r) => its(r).find((i) => i.key === k)?.done).length;
     const totals = rows.reduce((a, r) => ({ members: a.members + (r.members_total ?? 0), del: a.del + delegates(r.members_total), tax: a.tax + (r.members_18 ?? 0) * rate, paid: a.paid + (r.tax_paid_at ? (r.members_18 ?? 0) * rate : 0) }), { members: 0, del: 0, tax: 0, paid: 0 });
     const late = today() > reportDeadline(year);
     return page(c, `Skil félaga ${year}`, 'skil', (
       <>
         <div class="title-row"><h1>Skil félaga {year}</h1></div>
-        <p class="lead">Árleg skil aðildarfélaga samkvæmt 6. gr. laga HSK. Formenn skrá skil síns félags á síðu félagsins í vefumsjón. Skilafrestur starfsskýrslu er {dateLong(reportDeadline(year))}{late ? ' og er liðinn' : ''}.</p>
+        <p class="lead">Árleg skil aðildarfélaga samkvæmt 6. gr. laga HSK. Formenn skrá skil síns félags á síðu félagsins í vefumsjón. Skilafrestur starfsskýrslu er {dateLong(reportDeadline(year))}{late ? ' og er liðinn' : ''}.
+          Eftir aðalfund fer félagið yfir stjórnina; hún verður þá <strong>Uppfærð</strong>, og dagsetning aðalfundar verður upphafsdagur nýrra og lokadagur fyrri stjórnarmanna í Einstaklingaskrá. Stjórn sem var kjörin fyrir meira en 13 mánuðum er komin á tíma.</p>
         <div class="kpi-row">
-          {[['Aðalfundur', 'agm'], ['Ársreikningur', 'accounts'], ['Starfsskýrsla', 'report'], ['Félagsmannafjöldi', 'members']].map(([l, k]) => (
+          {[['Aðalfundur', 'agm'], ...(thisYear ? [['Stjórn uppfærð', 'board']] : []), ['Ársreikningur', 'accounts'], ['Starfsskýrsla', 'report'], ['Félagsmannafjöldi', 'members']].map(([l, k]) => (
             <div class="kpi"><strong>{count(k)} <small>af {rows.length}</small></strong><span>{l}</span></div>
           ))}
           <div class="kpi"><strong>{fmtNum(totals.members)}</strong><span>félagsmenn · {totals.del} fulltrúar á þingi {year + 1}</span></div>
@@ -102,17 +112,18 @@ export function skilRoutes(page: PageFn) {
         <form method="get" class="toolbar filter-bar">
           <div class="fb-field"><label for="skil-ar">Ár</label><select id="skil-ar" name="ar" data-autosubmit>{years.map((y) => <option value={String(y)} selected={y === year}>{y}</option>)}</select></div>
           <div class="fb-field"><label for="skil-stada">Staða</label><select id="skil-stada" name="stada" data-autosubmit>
-            {[['', 'Öll félög'], ['vantar', 'Vantar eitthvað'], ['lokid', 'Allt komið'], ['oskattad', 'Skattur ógreiddur']].map(([v, l]) => <option value={v} selected={v === filter}>{l}</option>)}
+            {[['', 'Öll félög'], ['vantar', 'Vantar eitthvað'], ['lokid', 'Allt komið'], ['stjorn', 'Stjórn ekki uppfærð'], ['oskattad', 'Skattur ógreiddur']].map(([v, l]) => <option value={v} selected={v === filter}>{l}</option>)}
           </select></div>
           <noscript><button class="btn small">Sía</button></noscript>
         </form>
         <div class="table-wrap">
           <table class="tbl skil-table">
-            <thead><tr><th>Félag</th><th>Aðalfundur</th><th>Ársreikn.</th><th>Starfsskýrsla</th><th class="num">Félagsm.</th><th class="num">{age}+</th><th class="num">Fulltrúar</th><th class="num">Skattur</th><th>Greitt</th><th>Staðfest</th></tr></thead>
+            <thead><tr><th>Félag</th><th>Aðalfundur</th>{thisYear && <th>Stjórn</th>}<th>Ársreikn.</th><th>Starfsskýrsla</th><th class="num">Félagsm.</th><th class="num">{age}+</th><th class="num">Fulltrúar</th><th class="num">Skattur</th><th>Greitt</th><th>Staðfest</th></tr></thead>
             <tbody>{shown.map((r) => (
               <tr>
                 <td><a href={`/stjorn/felog/${r.cid}/skil?ar=${year}`}>{r.name}</a></td>
                 <td><Mark done={!!r.agm_date} text={r.agm_date ? r.agm_date.slice(8, 10) + '.' + r.agm_date.slice(5, 7) + '.' : undefined} /></td>
+                {thisYear && (() => { const b = board.get(r.cid); return <td data-sort={b?.state ?? ''}>{b ? <span class={`pill ${STATE_PILL[b.state][0]}`}>{STATE_PILL[b.state][1]}</span> : '–'}</td>; })()}
                 <td>{r.accounts_file ? <a href={r.accounts_file} target="_blank" class="skil-ok"><Icon name="check" /><span class="sr-only"> Opna ársreikning</span></a> : <Mark done={false} />}</td>
                 <td><Mark done={!!r.report_done_at} /></td>
                 <td class="num">{r.members_total != null ? fmtNum(r.members_total) : '–'}</td>
@@ -126,6 +137,11 @@ export function skilRoutes(page: PageFn) {
           </table>
         </div>
         {shown.length === 0 && <p class="muted">Ekkert félag passar við síuna.</p>}
+        <section class="panel" id="nefndir">
+          <h2>Stjórn, nefndir og ráð HSK</h2>
+          <p class="help">Dagsetning héraðsþings eða fundar þar sem nefndin var kjörin eða skipuð (reiturinn <strong>Skipuð</strong> hjá nefndinni).</p>
+          <BoardTable rows={committees} href="/stjorn/nefndir" dateLabel="Skipuð" />
+        </section>
         <section class="panel">
           <h2>Skattur {year}</h2>
           <form method="post" action="/stjorn/skil/skattur" class="inline-form">
@@ -175,7 +191,10 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     const age = await taxAge(db, year);
     const staff = isStaff(user);
     const readOnly = !!r?.locked && !staff;
-    const list = items(r);
+    const bs = year === currentYear() ? (await boardStates(db, 'clubs')).find((b) => b.id === id) ?? null : null;
+    const boardPeople = await all<{ id: number; name: string; role: string }>(db,
+      `SELECT p.id, p.name, r.role FROM person_roles r JOIN persons p ON p.id = r.person_id WHERE r.club_id = ? AND r.current = 1 AND r.source = 'felag' ORDER BY r.id`, id);
+    const list = items(r, bs?.state);
     const left = list.filter((i) => !i.done);
     return page(c, `${club.name} – skil ${year}`, 'felog', (
       <>
@@ -187,11 +206,22 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
           <ul class="skil-steps">{list.map((i) => <li class={i.done ? 'done' : ''}><Mark done={i.done} /> {i.label}</li>)}</ul>
           <p class="help">Samkvæmt 6. gr. laga HSK: aðalfundur árlega, ársreikningur sendur HSK eftir fund og starfsskýrslu skilað til ÍSÍ og UMFÍ fyrir {dateLong(reportDeadline(year))}.</p>
         </section>
+        {bs && (
+          <section class={bs.state === 'ok' ? 'panel' : 'panel attention'}>
+            <h2>Stjórn félagsins</h2>
+            <p>{bs.state === 'ok' ? `Stjórnin var yfirfarin eftir aðalfund ${dmy(bs.board_date!)}.`
+              : bs.state === 'yfirfara' ? `Aðalfundur var ${dmy(bs.board_date!)}. Farðu yfir stjórnina og vistaðu hana, líka ef hún er óbreytt.`
+              : bs.state === 'gamalt' ? `Meira en ár er liðið frá aðalfundi ${dmy(bs.board_date!)}. Skráðu nýjan aðalfund hér fyrir neðan og farðu yfir stjórnina.`
+              : 'Skráðu dagsetningu aðalfundar hér fyrir neðan og farðu síðan yfir stjórnina.'}</p>
+            {boardPeople.length > 0 && <ul class="board-now">{boardPeople.map((b) => <li>{staff ? <a href={`/stjorn/einstaklingar/${b.id}`}>{b.name}</a> : b.name}{b.role ? <span class="muted">, {b.role}</span> : null}</li>)}</ul>}
+            <a class={bs.state === 'ok' ? 'btn ghost small' : 'btn small'} href={`/stjorn/felog/${id}#hluti-board`}>Uppfæra stjórn</a>
+          </section>
+        )}
         {r?.locked ? <div class="flash">Skrifstofa HSK hefur staðfest tölurnar fyrir {year}.{staff ? '' : ' Hafðu samband við skrifstofuna ef þarf að leiðrétta.'}</div> : null}
         <form method="post" action={`/stjorn/felog/${id}/skil?ar=${year}`} class="edit-form">
           <fieldset disabled={readOnly} class="plain-fieldset">
             <div class="form-grid">
-              <div class="field"><label for="agm_date">Aðalfundur haldinn</label><input id="agm_date" name="agm_date" type="date" value={r?.agm_date ?? ''} /><small class="help">Dagsetning aðalfundar {year}.</small></div>
+              <div class="field"><label for="agm_date">Aðalfundur haldinn</label><input id="agm_date" name="agm_date" type="date" value={r?.agm_date ?? ''} /><small class="help">Dagsetning aðalfundar {year}. Stjórnin sem kjörin var á fundinum tekur gildi þennan dag.</small></div>
               <div class="field"><span class="field-label">Starfsskýrsla</span><label class="check"><input type="checkbox" name="report_done" value="1" checked={!!r?.report_done_at} /> Starfsskýrslu hefur verið skilað til ÍSÍ og UMFÍ</label>{r?.report_done_at && <small class="help">Merkt {dateLong(r.report_done_at)}.</small>}</div>
               <FieldInput f={{ name: 'accounts_file', label: 'Ársreikningur', type: 'file', wide: true, help: 'Hladdu upp ársreikningi félagsins eftir aðalfund (PDF eða Excel).' }} value={r?.accounts_file ?? ''} />
               <div class="field"><label for="members_total">Félagsmenn alls</label><input id="members_total" name="members_total" inputmode="numeric" value={r?.members_total ?? ''} /><small class="help">Sama tala og í starfsskýrslu til ÍSÍ og UMFÍ. Ræður fjölda fulltrúa á héraðsþingi.</small></div>
@@ -260,6 +290,14 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     if (!old) await run(db, 'INSERT INTO club_reports (club_id, year) VALUES (?, ?)', id, year);
     await run(db, `UPDATE club_reports SET agm_date = ?, accounts_file = ?, report_done_at = ?, members_total = ?, members_18 = ?${staffSql}, updated_by = ?, updated_at = datetime('now') WHERE club_id = ? AND year = ?`,
       ...values, user.id, id, year);
+    // Aðalfundur er sami dagur og stjórnin var kjörin: reiturinn „Aðalfundur“ hjá félaginu fylgir nýjasta fundinum
+    if (agm) {
+      const cl = await one<{ board_date: string | null }>(db, 'SELECT board_date FROM clubs WHERE id = ?', id);
+      if (!cl?.board_date || agm >= cl.board_date || old?.agm_date === cl.board_date) {
+        await run(db, 'UPDATE clubs SET board_date = ? WHERE id = ?', agm, id);
+        await syncPeople(db, user.name || user.email);
+      }
+    }
     return c.redirect(`/stjorn/felog/${id}/skil?ar=${year}&m=vistad`);
   });
 }
