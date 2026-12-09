@@ -599,7 +599,7 @@ try {
   await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
   await admin.goto(`${BASE}/stjorn/einstaklingar?q=${encodeURIComponent(`Nefndarformaður ${stamp}`)}`);
   const pRow = admin.locator('table.person-tbl tbody tr').first();
-  ok((await pRow.innerText()).includes(`Formaður, Prufunefnd ${stamp}`) && (await pRow.innerText()).includes(`formadur.${stamp}@daemi.is`), 'Einstaklingaskrá: nefndarfólk skráð með hlutverki og netfangi');
+  ok((await pRow.innerText()).includes(`Formaður · Prufunefnd ${stamp}`) && (await pRow.innerText()).includes(`formadur.${stamp}@daemi.is`), 'Einstaklingaskrá: nefndarfólk skráð með hlutverki og netfangi');
   await pRow.locator('a').first().click();
   await admin.waitForURL(/einstaklingar\/\d+/);
   const personUrl = admin.url();
@@ -616,6 +616,26 @@ try {
   ok(pcsv.includes(`formadur.${stamp}@daemi.is`) && pcsv.includes('666 9999'), 'Einstaklingaskrá: listi sóttur sem CSV');
   const anon = await fetch(personUrl, { redirect: 'manual' });
   ok(anon.status >= 300 && anon.status < 400, 'Einstaklingaskrá er lokuð þeim sem eru ekki innskráðir');
+
+  // 3u2. Nýr formaður tekur við: sá fyrri verður óvirkur en sagan heldur sér
+  await admin.goto(nefndUrl);
+  await admin.locator('[data-board-row]').first().locator('[name=board_name]').fill(`Nýr formaður ${stamp}`);
+  await admin.locator('[data-board-row]').first().locator('[name=board_email]').fill('');
+  await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
+  ok(await admin.locator(`section.panel:has(h2:has-text("Fyrri nefndarmenn")) a:has-text("Nefndarformaður ${stamp}")`).count() === 1, 'Nefnd: fyrri formaður sést undir Fyrri nefndarmenn');
+  await admin.goto(personUrl);
+  ok(await admin.locator(`.person-roles li:has(.pill:text-is("Óvirkt")):has-text("Prufunefnd ${stamp}")`).count() === 1, 'Einstaklingaskrá: hlutverk þess sem hætti verður Óvirkt');
+  await admin.goto(`${BASE}/stjorn/einstaklingar?q=${encodeURIComponent(`Nýr formaður ${stamp}`)}`);
+  await admin.locator('table.person-tbl tbody tr a').first().click();
+  await admin.waitForURL(/einstaklingar\/\d+/);
+  ok(await admin.locator(`.person-roles li:has(.pill:text-is("Virkt")):has-text("Prufunefnd ${stamp}")`).count() === 1, 'Einstaklingaskrá: nýr formaður fær hlutverkið sem Virkt');
+  // Aftur eins og áður fyrir prófin hér á eftir: sá fyrri verður virkur á ný (sama dag)
+  await admin.goto(nefndUrl);
+  await admin.locator('[data-board-row]').first().locator('[name=board_name]').fill(`Nefndarformaður ${stamp}`);
+  await admin.locator('[data-board-row]').first().locator('[name=board_email]').fill(`formadur.${stamp}@daemi.is`);
+  await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
+  await admin.goto(personUrl);
+  ok(await admin.locator(`.person-roles li:has(.pill:text-is("Virkt")):has-text("Prufunefnd ${stamp}")`).count() === 1, 'Einstaklingaskrá: hlutverk verður virkt á ný ef breytingin er dregin til baka');
 
   // 3v. Hjálparsíða: leit finnur leiðbeiningar og opnar þær
   await admin.goto(`${BASE}/stjorn/hjalp`);

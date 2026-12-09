@@ -998,6 +998,10 @@ form.inline { display: inline; }
 .person-roles { list-style: none; padding: 0; margin: 0; }
 .person-roles li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .person-tbl small.block { display: block; }
+.person-tbl .role-line { display: block; }
+.person-tbl .role-line + .role-line { margin-top: 4px; }
+.person-roles .pill { margin-right: 4px; }
+.person-roles small.block { display: block; margin-top: 2px; }
 .person-tbl .person-email { overflow-wrap: anywhere; }
 
 /* Hjálp og leiðbeiningar (/stjorn/hjalp) */

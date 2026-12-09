@@ -427,13 +427,15 @@ const GROUPS: Group[] = [
       },
       {
         id: 'einstaklingaskra', title: 'Einstaklingaskrá', summary: 'Allt fólk HSK á einum stað: hlutverk, netföng og símar.', who: 'staff', area: 'keppendur',
-        keywords: 'einstaklingaskrá einstaklingur tengiliður netfang sími heimilisfang kennitala nefndarfólk csv', open: { href: '/stjorn/einstaklingar', label: 'Opna Einstaklingaskrá' },
+        keywords: 'einstaklingaskrá einstaklingur tengiliður netfang sími heimilisfang kennitala nefndarfólk csv óvirkt virkt fyrri hlutverk saga stjórnar', open: { href: '/stjorn/einstaklingar', label: 'Opna Einstaklingaskrá' },
         body: () => <>
           <p><B>Einstaklingaskrá</B> er í valmyndinni undir <B>Aðildarfélög</B>. Þar eru keppendur, þingfulltrúar og allir í stjórnum, nefndum og ráðum, með netfangi, síma og heimilisfangi.</p>
           <ul>
             <li>Leitaðu eftir nafni, netfangi eða síma og síaðu eftir <B>Hópur</B>, nefnd eða félagi. <B>Sækja lista (CSV)</B> opnast í Excel.</li>
             <li>Fólk í stjórnum og nefndum kemur sjálfkrafa þegar nefnd eða félag er vistað.</li>
-            <li>Smelltu á nafn til að sjá hlutverk, fyrri hlutverk og breyta upplýsingum. Breyting sem þú gerir þar heldur sér.</li>
+            <li>Þegar einhver er tekinn úr stjórn eða nefnd og annar settur í staðinn verður hlutverk þess sem hætti <B>Óvirkt</B> og sá nýi fær það sem <B>Virkt</B>. Sagan heldur sér: hún sést undir <B>Fyrri hlutverk</B> á spjaldi einstaklingsins og sem <B>Fyrri stjórnarmenn</B> á síðu félagsins eða nefndarinnar.</li>
+            <li>Veldu <B>Staða: Fyrri hlutverk</B> og félag til að sjá alla sem hafa verið í stjórn þess.</li>
+            <li>Smelltu á nafn til að sjá núverandi og fyrri hlutverk og breyta upplýsingum. Breyting sem þú gerir þar heldur sér.</li>
             <li>Kennitölur eru dulkóðaðar og aðeins stjórnendur sjá þær.</li>
           </ul>
         </>,
