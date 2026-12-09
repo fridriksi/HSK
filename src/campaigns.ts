@@ -5,7 +5,8 @@ import { type EmailContent, parseContent, legacyContent, emptyContent, renderEma
 export type Audience = {
   all?: boolean;           // allir tengiliðir (innan einingar sendanda ef félag sendir)
   clubs?: number[];        // tengiliðir þessara félaga
-  kinds?: string[];        // hlutverk: formadur, stjorn, thjalfari, forradamadur, felagi, annad
+  kinds?: string[];        // hlutverk: formadur, stjorn, nefnd, netfang_felags, thjalfari, forradamadur, felagi, annad
+  committees?: number[];   // fólk sem situr núna í þessum stjórnum, nefndum eða ráðum HSK (einstaklingaskrá)
   areas?: string[];        // sveitarfélag félags
   sports?: string[];       // íþróttagrein félags
   notOpened?: number;      // aðeins þeir sem fengu útsendingu X en opnuðu ekki
@@ -21,7 +22,7 @@ export type Campaign = {
 };
 
 export const KINDS: Record<string, string> = {
-  formadur: 'Formaður', stjorn: 'Stjórnarmaður', thjalfari: 'Þjálfari', forradamadur: 'Forráðamaður', felagi: 'Félagi', annad: 'Annað',
+  formadur: 'Formaður', stjorn: 'Stjórnarmaður', nefnd: 'Stjórn, nefnd eða ráð HSK', netfang_felags: 'Netfang félags', thjalfari: 'Þjálfari', forradamadur: 'Forráðamaður', felagi: 'Félagi', annad: 'Annað',
 };
 
 export const STATUS: Record<string, string> = {
@@ -47,7 +48,7 @@ export function parseAudience(s: string | null | undefined): Audience {
 }
 
 export function audienceEmpty(a: Audience): boolean {
-  return !a.all && !a.clubs?.length && !a.kinds?.length && !a.areas?.length && !a.sports?.length && !a.notOpened;
+  return !a.all && !a.clubs?.length && !a.committees?.length && !a.kinds?.length && !a.areas?.length && !a.sports?.length && !a.notOpened;
 }
 
 type Person = { contact_id: number; name: string; email: string; unsubscribed_at: string | null; suppressed: string | null };
@@ -59,6 +60,10 @@ export async function resolveAudience(db: D1Database, a: Audience, senderClub: n
   const p: unknown[] = [];
   if (senderClub) { where.push('c.club_id = ?'); p.push(senderClub); }
   if (!a.all && a.clubs?.length) { where.push(`c.club_id IN (${a.clubs.map(() => '?').join(',')})`); p.push(...a.clubs); }
+  if (a.committees?.length) {
+    where.push(`c.person_id IN (SELECT person_id FROM person_roles WHERE current = 1 AND committee_id IN (${a.committees.map(() => '?').join(',')}))`);
+    p.push(...a.committees);
+  }
   if (a.kinds?.length) { where.push(`c.kind IN (${a.kinds.map(() => '?').join(',')})`); p.push(...a.kinds); }
   if (a.areas?.length) { where.push(`(${a.areas.map(() => "(', ' || cl.area || ', ') LIKE ?").join(' OR ')})`); p.push(...a.areas.map((x) => `%, ${x}, %`)); }
   if (a.sports?.length) { where.push(`(${a.sports.map(() => "(', ' || cl.sports || ', ') LIKE ?").join(' OR ')})`); p.push(...a.sports.map((x) => `%, ${x}, %`)); }

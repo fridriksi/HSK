@@ -571,6 +571,11 @@
     const items = [...camp.querySelectorAll('.aud-list .check')];
     search?.addEventListener('input', () => { const q = search.value.trim().toLowerCase(); items.forEach((l) => { l.hidden = !!q && !l.dataset.name.includes(q); }); });
     camp.querySelector('[data-aud-all]')?.addEventListener('click', () => { items.filter((l) => !l.hidden).forEach((l) => { l.querySelector('input').checked = true; }); schedule(); });
+    // Stjórn, nefndir og ráð: velja alla eða enga í sama hópi
+    camp.querySelectorAll('[data-aud-set]').forEach((b) => b.addEventListener('click', () => {
+      b.closest('details').querySelectorAll('.aud-list input[type=checkbox]').forEach((i) => { if (!i.disabled) i.checked = b.dataset.audSet === '1'; });
+      schedule();
+    }));
     camp.querySelector('[data-aud-none]')?.addEventListener('click', () => { items.forEach((l) => { l.querySelector('input').checked = false; }); schedule(); });
 
     // Staðfesting á hnöppum (sending, eyðing, sækja efni). Vistar fyrst svo ekkert glatist.

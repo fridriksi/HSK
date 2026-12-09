@@ -11,7 +11,7 @@ export const AREAS: Area[] = [
   { key: 'urslit', label: 'Úrslit', href: '/stjorn/urslit', prefixes: ['/urslit', '/einstaklingar.json'], icon: 'trophy' },
   { key: 'met', label: 'HSK met', href: '/stjorn/ny-met', prefixes: ['/ny-met', '/met', '/met-gild', '/einstaklingar.json'], icon: 'medal' },
   { key: 'mot', label: 'Mótakerfi', href: '/stjorn/mot', prefixes: ['/mot', '/einstaklingar.json'], icon: 'trophy' },
-  { key: 'keppendur', label: 'Keppendur', href: '/stjorn/keppendur', prefixes: ['/keppendur', '/keppendur-tviskraning', '/keppendur.json', '/einstaklingar.json'], icon: 'user' },
+  { key: 'keppendur', label: 'Keppendur', href: '/stjorn/keppendur', prefixes: ['/keppendur', '/keppendur-tviskraning', '/keppendur.json', '/einstaklingar', '/einstaklingar.json', '/einstaklingar.csv'], icon: 'user' },
   { key: 'felog', label: 'Aðildarfélög', href: '/stjorn/felog', prefixes: ['/felog'], icon: 'users' },
   { key: 'nefndir', label: 'Stjórn, nefndir og ráð', href: '/stjorn/nefndir', prefixes: ['/nefndir'], icon: 'user' },
   { key: 'skjol', label: 'Fundargerðir og skjöl', href: '/stjorn/skjol', prefixes: ['/skjol'], icon: 'folder' },

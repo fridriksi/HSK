@@ -1,5 +1,5 @@
 // Samskipti: fjöldapóstur til tengiliða HSK og aðildarfélaga (útsendingar, tengiliðir, niðurstöður)
-import { parseBoard } from '../content-types';
+import { syncPeople } from '../people';
 import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { type AppEnv, type User, all, one, run, sanitizeHtml, dateTime, dateLong, fmtNum, nowIso, getSetting, samskiptiOwner } from '../lib';
@@ -150,13 +150,15 @@ export function samskiptiRoutes(page: PageFn) {
     const q = (c.req.query('q') || '').trim();
     const club = isStaff(user) ? Number(c.req.query('felag') || 0) : (user.club_id ?? -1);
     const kind = c.req.query('hlutverk') || '';
+    // Fyrsta opnun: fólk í stjórnum og nefndum sótt í einstaklingaskrá og tengiliði
+    if (isStaff(user) && !(await one(db, 'SELECT 1 FROM person_roles LIMIT 1'))) await syncPeople(db, user.name || user.email);
     const where = ['1 = 1'];
     const p: unknown[] = [];
     if (club) { where.push('t.club_id = ?'); p.push(club); }
     if (kind) { where.push('t.kind = ?'); p.push(kind); }
     if (q) { where.push('(t.name LIKE ? OR t.email LIKE ?)'); p.push(`%${q}%`, `%${q}%`); }
-    const rows = await all<{ id: number; name: string; email: string; phone: string; kind: string; club: string | null; unsubscribed_at: string | null; suppressed: string | null }>(db,
-      `SELECT t.id, t.name, t.email, t.phone, t.kind, cl.name AS club, t.unsubscribed_at, s.reason AS suppressed
+    const rows = await all<{ id: number; name: string; email: string; phone: string; kind: string; club: string | null; unsubscribed_at: string | null; suppressed: string | null; person_id: number | null }>(db,
+      `SELECT t.id, t.person_id, t.name, t.email, t.phone, t.kind, cl.name AS club, t.unsubscribed_at, s.reason AS suppressed
        FROM contacts t LEFT JOIN clubs cl ON cl.id = t.club_id LEFT JOIN suppressions s ON s.email = t.email
        WHERE ${where.join(' AND ')} ORDER BY cl.name, t.name LIMIT 500`, ...p);
     const total = (await one<{ n: number }>(db, `SELECT count(*) AS n FROM contacts t WHERE ${where.join(' AND ')}`, ...p))?.n ?? 0;
@@ -179,7 +181,7 @@ export function samskiptiRoutes(page: PageFn) {
           <thead><tr><th>Nafn</th><th>Netfang</th><th>Sími</th><th>Félag</th><th>Hlutverk</th><th>Staða</th><th></th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr>
-              <td>{r.name}</td><td>{r.email}</td><td>{r.phone}</td><td>{r.club ?? 'HSK'}</td><td>{KINDS[r.kind] ?? r.kind}</td>
+              <td>{r.person_id && isStaff(user) ? <a href={`/stjorn/einstaklingar/${r.person_id}`}>{r.name}</a> : r.name}</td><td>{r.email}</td><td>{r.phone}</td><td>{r.club ?? 'HSK'}</td><td>{KINDS[r.kind] ?? r.kind}</td>
               <td>{r.unsubscribed_at ? 'Afskráð' : r.suppressed ? 'Óvirkt netfang' : !r.email ? 'Ekkert netfang' : 'Virkt'}</td>
               <td><form method="post" action={`/stjorn/samskipti/tengilidir/${r.id}/eyda`} class="inline" data-confirm={`Eyða ${r.name || r.email}?`}><button class="btn small ghost danger">Eyða</button></form></td>
             </tr>
@@ -206,9 +208,9 @@ export function samskiptiRoutes(page: PageFn) {
         </section>
         {isStaff(user) && (
           <section class="panel">
-            <h2>Tengiliðir úr Aðildarfélögum</h2>
-            <p class="muted">Sækir netfang hvers félags og formann/tengilið úr upplýsingum félaganna (Aðildarfélög) og skráir sem tengiliði með hlutverkið formaður. Keyrðu aftur eftir að upplýsingar félaga breytast.</p>
-            <form method="post" action="/stjorn/samskipti/tengilidir/felog"><button class="btn ghost">Sækja tengiliði félaga</button></form>
+            <h2>Tengiliðir úr stjórnum og nefndum</h2>
+            <p class="muted">Fólk í stjórn HSK, nefndum og ráðum og í stjórnum aðildarfélaga kemur sjálfkrafa hingað úr <a href="/stjorn/keppendur?flipi=einstaklingar">Einstaklingaskrá</a>, ásamt netfangi hvers félags. Listinn uppfærist þegar nefnd eða félag er vistað. Handskráðir tengiliðir haldast óbreyttir.</p>
+            <form method="post" action="/stjorn/samskipti/tengilidir/felog"><button class="btn ghost">Uppfæra úr stjórnum og nefndum</button></form>
           </section>
         )}
       </>
@@ -270,26 +272,8 @@ export function samskiptiRoutes(page: PageFn) {
   app.post('/tengilidir/felog', async (c) => {
     const user = c.get('user')!;
     if (!isStaff(user)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
-    const db = c.env.DB;
-    // Netfang félags og stjórnarmenn (formaður, gjaldkeri o.fl.) úr stjórn félagsins
-    const clubs = await all<{ id: number; name: string; email: string; phone: string; board: string }>(db, 'SELECT id, name, email, phone, board FROM clubs');
-    let n = 0;
-    const emails = (v: string) => v.split(/[\s,;]+/).filter((e) => /@/.test(e));
-    for (const cl of clubs) {
-      const board = parseBoard(cl.board);
-      const chair = board.find((m) => m.role === 'Formaður');
-      for (const email of emails(cl.email)) {
-        await upsertContact(db, { name: chair?.name || cl.name, email, phone: cl.phone, club_id: cl.id, kind: 'formadur', source: 'felag' });
-        n++;
-      }
-      for (const m of board) {
-        for (const email of emails(m.email)) {
-          await upsertContact(db, { name: m.name, email, phone: m.phone, club_id: cl.id, kind: m.role === 'Formaður' ? 'formadur' : 'stjorn', source: 'felag' });
-          n++;
-        }
-      }
-    }
-    return c.redirect('/stjorn/samskipti/tengilidir?m=' + encodeURIComponent(`${n} tengiliðir sóttir úr upplýsingum ${clubs.length} félaga.`));
+    const r = await syncPeople(c.env.DB, user.name || user.email);
+    return c.redirect('/stjorn/samskipti/tengilidir?m=' + encodeURIComponent(`${r.contacts} tengiliðir úr stjórnum og nefndum (${r.people} einstaklingar).`));
   });
 
   app.post('/tengilidir/:id{[0-9]+}/eyda', async (c) => {
@@ -309,7 +293,7 @@ export function samskiptiRoutes(page: PageFn) {
     const strs = (k: string) => f.getAll(k).map(String).filter(Boolean);
     const audience: Audience = {
       all: f.get('aud_all') === '1' || undefined,
-      clubs: nums('aud_clubs'), kinds: strs('aud_kinds'), areas: strs('aud_areas'), sports: strs('aud_sports'),
+      clubs: nums('aud_clubs'), committees: nums('aud_committees'), kinds: strs('aud_kinds'), areas: strs('aud_areas'), sports: strs('aud_sports'),
       notOpened: Number(f.get('aud_notopened')) || undefined, newDays: Number(f.get('aud_newdays')) || undefined,
     };
     const sender = isStaff(user) ? (Number(f.get('sender_club_id')) || null) : user.club_id;
@@ -337,6 +321,8 @@ export function samskiptiRoutes(page: PageFn) {
     if (['sent', 'i_sendingu'].includes(k.status)) return c.redirect(`/stjorn/samskipti/${k.id}/nidurstodur`);
     const a = parseAudience(k.audience);
     const clubs = await all<{ id: number; name: string }>(db, isStaff(user) ? 'SELECT id, name FROM clubs ORDER BY name' : 'SELECT id, name FROM clubs WHERE id = ?', ...(isStaff(user) ? [] : [user.club_id ?? 0]));
+    const committees = isStaff(user) ? await all<{ id: number; name: string; n: number }>(db,
+      'SELECT cm.id, cm.name, (SELECT count(DISTINCT r.person_id) FROM person_roles r WHERE r.committee_id = cm.id AND r.current = 1) AS n FROM committees cm ORDER BY cm.sort, cm.name') : [];
     const sources = await all<{ id: number; label: string }>(db,
       `SELECT id, CASE WHEN is_template = 1 THEN internal_name ELSE COALESCE(NULLIF(subject, ''), internal_name, 'Án efnislínu') || ' (' || substr(COALESCE(sent_at, updated_at), 1, 10) || ')' END AS label
        FROM campaigns WHERE id <> ? AND deleted_at IS NULL AND (is_template = 1 OR status = 'sent') ${isStaff(user) ? '' : 'AND (is_template = 1 OR sender_club_id = ' + Number(user.club_id ?? 0) + ')'}
@@ -439,6 +425,14 @@ export function samskiptiRoutes(page: PageFn) {
             <div class="aud-list">
               {clubs.map((cl) => <label class="check" data-name={cl.name.toLowerCase()}><input type="checkbox" name="aud_clubs" value={String(cl.id)} checked={a.clubs?.includes(cl.id)} disabled={disabled} /> {cl.name}</label>)}
             </div>
+            {isStaff(user) && committees.length > 0 && (
+              <details class="aud-more" open={!!a.committees?.length}><summary>Stjórn, nefndir og ráð HSK</summary>
+                <div class="aud-tools"><button type="button" class="linklike" data-aud-set="1">Allir</button> · <button type="button" class="linklike" data-aud-set="0">Fjarlægja</button></div>
+                <div class="aud-list">
+                  {committees.map((cm) => <label class="check"><input type="checkbox" name="aud_committees" value={String(cm.id)} checked={a.committees?.includes(cm.id)} disabled={disabled} /> {cm.name} <span class="muted small">({cm.n})</span></label>)}
+                </div>
+              </details>
+            )}
             <h4>Stjórnarfólk og hlutverk</h4>
             <div class="aud-inline">{Object.entries(KINDS).map(([v, l]) => <label class="check"><input type="checkbox" name="aud_kinds" value={v} checked={a.kinds?.includes(v)} disabled={disabled} /> {l}</label>)}</div>
             <details class="aud-more"><summary>Eftir svæði</summary>

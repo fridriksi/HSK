@@ -588,6 +588,31 @@ try {
     && await admin.locator('[data-board-row]').first().locator('[name=board_name]').inputValue() === `Nefndarformaður ${stamp}`,
     'Nefnd: fólk vistast í sérreitum og raðast eftir stöðu');
 
+  // 3u. Einstaklingaskrá: fólk í nefnd verður einstaklingur með hlutverk og tengiliður í Samskiptum
+  const nefndUrl = admin.url().split('?')[0];
+  await admin.locator('[data-board-row]').first().locator('[name=board_email]').fill(`formadur.${stamp}@daemi.is`);
+  await admin.locator('[data-board-row]').first().locator('[name=board_phone]').fill('555 1234');
+  await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
+  await admin.goto(`${BASE}/stjorn/keppendur?flipi=einstaklingar&q=${encodeURIComponent(`Nefndarformaður ${stamp}`)}`);
+  const pRow = admin.locator('table.person-tbl tbody tr').first();
+  ok((await pRow.innerText()).includes(`Formaður, Prufunefnd ${stamp}`) && (await pRow.innerText()).includes(`formadur.${stamp}@daemi.is`), 'Einstaklingaskrá: nefndarfólk skráð með hlutverki og netfangi');
+  await pRow.locator('a').first().click();
+  await admin.waitForURL(/einstaklingar\/\d+/);
+  const personUrl = admin.url();
+  ok(await admin.locator(`.person-roles li:has-text("formadur.${stamp}@daemi.is")`).count() === 1, 'Einstaklingur er tengiliður í Samskiptum');
+  await admin.fill('#e-phone', '666 9999');
+  await Promise.all([admin.waitForURL(/m=vistad/), admin.click('.form-actions button:has-text("Vista")')]);
+  await admin.goto(nefndUrl);
+  await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
+  await admin.goto(personUrl);
+  ok(await admin.inputValue('#e-phone') === '666 9999', 'Handvirk breyting í einstaklingaskrá heldur þegar nefnd er vistuð aftur');
+  const tl = await (await admin.request.get(`${BASE}/stjorn/samskipti/tengilidir?q=${encodeURIComponent(`formadur.${stamp}`)}`)).text();
+  ok(tl.includes('Stjórn, nefnd eða ráð HSK') && tl.includes(`Nefndarformaður ${stamp}`), 'Samskipti: nefndarmaður með hlutverkið Stjórn, nefnd eða ráð HSK');
+  const pcsv = await (await admin.request.get(`${BASE}/stjorn/einstaklingar.csv?hopur=hsk&q=${encodeURIComponent(`Nefndarformaður ${stamp}`)}`)).text();
+  ok(pcsv.includes(`formadur.${stamp}@daemi.is`) && pcsv.includes('666 9999'), 'Einstaklingaskrá: listi sóttur sem CSV');
+  const anon = await fetch(personUrl, { redirect: 'manual' });
+  ok(anon.status >= 300 && anon.status < 400, 'Einstaklingaskrá er lokuð þeim sem eru ekki innskráðir');
+
   // 4. Viðburður (mót)
   await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);
   await admin.fill('#f_title', `Héraðsmót ${stamp}`);
