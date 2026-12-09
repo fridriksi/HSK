@@ -25,7 +25,7 @@
     // Innskráning með Microsoft: leigjandi HSK í Microsoft 365 (hsk.is). Aðeins notendur hans og persónulegir Microsoft-reikningar eru teknir gildir
     "MS_TENANT_ID": "9ff2719e-d6ab-4ce1-814e-933399f76d6f",
     // Auðkenni forrits í Microsoft Entra (opinbert). Leynilykillinn er MS_CLIENT_SECRET
-    "MS_CLIENT_ID": ""
+    "MS_CLIENT_ID": "5ba92fc4-bf1b-4ec0-a0fc-c67298813b6e"
     // Leyndarmál (wrangler secret put): ADMIN_EMAILS, SAMSKIPTI_EMAILS, LOGIN_KEY, IMPORT_TOKEN, GOOGLE_CLIENT_SECRET, MS_CLIENT_SECRET, RESEND_API_KEY, POSTMARK_SERVER_TOKEN, POSTMARK_WEBHOOK_KEY, UNSUBSCRIBE_SECRET
   },
   "observability": { "enabled": true },
