@@ -913,6 +913,7 @@ form.inline { display: inline; }
 .mis-section h2 { margin: 24px 0 12px; }
 .mis-item { margin: 12px 0; }
 .mis-item p { margin: .35rem 0; }
+.mis-item .mis-body { white-space: pre-line; }
 .mis-head { display: flex; gap: .75rem; align-items: flex-start; justify-content: space-between; }
 .mis-head h3 { margin: 0; }
 .mis-head .pill { flex: none; }

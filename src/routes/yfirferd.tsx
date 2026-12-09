@@ -127,7 +127,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
                   <h3>{i.title}</h3>
                   <span class={`pill ${PILL[i.status] ?? ''}`}>{MIS_STATUS[i.status] ?? i.status}</span>
                 </div>
-                {i.body && <p>{i.body}</p>}
+                {i.body && <p class="mis-body">{i.body}</p>}
                 {i.note && <p class="mis-note"><strong>Athugasemd HSK:</strong> {i.note}</p>}
                 <p class="muted small">{i.updated_by && i.updated_by !== 'Flutt úr skjali' ? `Síðast breytt ${dateLong(i.updated_at)} · ${i.updated_by}` : 'Óyfirfarið'}</p>
                 <details class="mis-edit">
