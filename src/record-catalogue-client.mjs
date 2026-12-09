@@ -1,5 +1,5 @@
 import { athleteParts } from './result-entries';
-import { CATALOGUE_PAGE_SIZE, catalogueSearch, catalogueSource, compareRecords, currentRecords, formatRecordCount } from './record-catalogue';
+import { CATALOGUE_PAGE_SIZE, CATEGORY_ORDER, catalogueSearch, isSwimEvent, catalogueSource, compareRecords, currentRecords, formatRecordCount } from './record-catalogue';
 
 const catalogue = document.querySelector('[data-record-catalogue]');
 // Keppendur sem eru faldir í vefumsjón fá ekki tengil á keppandasíðu
@@ -125,7 +125,7 @@ if (catalogue) {
   function setOptions(select, values, reverse = false) {
     const items = [...new Set(values.filter(Boolean))].sort(icelandic.compare);
     if (reverse) items.reverse();
-    for (const item of items) select.add(new Option(item, item));
+    for (const item of items) select.append(new Option(item, item));
   }
 
   let timer;
@@ -156,8 +156,16 @@ if (catalogue) {
     records = data;
     current = currentRecords(records);
     lookup = new Map(records.map((row) => [row, catalogueSearch([row.event, row.athlete, row.teammates, row.place, row.book, ...row.categories, ...row.groups].filter(Boolean).join(' '))]));
-    setOptions(eventFilter, records.map((row) => row.event));
-    setOptions(category, records.flatMap((row) => row.categories));
+    // Sundgreinar í sérhópi í fellilistanum, aðrar greinar saman
+    const events = records.map((row) => row.event);
+    for (const [label, swim] of [['Frjálsíþróttir og hlaup', false], ['Sund', true]]) {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      setOptions(group, events.filter((event) => isSwimEvent(event) === swim));
+      if (group.children.length) eventFilter.append(group);
+    }
+    const rank = (name) => { const i = CATEGORY_ORDER.indexOf(name); return i < 0 ? CATEGORY_ORDER.length : i; };
+    for (const name of [...new Set(records.flatMap((row) => row.categories))].sort((a, b) => rank(a) - rank(b) || icelandic.compare(a, b))) category.add(new Option(name, name));
     setOptions(age, records.flatMap(agesOf));
     setOptions(year, records.map(yearOf), true);
     controls.querySelector('fieldset').disabled = false;

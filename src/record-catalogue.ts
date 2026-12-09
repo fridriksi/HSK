@@ -271,10 +271,20 @@ export function canonicalEvent(value: string): string {
 }
 
 /** Samræmir greinaheiti og sameinar línur sem urðu eins við það (sama met skráð undir tveimur heitum). */
+// Sundmet (greinar merktar „· 25 m laug“ eða „· 50 m laug“) eru í eigin flokki, aðskilin frá öðrum metum
+export const SWIM_CATEGORY = 'Sund';
+export const isSwimEvent = (event: string) => /·\s*(25|50) m laug$/u.test(event);
+// Föst röð flokka í fellilista metaskrárinnar
+export const CATEGORY_ORDER = ['Utanhúss', 'Innanhúss', 'Öldungar utanhúss', 'Öldungar innanhúss', 'Fatlaðir', SWIM_CATEGORY, 'Önnur met'];
+
 export function canonicalCatalogue(rows: RecordResult[]): RecordResult[] {
   let changed = false;
   const out = rows.map((r) => {
     const event = canonicalEvent(r.event);
+    if (isSwimEvent(event) && !(r.categories.length === 1 && r.categories[0] === SWIM_CATEGORY)) {
+      r = { ...r, categories: [SWIM_CATEGORY] };
+      changed = true;
+    }
     if (event === r.event) return r;
     changed = true;
     let key = r.key;

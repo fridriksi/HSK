@@ -96,7 +96,7 @@ const areaOptions = Object.fromEntries(AREAS.map((a) => [a, a]));
 /** Flokkar metaskráa: hver flokkur er eitt spjald á síðunni HSK met */
 export const RECORD_CATEGORIES: Record<string, string> = {
   utanhuss: 'Utanhúss', innanhuss: 'Innanhúss', oldungar_uti: 'Öldungar utanhúss', oldungar_inni: 'Öldungar innanhúss',
-  fatladir: 'Fatlaðir', annad: 'Önnur met', reglur: 'Reglur og skýringar',
+  fatladir: 'Fatlaðir', sund: 'Sund', annad: 'Önnur met', reglur: 'Reglur og skýringar',
 };
 
 export const STATUS_LABELS: Record<string, string> = {

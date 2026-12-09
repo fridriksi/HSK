@@ -13,7 +13,7 @@ import { sendMail, notifyAdmins } from '../mail';
 import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap, todayIso } from '../grant';
 import { archivedRecords } from '../record-catalogue-data';
 import { catalogueRows } from '../record-rows';
-import { currentRecords, groupLabel } from '../record-catalogue';
+import { currentRecords, groupLabel, isSwimEvent, SWIM_CATEGORY } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
 import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
@@ -3163,7 +3163,8 @@ app.get('/met-gild', async (c) => {
   const current = currentRecords(all_);
   const sameEvent = all_.filter((r) => low(r.event) === event);
   if (!sameEvent.length) return c.json({ status: 'ny-grein' });
-  const sameCat = sameEvent.filter((r) => r.categories.includes(catLabel));
+  const wanted = isSwimEvent(sameEvent[0].event) ? SWIM_CATEGORY : catLabel;
+  const sameCat = sameEvent.filter((r) => r.categories.includes(wanted));
   const groupsHere = [...new Set(sameCat.flatMap((r) => r.groups))].sort((a, b) => a.localeCompare(b, 'is', { numeric: true }));
   const combo = sameCat.filter((r) => group ? r.groups.some((g) => low(g) === group) : r.groups.length === 0);
   if (!combo.length) return c.json({ status: 'enginn-flokkur', groups: groupsHere.slice(0, 40) });
