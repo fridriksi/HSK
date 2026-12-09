@@ -4,6 +4,9 @@ import type { Context, Hono } from 'hono';
 import type { Child } from 'hono/jsx';
 import { type AppEnv, all, one, run } from '../lib';
 import { dmy as dmyKt } from '../kennitala';
+import { catalogueRows } from '../record-rows';
+import { athleteParts } from '../result-entries';
+import { linkNames, lowName, sagaItems, type SagaItem } from '../saga-index';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 type Guard = (c: Context<AppEnv>) => Response | null;
@@ -15,7 +18,7 @@ const who = (c: Context<AppEnv>) => c.get('user')!.name || c.get('user')!.email;
 
 /** Flipar efst á síðum Einstaklingaskrár */
 export function PeopleTabs({ on }: { on: string }) {
-  const tabs: [string, string][] = [['', 'Einstaklingar'], ['stjornir', 'Staða stjórna'], ['tvitekningar', 'Tvítekningar'], ['afmaeli', 'Afmæli og viðurkenningar']];
+  const tabs: [string, string][] = [['', 'Einstaklingar'], ['stjornir', 'Staða stjórna'], ['tvitekningar', 'Tvítekningar'], ['samkeyrsla', 'Saga og met'], ['afmaeli', 'Afmæli og viðurkenningar']];
   return <nav class="subtabs">{tabs.map(([k, l]) => <a href={`/stjorn/einstaklingar${k ? '/' + k : ''}`} class={on === k ? 'on' : undefined} aria-current={on === k ? 'page' : undefined}>{l}</a>)}</nav>;
 }
 
@@ -155,7 +158,97 @@ export async function mergePersons(db: D1Database, keepId: number, dropId: numbe
 
 const richness = (p: Cand) => (p.kt_hash ? 4 : 0) + (p.name_key ? 2 : 0) + p.roles + (p.email ? 1 : 0) + p.meets;
 
+/** Öll nöfn í sögutöflum og HSK metum, með því sem þau tengjast */
+async function sourceNames(env: AppEnv['Bindings']) {
+  const saga = await sagaItems(env.DB);
+  const recs = new Map<string, { name: string; n: number; events: Set<string> }>();
+  for (const r of await catalogueRows(env)) {
+    if (!r.athlete) continue;
+    for (const x of athleteParts(r.athlete)) if (typeof x !== 'string') {
+      const k = lowName(x.name);
+      const e = recs.get(k) ?? recs.set(k, { name: x.name, n: 0, events: new Set() }).get(k)!;
+      e.n++; e.events.add(r.event);
+    }
+  }
+  const bySaga = new Map<string, { name: string; items: SagaItem[]; born: number | null }>();
+  for (const it of saga) {
+    const k = lowName(it.name);
+    const e = bySaga.get(k) ?? bySaga.set(k, { name: it.name, items: [], born: it.born ?? null }).get(k)!;
+    e.items.push(it);
+  }
+  return { bySaga, recs };
+}
+
 export function registerFolk(app: Hono<AppEnv>, page: PageFn, staffOnly: Guard) {
+  app.get('/einstaklingar/samkeyrsla', async (c) => {
+    const deny = staffOnly(c); if (deny) return deny;
+    const db = c.env.DB;
+    const { bySaga, recs } = await sourceNames(c.env);
+    // Sögunöfn fyrst (viðurkenningar o.fl.), svo nöfn methafa
+    const names = [...[...bySaga.values()].map((e) => ({ name: e.name, born: e.born })), ...[...recs.values()].filter((r) => !bySaga.has(lowName(r.name))).map((r) => ({ name: r.name, born: null }))];
+    const { links, suggestions, persons } = await linkNames(db, names);
+    const byId = new Map(persons.map((p) => [p.id, p]));
+    const where = (k: string) => {
+      const s = bySaga.get(k), r = recs.get(k);
+      const parts: string[] = [];
+      if (s) parts.push(s.items.map((i) => `${i.title}${i.year ? ` ${i.year}` : ''}`).join(', '));
+      if (r) parts.push(`HSK met: ${r.n} (${[...r.events].slice(0, 3).join(', ')}${r.events.size > 3 ? ' …' : ''})`);
+      return parts.join(' · ');
+    };
+    const sugg = [...suggestions.entries()].sort((a, b) => Number(!bySaga.has(a[0])) - Number(!bySaga.has(b[0])) || a[0].localeCompare(b[0], 'is'));
+    const auto = [...links.entries()].filter(([, l]) => l.auto).sort((a, b) => a[0].localeCompare(b[0], 'is'));
+    const confirmed = [...links.values()].filter((l) => !l.auto).length;
+    const display = (k: string) => bySaga.get(k)?.name ?? recs.get(k)?.name ?? k;
+    const btns = (k: string, pid: number, link: boolean) => <>
+      {link && <form method="post" action="/stjorn/einstaklingar/samkeyrsla/tengja" class="inline"><input type="hidden" name="name" value={k} /><input type="hidden" name="person" value={String(pid)} /><button class="btn small">Tengja</button></form>}{' '}
+      <form method="post" action="/stjorn/einstaklingar/samkeyrsla/hafna" class="inline"><input type="hidden" name="name" value={k} /><input type="hidden" name="person" value={String(pid)} /><button class="btn small ghost">Ekki sami</button></form>
+    </>;
+    return page(c, 'Saga og met', 'einstaklingar', <>
+      <h1>Saga og met</h1>
+      <PeopleTabs on="samkeyrsla" />
+      <p class="lead">Nöfn úr sögu HSK (íþróttamenn, sleifar- og skjaldarhafar, matmenn, Berþóra og heiðursviðurkenningar) og úr HSK metum, pöruð við Einstaklingaskrá.
+        Sama nafn tengist sjálfkrafa. Líkt nafn, t.d. „Lárus Ingi Friðfinnsson“ og „Lárus Ingi Friðfinns Bjarnason“, þarf að staðfesta með <strong>Tengja</strong>. Tengt efni birtist á spjaldi einstaklingsins og í ferli hans.</p>
+      <p class="muted">{sugg.length} tillögur bíða · {auto.length} tengd sjálfkrafa eftir sama nafni · {confirmed} staðfest</p>
+      <h2>Tillögur</h2>
+      {sugg.length ? <table class="tbl dup-tbl" data-no-sort>
+        <thead><tr><th>Nafn í sögu eða metum</th><th>Hvar</th><th>Einstaklingur í skránni</th></tr></thead>
+        <tbody>{sugg.map(([k, cands]) => <tr>
+          <td><strong>{display(k)}</strong>{bySaga.get(k)?.born && <small class="muted block">f. {bySaga.get(k)!.born}</small>}</td>
+          <td>{where(k)}</td>
+          <td>{cands.map((p) => <div class="match-row"><span><a href={`/stjorn/einstaklingar/${p.id}`}>{p.name}</a>{p.birth_date && <small class="muted"> · f. {dmyKt(p.birth_date)}</small>}</span><span class="nowrap">{btns(k, p.id, true)}</span></div>)}</td>
+        </tr>)}</tbody>
+      </table> : <p class="muted">Engar tillögur bíða.</p>}
+      <details class="acc">
+        <summary>Tengt sjálfkrafa eftir sama nafni ({auto.length})</summary>
+        <div class="acc-body">
+          <p class="help">Ef nafnið á við annan einstakling með sama nafni, smelltu á <strong>Ekki sami</strong>.</p>
+          <table class="tbl" data-no-sort>
+            <thead><tr><th>Nafn</th><th>Hvar</th><th>Einstaklingur</th><th></th></tr></thead>
+            <tbody>{auto.map(([k, l]) => <tr><td>{display(k)}</td><td>{where(k)}</td><td><a href={`/stjorn/einstaklingar/${l.personId}`}>{byId.get(l.personId)?.name}</a></td><td class="nowrap">{btns(k, l.personId, false)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+    </>);
+  });
+
+  app.post('/einstaklingar/samkeyrsla/:act{tengja|hafna}', async (c) => {
+    const deny = staffOnly(c); if (deny) return deny;
+    const f = await c.req.formData();
+    const name = lowName(String(f.get('name') ?? '')).slice(0, 200);
+    const pid = Number(f.get('person'));
+    const person = pid ? await one<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM persons WHERE id = ?', pid) : null;
+    if (!name || !person) return c.redirect('/stjorn/einstaklingar/samkeyrsla');
+    if (c.req.param('act') === 'tengja') {
+      await run(c.env.DB, 'INSERT OR REPLACE INTO person_aliases (name, person_id) VALUES (?, ?)', name, pid);
+      await run(c.env.DB, 'DELETE FROM person_name_rejects WHERE name = ? AND person_id = ?', name, pid);
+      await run(c.env.DB, 'INSERT INTO person_log (person_id, who, action) VALUES (?, ?, ?)', pid, who(c), `tengdi nafnið „${name}“ úr sögu eða metum`);
+    } else {
+      await run(c.env.DB, 'INSERT OR IGNORE INTO person_name_rejects (name, person_id) VALUES (?, ?)', name, pid);
+      await run(c.env.DB, 'DELETE FROM person_aliases WHERE name = ? AND person_id = ?', name, pid);
+    }
+    return c.redirect('/stjorn/einstaklingar/samkeyrsla');
+  });
+
   app.get('/einstaklingar/stjornir', async (c) => {
     const deny = staffOnly(c); if (deny) return deny;
     const [clubs, committees] = await Promise.all([boardStates(c.env.DB, 'clubs'), boardStates(c.env.DB, 'committees')]);
@@ -256,7 +349,7 @@ export function registerFolk(app: Hono<AppEnv>, page: PageFn, staffOnly: Guard) 
       <h1>Afmæli og viðurkenningar</h1>
       <PeopleTabs on="afmaeli" />
       <h2>Stórafmæli næstu 90 daga</h2>
-      <p class="help">30, 40 og 50 ára, og á fimm ára fresti eftir fimmtugt. Byggt á fæðingardegi {known} einstaklinga (úr kennitölu eða skráðum fæðingardegi).</p>
+      <p class="help">30, 40 og 50 ára, og á fimm ára fresti eftir fimmtugt. Byggt á fæðingardegi {known} einstaklinga (reiknaður úr kennitölu á spjaldi einstaklings).</p>
       {soon.length ? <table class="tbl">
         <thead><tr><th>Nafn</th><th>Afmælisdagur</th><th>Verður</th><th>Félag</th></tr></thead>
         <tbody>{soon.map((b) => <tr><td><a href={`/stjorn/einstaklingar/${b.id}`}>{b.name}</a></td><td data-sort={b.next}>{dmyKt(b.next)}{b.days === 0 ? ' (í dag)' : b.days === 1 ? ' (á morgun)' : ` (eftir ${b.days} daga)`}</td>

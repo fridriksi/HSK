@@ -35,6 +35,7 @@ import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerUmferd } from './umferd';
 import { registerHjalp } from './hjalp';
 import { registerLeit } from './leit';
+import { namesOf, sagaItems, lowName } from '../saga-index';
 import { registerFolk, PeopleTabs, staleBoards, clubBoardDue, upcomingBirthdays, HONOR_SUGGESTIONS } from './folk';
 import { DashHead, DashSection, Spark, MonthBars, MONTHS_SHORT, MONTHS, greeting } from '../views/dash';
 import { docxToHtml } from '../docx';
@@ -45,7 +46,7 @@ import { AREAS, areaAllows, parseAreas } from '../access';
 import { FEATURES, featureFlags, featureForPath, isMaster, masterView, setFeature } from '../features';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
 import { type Person, canSeeKt, personLog, revealKt, searchPersons, setPersonKt } from '../persons';
-import { dmy as dmyKt, maskKt } from '../kennitala';
+import { dmy as dmyKt, maskKt, parseKt, ktEnabled, ktHash } from '../kennitala';
 
 const app = new Hono<AppEnv>();
 type Row = Record<string, unknown> & { id: number };
@@ -2172,7 +2173,20 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
   for (const m of d.meets) if (m.start_date) evs.push({ at: m.start_date.slice(0, 10), text: <>Keppti á <a href={`/stjorn/mot/${m.id}/keppendur`}>{m.name}</a></> });
   for (const t of things) if (t.date) evs.push({ at: t.date.slice(0, 10), text: <>{t.alternate ? 'Varafulltrúi' : 'Fulltrúi'} á <a href={`/stjorn/heradsthing/${t.id}/fulltruar`}>{t.title}</a></> });
   for (const h of honors) if (h.year) evs.push({ at: String(h.year), text: <>Hlaut <strong>{h.title}</strong></> });
+  // HSK met keppandans: tengd eftir nafnalykli (sama og á keppandasíðu)
+  // Nöfn einstaklingsins í sögu og metum: eigið nafn (ef enginn annar ber það) og staðfestir rithættir (Saga og met)
+  const myNames = await namesOf(db, p);
+  const myKey = p.name_key ?? nameKey(p.name);
+  const myKeys = new Set([...(p.name_key ? [p.name_key] : []), ...[...myNames].map(nameKey)]);
+  const records = (await catalogueRows(c.env)).filter((r) => r.athlete && athleteParts(r.athlete).some((x) => typeof x !== 'string' && myKeys.has(x.key)));
+  const saga = (await sagaItems(db)).filter((it) => myNames.has(lowName(it.name)));
+  for (const it of saga) if (it.year) evs.push({ at: String(it.year), text: <>{/merki|félagi|kross|orða|formaður|Öðlingur/i.test(it.title) ? 'Hlaut' : ''} <a href={it.path}>{it.title}</a>{it.detail && <span class="muted"> ({it.detail})</span>}</> });
+  for (const r of records) if (r.dateKey) evs.push({ at: `${Math.floor(r.dateKey / 10000)}-${String(Math.floor(r.dateKey / 100) % 100).padStart(2, '0')}-${String(r.dateKey % 100).padStart(2, '0')}`,
+    text: <>HSK met í {r.event}: <strong>{r.result}</strong> <span class="muted">({[...r.categories, ...r.groups].join(', ')})</span></> });
   evs.sort((a, b) => b.at.localeCompare(a.at));
+  const ktErr = c.req.query('villa');
+  const sameKt = Number(c.req.query('sama')) || 0;
+  const sameName = sameKt ? (await one<{ name: string }>(db, 'SELECT name FROM persons WHERE id = ?', sameKt))?.name : null;
   const years = [...new Set(evs.map((e) => e.at.slice(0, 4)))];
   return page(c, p.name, 'einstaklingar', (
     <>
@@ -2188,7 +2202,6 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
             <div class="field"><label for="e-email">Netfang</label><input id="e-email" name="email" type="email" value={p.email} /></div>
             <div class="field"><label for="e-phone">Sími</label><input id="e-phone" name="phone" value={p.phone} inputmode="tel" /></div>
             <div class="field wide"><label for="e-addr">Heimilisfang</label><input id="e-addr" name="address" value={p.address} /></div>
-            {!p.kt_hash && <div class="field"><label for="e-birth">Fæðingardagur</label><input id="e-birth" name="birth_date" type="date" value={p.birth_date ?? ''} /><small class="help">Fyrir stórafmæli. Reiknast sjálfkrafa úr kennitölu ef hún er skráð.</small></div>}
             <div class="field wide"><label for="e-club">Félag</label><select id="e-club" name="club_id"><option value="">— Ekkert —</option>
               {clubs.map((cl) => <option value={String(cl.id)} selected={p.club_id === cl.id}>{cl.name}</option>)}</select></div>
             <div class="field wide"><label for="e-note">Athugasemd</label><textarea id="e-note" name="note" rows={2}>{p.note}</textarea><small class="help">Sést aðeins í vefumsjón.</small></div>
@@ -2199,6 +2212,28 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
             )}
             <div class="form-actions wide"><button class="btn">Vista</button></div>
           </form>
+          <h3 id="kennitala">Kennitala</h3>
+          {ktErr && <div class="flash err" role="alert">{ktErr}{sameKt && sameName ? <> Ef þetta er sami einstaklingurinn má sameina þá.</> : null}</div>}
+          {sameKt > 0 && sameName ? (
+            <form method="post" action="/stjorn/einstaklingar/sameina" class="inline" data-confirm={`Sameina ${p.name} og ${sameName}? Þetta er ekki hægt að afturkalla.`}>
+              <input type="hidden" name="a" value={String(sameKt)} /><input type="hidden" name="b" value={String(id)} /><input type="hidden" name="keep" value={String(sameKt)} />
+              <button class="btn small">Sameina við {sameName}</button>
+            </form>
+          ) : null}
+          <p>{p.kt_hash
+            ? (d.admin ? (d.shown ? <code>{d.shown}</code> : <><code>{p.birth_date ? maskKt(p.birth_date.slice(8, 10) + p.birth_date.slice(5, 7) + p.birth_date.slice(2, 4) + '0000') : 'Skráð'}</code>{' '}
+                <form method="post" action={`/stjorn/einstaklingar/${id}/kennitala#kennitala`} class="inline"><input type="hidden" name="action" value="reveal" /><button class="btn ghost small">Sýna kennitölu</button></form></>)
+              : 'Skráð (aðeins stjórnendur HSK sjá kennitölur)')
+            : p.no_kt ? `Án íslenskrar kennitölu${p.birth_date ? `, f. ${dmyKt(p.birth_date)}` : ''}` : <span class="pill">Ekki skráð</span>}
+            {p.kt_hash && p.birth_date && <small class="muted block">Fæðingardagur {dmyKt(p.birth_date)}</small>}</p>
+          {d.admin && (
+            <form method="post" action={`/stjorn/einstaklingar/${id}/kennitala#kennitala`} class="form-grid">
+              <input type="hidden" name="action" value="kt" />
+              <div class="field"><label for="e-kt">{p.kt_hash ? 'Breyta kennitölu' : 'Skrá kennitölu'}</label><input id="e-kt" name="kt" inputmode="numeric" autocomplete="off" placeholder="000000-0000" required /></div>
+              <div class="form-actions"><button class="btn ghost">Vista kennitölu</button></div>
+            </form>
+          )}
+          <p class="help">Með kennitölu tengjast skráningar á héraðsmót, önnur mót og héraðsþing sjálfkrafa þessu spjaldi, og fæðingardagur reiknast úr henni. HSK met tengjast eftir nafni keppandans. Kennitalan er dulkóðuð og hver uppfletting er skráð.</p>
         </section>
         <section class="panel">
           <h2>Núverandi hlutverk</h2>
@@ -2209,6 +2244,10 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
           <h3>Í Samskiptum</h3>
           {contacts.length ? <ul class="person-roles">{contacts.map((t) => <li>{t.email} · {KINDS[t.kind] ?? t.kind} · {t.club ?? 'HSK'} · {t.unsubscribed_at ? 'Afskráð' : t.suppressed ? 'Óvirkt netfang' : 'Virkt'}</li>)}</ul>
             : <p class="muted">{p.email ? 'Ekki tengiliður í Samskiptum. Fólk í stjórnum og nefndum verður tengiliðir sjálfkrafa.' : 'Ekkert netfang skráð.'}</p>}
+          {saga.length > 0 && <>
+            <h3>Saga og viðurkenningar HSK</h3>
+            <ul class="person-roles">{saga.map((it) => <li><strong>{it.title}</strong>{it.year ? `, ${it.year}` : ''} <small class="muted block"><a href={it.path}>{it.page}</a>{it.detail ? ` · ${it.detail}` : ''}{lowName(it.name) !== lowName(p.name) ? ` · skráð sem ${it.name}` : ''}</small></li>)}</ul>
+          </>}
           <h3 id="vidurkenningar">Viðurkenningar</h3>
           {honors.length ? <ul class="person-roles">{honors.map((h) => <li class="honor-row"><span><strong>{h.title}</strong>{h.year ? `, ${h.year}` : ''}{h.note && <small class="muted block">{h.note}</small>}</span>
             <form method="post" action={`/stjorn/einstaklingar/${id}/vidurkenning/${h.id}/eyda`} class="inline" data-confirm={`Eyða viðurkenningunni ${h.title}?`}><button class="btn small ghost danger">Eyða</button></form></li>)}</ul>
@@ -2224,10 +2263,11 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
           </details>
           <h3>Keppni og héraðsþing</h3>
           <ul class="person-roles">
+            {records.length > 0 && <li>HSK met: <a href={`/mot/keppendur/${myKey}`}>{records.length} {records.length === 1 ? 'met' : 'met'}</a> <span class="muted">(sjá Feril)</span></li>}
             {p.name_key && <li><a href={`/stjorn/keppendur/${p.name_key}#kennitala`}>Keppandasíða og kennitala</a></li>}
             {d.meets.map((m) => <li>Mót: <a href={`/stjorn/mot/${m.id}/keppendur`}>{m.name}</a></li>)}
             {d.things.map((t) => <li>Héraðsþing: <a href={`/stjorn/heradsthing/${t.id}/fulltruar`}>{t.title}</a>{t.alternate ? ' (varafulltrúi)' : ''}</li>)}
-            {!p.name_key && !d.meets.length && !d.things.length && <li class="muted">Hvorki keppandi né þingfulltrúi.</li>}
+            {!p.name_key && !d.meets.length && !d.things.length && !records.length && <li class="muted">Hvorki keppandi né þingfulltrúi.</li>}
           </ul>
         </section>
       </div>
@@ -2237,7 +2277,7 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
           <li><span class="tl-year">{y}</span>
             <ul>{evs.filter((e) => e.at.startsWith(y)).map((e) => <li>{e.at.length > 4 && <span class="tl-date">{dmyKt(e.at)}</span>}<span>{e.text}</span></li>)}</ul>
           </li>
-        ))}</ol> : <p class="muted">Ekkert skráð enn. Hlutverk, mót, héraðsþing og viðurkenningar birtast hér.</p>}
+        ))}</ol> : <p class="muted">Ekkert skráð enn. Hlutverk, mót, HSK met, héraðsþing og viðurkenningar birtast hér.</p>}
       </section>
     </>
   ));
@@ -2252,7 +2292,7 @@ app.post('/einstaklingar/:id{[0-9]+}', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const id = Number(c.req.param('id'));
   const db = c.env.DB;
-  const p = await one<{ email: string; phone: string; address: string; kt_hash: string | null; birth_date: string | null }>(db, 'SELECT email, phone, address, kt_hash, birth_date FROM persons WHERE id = ?', id);
+  const p = await one<{ email: string; phone: string; address: string }>(db, 'SELECT email, phone, address FROM persons WHERE id = ?', id);
   if (!p) return c.notFound();
   const f = await c.req.formData();
   const v = (k: string, max = 200) => String(f.get(k) ?? '').trim().slice(0, max);
@@ -2265,14 +2305,37 @@ app.post('/einstaklingar/:id{[0-9]+}', async (c) => {
   const manual = !hasRoles || changed || f.get('contact_manual') === '1' ? 1 : 0;
   await run(db, "UPDATE persons SET name = ?, email = ?, phone = ?, address = ?, club_id = ?, note = ?, contact_manual = ?, updated_at = datetime('now') WHERE id = ?",
     name, email, phone, address, Number(f.get('club_id')) || null, v('note', 2000), manual, id);
-  // Fæðingardagur er aðeins skráður handvirkt ef kennitala er ekki skráð (annars reiknast hann úr henni)
-  const birth = v('birth_date', 10);
-  if (!p.kt_hash && f.has('birth_date')) await run(db, 'UPDATE persons SET birth_date = ? WHERE id = ?', /^\d{4}-\d{2}-\d{2}$/.test(birth) ? birth : null, id);
   await run(db, "UPDATE contacts SET name = ?, phone = CASE WHEN ? <> '' THEN ? ELSE phone END, updated_at = datetime('now') WHERE person_id = ?", name, phone, phone, id);
   if (email && email !== p.email) await run(db, 'UPDATE OR IGNORE contacts SET email = ? WHERE person_id = ? AND email = ?', email, id, p.email);
   const u = c.get('user')!;
   await personLog(db, id, u.name || u.email, 'breytti tengiliðaupplýsingum');
   return c.redirect(`/stjorn/einstaklingar/${id}?m=vistad`);
+});
+
+// Kennitala á spjaldi einstaklings: skrá, breyta eða sýna (aðeins stjórnendur HSK)
+app.post('/einstaklingar/:id{[0-9]+}/kennitala', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const user = c.get('user')!;
+  if (!canSeeKt(user)) return c.text('Aðeins stjórnendur HSK sjá og skrá kennitölur.', 403);
+  const id = Number(c.req.param('id'));
+  const person = await one<Person>(c.env.DB, 'SELECT * FROM persons WHERE id = ?', id);
+  if (!person) return c.notFound();
+  const by = user.name || user.email;
+  const f = await c.req.formData();
+  if (f.get('action') === 'reveal') {
+    const kt = await revealKt(c.env, person, by);
+    c.set('ktShown' as never, (kt ? `${kt.slice(0, 6)}-${kt.slice(6)}` : 'Ekki tókst að lesa kennitöluna') as never);
+    return personPage(c, id);
+  }
+  const input = String(f.get('kt') || '');
+  const err = await setPersonKt(c.env, person, input, by);
+  if (err) {
+    // Kennitalan er þegar á öðrum einstaklingi (t.d. skráðum á mót): bjóða sameiningu
+    const kt = parseKt(input);
+    const other = kt && ktEnabled(c.env.KT_KEY) ? await one<{ id: number }>(c.env.DB, 'SELECT id FROM persons WHERE kt_hash = ? AND id <> ?', await ktHash(c.env.KT_KEY, kt), id) : null;
+    return c.redirect(`/stjorn/einstaklingar/${id}?villa=${encodeURIComponent(err)}${other ? `&sama=${other.id}` : ''}#kennitala`);
+  }
+  return c.redirect(`/stjorn/einstaklingar/${id}?m=vistad#kennitala`);
 });
 
 app.get('/einstaklingar.json', async (c) => {

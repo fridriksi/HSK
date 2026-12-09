@@ -653,6 +653,23 @@ try {
   ok(await admin.locator(`table tr:has-text("Nefndarformaður ${stamp}"):has-text("Gullmerki HSK")`).count() === 1, 'Afmæli og viðurkenningar: viðurkenningin er á listanum');
   ok((await admin.goto(`${BASE}/stjorn/einstaklingar/stjornir`)).status() === 200 && await admin.locator(`tr:has-text("Prufunefnd ${stamp}") .pill`).innerText() === 'Uppfærð', 'Staða stjórna: nefnd með nýlegum fundi er uppfærð');
 
+  // 3u3b. Kennitala á spjaldi: fæðingardagur reiknast og sama kennitala á öðrum býður sameiningu
+  const ktOf = (ddmm, yyyy) => { for (let i = 20 + Math.floor(Math.random() * 60); i < 99; i++) { const x = ddmm + yyyy.slice(2) + String(i); const sum = [3, 2, 7, 6, 5, 4, 3, 2].reduce((t, w, j) => t + w * Number(x[j]), 0); let k = 11 - (sum % 11); if (k === 11) k = 0; if (k < 10) return x + k + '9'; } };
+  const dd = String(1 + Math.floor(Math.random() * 28)).padStart(2, '0');
+  const testKt = ktOf(dd + '03', '1970');
+  await admin.goto(personUrl);
+  await admin.fill('#e-kt', testKt);
+  await Promise.all([admin.waitForURL(/m=vistad/), admin.click('button:has-text("Vista kennitölu")')]);
+  ok((await admin.locator('main').innerText()).includes(`Fæðingardagur ${dd}.03.1970`), 'Spjald einstaklings: kennitala skráð og fæðingardagur reiknaður úr henni');
+  await admin.goto(`${BASE}/stjorn/einstaklingar`);
+  await admin.fill('#n-name', `Kt Tvífari ${stamp}`);
+  await Promise.all([admin.waitForURL(/einstaklingar\/\d+\?m=vistad/), admin.click('button:has-text("Skrá einstakling")')]);
+  await admin.fill('#e-kt', testKt);
+  await Promise.all([admin.waitForURL(/villa=/), admin.click('button:has-text("Vista kennitölu")')]);
+  ok(await admin.locator(`button:has-text("Sameina við Nefndarformaður ${stamp}")`).count() === 1, 'Spjald einstaklings: kennitala sem er á öðrum býður sameiningu');
+  await Promise.all([admin.waitForURL(/m=sameinad/), admin.click(`button:has-text("Sameina við Nefndarformaður ${stamp}")`)]);
+  ok(admin.url().startsWith(personUrl.split('?')[0]), 'Spjald einstaklings: sameinað við þann sem á kennitöluna');
+
   // 3u4. Tvítekning: tveir rithættir sama nafns sameinaðir; annar verður „einnig skráð sem“
   for (const nm of [`Tvítak Prufa ${stamp}`, `Tvitak Prufa ${stamp}`]) {
     await admin.goto(`${BASE}/stjorn/einstaklingar`);
@@ -666,6 +683,16 @@ try {
   ok(await admin.locator('.flash.ok:has-text("sameinaðir")').count() === 1 && (await admin.locator('main').innerText()).includes('Einnig skráð sem'), 'Tvítekningar: sameinað og hinn rithátturinn skráður');
   await admin.goto(`${BASE}/stjorn/einstaklingar?q=${encodeURIComponent(`Prufa ${stamp}`)}`);
   ok(await admin.locator('table.person-tbl tbody tr').count() === 1, 'Tvítekningar: aðeins einn einstaklingur eftir');
+
+  // 3u5. Samkeyrsla: saga og HSK met borin saman við nöfn í einstaklingaskrá
+  await admin.goto(`${BASE}/stjorn/einstaklingar/samkeyrsla`);
+  ok((await admin.locator('main').innerText()).includes('tengd sjálfkrafa'), 'Samkeyrsla: síðan opnast með yfirliti');
+  const sugg = admin.locator('.dup-tbl tbody tr');
+  const nSugg = await sugg.count();
+  if (nSugg) {
+    await Promise.all([admin.waitForURL(/samkeyrsla/), sugg.first().locator('button:has-text("Ekki sami")').click()]);
+    ok(await admin.locator('.dup-tbl tbody tr').count() === nSugg - 1, 'Samkeyrsla: „Ekki sami“ fjarlægir tillögu');
+  }
 
   // 3v. Hjálparsíða: leit finnur leiðbeiningar og opnar þær
   await admin.goto(`${BASE}/stjorn/hjalp`);
