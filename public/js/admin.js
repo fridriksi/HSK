@@ -10,6 +10,31 @@
 
   // Valmynd í síma: opna/loka
   const side = document.querySelector('.side');
+  // Minnka valmynd í táknastiku á tölvu; valið er munað í vafranum
+  const mini = document.querySelector('[data-side-mini]');
+  const shell = document.documentElement;
+  if (mini) {
+    const setMini = (on) => {
+      shell.classList.toggle('side-compact', on);
+      mini.setAttribute('aria-pressed', String(on));
+      mini.title = on ? 'Stækka valmynd' : 'Minnka valmynd';
+      const l = mini.querySelector('.side-label'); if (l) l.textContent = on ? 'Stækka valmynd' : 'Minnka valmynd';
+    };
+    setMini(shell.classList.contains('side-compact'));
+    mini.addEventListener('click', () => {
+      const on = !shell.classList.contains('side-compact'); setMini(on);
+      try { localStorage.setItem('hsk-side-mini', on ? '1' : '0'); } catch (e) { /* ekkert */ }
+    });
+  }
+  // Ctrl K / Cmd K: leit efst á síðunni
+  const topQ = document.querySelector('[data-top-search]');
+  if (topQ) document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); topQ.focus(); topQ.select(); }
+  });
+  // Notandavalmynd lokast þegar smellt er utan hennar
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('details.user-menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
   const toggle = document.querySelector('[data-side-toggle]');
   if (side && toggle) {
     const set = (open) => {

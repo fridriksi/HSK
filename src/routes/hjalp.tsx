@@ -39,8 +39,8 @@ const GROUPS: Group[] = [
             <li>Skrifaðu netfangið þitt í reitinn <B>Fá innskráningartengil í tölvupósti</B> og smelltu á <B>Senda innskráningartengil</B>.</li>
             <li>Opnaðu póstinn „Innskráning á vef HSK“ og smelltu á tengilinn. Hann gildir í 20 mínútur og aðeins einu sinni.</li>
           </ol>
-          <p>Ef þú hefur sett lykilorð getur þú í staðinn skrifað <B>Netfang</B> og <B>Lykilorð</B> og smellt á <B>Skrá inn</B>. Lykilorð setur þú undir <B>Lykilorð</B> neðst í valmyndinni (minnst 10 stafir).</p>
-          <p>Starfsfólk HSK notar @hsk.is-netfangið sitt. Formenn aðildarfélaga nota netfangið sem þeim var boðið með. Innskráning gildir í 30 daga. Til að skrá þig út smellir þú á <B>Skrá út</B> neðst í valmyndinni.</p>
+          <p>Ef þú hefur sett lykilorð getur þú í staðinn skrifað <B>Netfang</B> og <B>Lykilorð</B> og smellt á <B>Skrá inn</B>. Lykilorð setur þú undir <B>Lykilorð</B> í valmyndinni sem opnast þegar þú smellir á nafnið þitt efst til hægri (minnst 10 stafir).</p>
+          <p>Starfsfólk HSK notar @hsk.is-netfangið sitt. Formenn aðildarfélaga nota netfangið sem þeim var boðið með. Innskráning gildir í 30 daga. Til að skrá þig út smellir þú á nafnið þitt efst til hægri og velur <B>Skrá út</B>.</p>
           <Tip>Fékkstu „Innskráningartengillinn er útrunninn eða hefur þegar verið notaður“? Biddu bara um nýjan tengil. Ef netfangið hefur ekki aðgang þarf stjórnandi að bjóða þér inn (sjá „Notendur og aðgangur“).</Tip>
         </>,
       },
@@ -55,7 +55,7 @@ const GROUPS: Group[] = [
             <li><B>Félagsaðgangur</B> (formenn og tengiliðir aðildarfélaga) sendir inn fréttir og viðburði, uppfærir <B>Mitt félag</B> og hleður upp myndum og skjölum félagsins.</li>
             <li><B>Hlutverk</B>, t.d. „Ljósmyndari“, sér aðeins þau svæði sem hakað er við í hlutverkinu.</li>
           </ul>
-          <p><B>Skoða vef</B> neðst í valmyndinni opnar vefinn í nýjum flipa. Þar sést stika efst með <B>Vefumsjón</B>, <B>Nýtt</B> og tengli til að breyta síðunni sem þú ert á.</p>
+          <p><B>Skoða vef</B> efst til hægri opnar vefinn í nýjum flipa. Þar sést stika efst með <B>Vefumsjón</B>, <B>Nýtt</B> og tengli til að breyta síðunni sem þú ert á.</p>
         </>,
       },
       {
@@ -634,19 +634,34 @@ const QUICK: { id: string; icon: IconName; title: string; text: string }[] = [
   { id: 'senda-post', icon: 'mail', title: 'Senda fjölpóst', text: 'Fréttabréf og tilkynningar' },
 ];
 
+/** Hvaða leiðbeiningar notandinn sér: aðeins það sem hann hefur aðgang að. */
+function seesFor(u: User) {
+  const staff = isStaff(u);
+  return (a: Article) => {
+    if (a.who === 'club') return !staff || !u.areas;
+    if (!staff) return a.who === 'all' && !a.area || (a.who === 'all' && ['skrar', 'vidburdir', 'skil', 'mot'].includes(a.area ?? ''));
+    if (a.adminOnly && u.role !== 'admin') return false;
+    if (u.areas) return !a.area ? a.who === 'all' : u.areas.includes(a.area);
+    return true;
+  };
+}
+
+/** Lágstafir án kommna, ð/þ/æ/ö umrituð, svo leit verði óháð stafsetningu (sama regla og í admin.js). */
+export const fold = (s: string) => s.toLowerCase().replace(/ð/g, 'd').replace(/þ/g, 'th').replace(/æ/g, 'ae').replace(/ö/g, 'o')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Leiðbeiningar sem notandinn sér, til leitar í efstu stikunni. */
+export function helpIndex(u: User) {
+  const sees = seesFor(u);
+  return GROUPS.flatMap((g) => g.articles.filter(sees).map((a) => ({ id: a.id, title: a.title, summary: a.summary, text: fold(`${a.title} ${a.summary} ${a.keywords ?? ''}`) })));
+}
+
 export function registerHjalp(app: Hono<AppEnv>, page: PageFn) {
   app.get('/hjalp', async (c) => {
     const u = c.get('user')!;
     contact.phone = await getSetting(c.env.DB, 'contact_phone', '482 1189');
     contact.email = await getSetting(c.env.DB, 'contact_email', 'hsk@hsk.is');
-    const staff = isStaff(u);
-    const sees = (a: Article) => {
-      if (a.who === 'club') return !staff || !u.areas;
-      if (!staff) return a.who === 'all' && !a.area || (a.who === 'all' && ['skrar', 'vidburdir', 'skil', 'mot'].includes(a.area ?? ''));
-      if (a.adminOnly && u.role !== 'admin') return false;
-      if (u.areas) return !a.area ? a.who === 'all' : u.areas.includes(a.area);
-      return true;
-    };
+    const sees = seesFor(u);
     const groups = GROUPS.map((g) => ({ ...g, articles: g.articles.filter(sees) })).filter((g) => g.articles.length);
     const ids = new Set(groups.flatMap((g) => g.articles.map((a) => a.id)));
     const quick = QUICK.filter((q) => ids.has(q.id)).slice(0, 6);

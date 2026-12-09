@@ -17,6 +17,15 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
     samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
     skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders', umferd: 'chart', hjalp: 'help',
   };
+  // Yfirflokkur síðu (birtist fyrir ofan fyrirsögn), sami og í valmyndinni
+  const GROUP: Record<string, string> = {
+    yfirferd: 'Yfirlit', frettir: 'Fréttir', myndasofn: 'Fréttir', vidburdir: 'Mót og úrslit', urslit: 'Mót og úrslit', 'ny-met': 'Mót og úrslit', met: 'Mót og úrslit',
+    keppendur: 'Mót og úrslit', mot: 'Mót og úrslit', felog: 'Aðildarfélög', samskipti: 'Aðildarfélög', nefndir: 'Um HSK', skjol: 'Um HSK', heradsthing: 'Um HSK',
+    sidur: 'Vefurinn', stillingar: 'Vefurinn', styrktaradilar: 'Vefurinn', auglysingar: 'Vefurinn', skrar: 'Vefurinn', umferd: 'Vefurinn', notendur: 'Vefurinn',
+    skil: 'Umsóknir og skil', umsoknir: 'Umsóknir og skil', hjalp: 'Hjálp', master: 'Vefurinn',
+  };
+  const kicker = staff && !user?.areas ? GROUP[active ?? ''] : undefined;
+  const who = user ? (user.name || user.email) : '';
   const link = (href: string, label: string, key: string | string[], badge?: number) => {
     const k = ([] as string[]).concat(key);
     const on = k.includes(active ?? '');
@@ -36,6 +45,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" />
         <link rel="stylesheet" href={asset('/css/admin.css')} />
         <link rel="stylesheet" href={asset('/css/tables.css')} />
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('hsk-side-mini')==='1')document.documentElement.classList.add('side-compact')}catch(e){}" }} />
       </head>
       <body>
         {user ? (
@@ -114,20 +124,25 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                 )}
                 <ul class="side-help">{link('/stjorn/hjalp', 'Hjálp og leiðbeiningar', 'hjalp')}</ul>
               </nav>
-              <div class="side-quick">
-                <a href="/" target="_blank" title="Skoða vef" aria-label="Skoða vef"><Icon name="eye" /></a>
-                <form method="post" action="/stjorn/utskra"><button title="Skrá út" aria-label="Skrá út"><Icon name="logout" /></button></form>
+              <button type="button" class="side-mini" data-side-mini aria-pressed="false" title="Minnka valmynd"><Icon name="collapse" class="i-close" /><Icon name="expand" class="i-open" /><span class="side-label">Minnka valmynd</span></button>
               </div>
-              <div class="side-user">
-                <div class="side-who">
-                  <span class="side-avatar" aria-hidden="true">{(user.name || user.email).trim().charAt(0).toUpperCase()}</span>
-                  <div><strong>{user.name || user.email}</strong><small>{user.roleName ?? ROLE_LABEL[user.role]}</small></div>
-                </div>
+            </aside>
+            <div class="main-wrap">
+            <header class="topbar">
+              {staff && !user.areas ? (
+                <form class="top-search" method="get" action="/stjorn/leit" role="search">
+                  <Icon name="search" />
+                  <label for="top-q" class="sr-only">Leita</label>
+                  <input id="top-q" name="q" type="search" placeholder="Finna fólk, félög og efni" autocomplete="off" data-top-search />
+                  <kbd>Ctrl K</kbd>
+                </form>
+              ) : <span class="top-brand">Vefumsjón HSK</span>}
+              <div class="top-right">
                 {viewAs && (
                   <form method="post" action="/stjorn/syn" class="view-as">
                     <label for="syn">Sýn</label>
                     <select id="syn" name="syn" data-autosubmit>
-                      <option value="" selected={!viewAs.current}>Stjórnandi (eigin aðgangur)</option>
+                      <option value="" selected={!viewAs.current}>Stjórnandi</option>
                       <option value="editor" selected={viewAs.current === 'editor'}>Ritstjóri</option>
                       <optgroup label="Félagsaðgangur">
                         {viewAs.clubs.map((cl) => <option value={`club:${cl.id}`} selected={viewAs.current === `club:${cl.id}`}>{cl.name}</option>)}
@@ -136,14 +151,21 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <noscript><button class="btn small ghost">Skipta</button></noscript>
                   </form>
                 )}
-                <ul class="side-actions">
-                  <li><a href="/stjorn/adgangur"><Icon name="key" />Lykilorð</a></li>
-                  <li><a href="/" target="_blank"><Icon name="eye" />Skoða vef</a></li>
-                  <li><form method="post" action="/stjorn/utskra"><button><Icon name="logout" />Skrá út</button></form></li>
-                </ul>
+                <a class="top-link" href="/" target="_blank"><Icon name="eye" /><span>Skoða vef</span></a>
+                <details class="user-menu">
+                  <summary aria-label="Notandi">
+                    <span class="side-avatar" aria-hidden="true">{who.trim().charAt(0).toUpperCase()}</span>
+                    <span class="user-name"><strong>{who}</strong><small>{user.roleName ?? ROLE_LABEL[user.role]}</small></span>
+                    <Icon name="chevronDown" />
+                  </summary>
+                  <ul class="user-drop">
+                    <li><a href="/stjorn/adgangur"><Icon name="key" />Lykilorð</a></li>
+                    <li><a href="/stjorn/hjalp"><Icon name="help" />Hjálp og leiðbeiningar</a></li>
+                    <li><form method="post" action="/stjorn/utskra"><button><Icon name="logout" />Skrá út</button></form></li>
+                  </ul>
+                </details>
               </div>
-              </div>
-            </aside>
+            </header>
             <main class="main">
               {viewAs?.current && (
                 <div class="view-banner" role="status">
@@ -153,8 +175,10 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
               )}
               {flash && <div class="flash ok" role="status">{flash}</div>}
               {error && <div class="flash err" role="alert">{error}</div>}
+              {kicker && <p class="admin-kicker">{kicker}</p>}
               {children}
             </main>
+            </div>
           </div>
         ) : (
           <main class="login-main">{children}</main>

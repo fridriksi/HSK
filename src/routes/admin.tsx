@@ -34,6 +34,8 @@ import { registerHreinsun } from './hreinsun';
 import { registerYfirferd, yfirferdBadge } from './yfirferd';
 import { registerUmferd } from './umferd';
 import { registerHjalp } from './hjalp';
+import { registerLeit } from './leit';
+import { DashHead, DashSection, Spark, MonthBars, MONTHS_SHORT, MONTHS, greeting } from '../views/dash';
 import { docxToHtml } from '../docx';
 import { syncPeople } from '../people';
 import { KINDS } from '../campaigns';
@@ -311,7 +313,7 @@ app.get('/master', async (c) => {
         </table></div>
         <button class="btn">Vista</button>
       </form>
-      <p class="muted small">Til að sjá vefumsjónina eins og aðrir: veldu „Ritstjóri“ eða félag undir „Sýn“ neðst í valmyndinni.</p>
+      <p class="muted small">Til að sjá vefumsjónina eins og aðrir: veldu „Ritstjóri“ eða félag undir „Sýn“ efst á síðunni.</p>
     </>
   ));
 });
@@ -348,6 +350,7 @@ registerThing(app, page);
 registerHreinsun(app, page, mediaUses);
 registerUmferd(app, page);
 registerHjalp(app, page);
+registerLeit(app, page);
 registerYfirferd(app, page, { dupes: (c, path) => dupesView(c, path), fixes: (db) => fixesView(db), mediaUses });
 registerMot(app, page);
 
@@ -374,25 +377,32 @@ app.get('/', async (c) => {
       `SELECT 'frettir' AS t, id, title, status, review_note, created_at FROM news WHERE club_id = ?
        UNION ALL SELECT 'vidburdir', id, title, status, review_note, created_at FROM events WHERE club_id = ?
        ORDER BY created_at DESC LIMIT 30`, user.club_id ?? 0, user.club_id ?? 0);
+    const waiting = mine.filter((r) => r.status === 'pending').length;
     return page(c, 'Yfirlit', 'home', (
-      <>
-        <h1>Velkomin{user.name ? `, ${user.name}` : ''}</h1>
-        <p class="lead">Þú ert skráð/ur inn fyrir <strong>{club?.name ?? 'aðildarfélag'}</strong>. Fréttir og viðburðir sem þú sendir inn birtast eftir að starfsfólk HSK hefur samþykkt þau.</p>
-        <div class="actions">
-          <a class="btn" href="/stjorn/frettir/nytt">Senda inn frétt</a>
-          <a class="btn" href="/stjorn/vidburdir/nytt">Senda inn viðburð</a>
-          <a class="btn ghost" href={`/stjorn/felog/${user.club_id ?? 0}`}>Uppfæra upplýsingar um félagið</a>
+      <div class="dash">
+        <DashHead title={greeting(user.name)} lead={<>Þú ert skráð/ur inn fyrir <strong>{club?.name ?? 'aðildarfélag'}</strong>. {waiting ? `${waiting === 1 ? '1 innsending bíður' : `${waiting} innsendingar bíða`} samþykktar HSK.` : 'Fréttir og viðburðir sem þú sendir inn birtast eftir að starfsfólk HSK hefur samþykkt þau.'}</>} />
+        <div class="dash-body">
+          <div class="dash-main">
+            <DashSection n={1} title="Senda inn">
+              <ul class="dash-actions">
+                <li><a href="/stjorn/frettir/nytt"><Icon name="news" /><span><strong>Senda inn frétt</strong><small>Birtist eftir samþykki HSK</small></span><Icon name="arrowRight" /></a></li>
+                <li><a href="/stjorn/vidburdir/nytt"><Icon name="calendar" /><span><strong>Senda inn viðburð</strong><small>Mót, námskeið eða annar viðburður</small></span><Icon name="arrowRight" /></a></li>
+                <li><a href={`/stjorn/felog/${user.club_id ?? 0}`}><Icon name="users" /><span><strong>Uppfæra upplýsingar um félagið</strong><small>Stjórn, netfang, merki og fleira</small></span><Icon name="arrowRight" /></a></li>
+              </ul>
+            </DashSection>
+            <DashSection n={2} title="Innsent efni">
+              {mine.length === 0 ? <p class="muted">Ekkert innsent efni enn.</p> : (
+                <table class="tbl">
+                  <thead><tr><th>Heiti</th><th>Sent</th><th>Staða</th><th>Athugasemd</th></tr></thead>
+                  <tbody>{mine.map((r) => (
+                    <tr><td><a href={`/stjorn/${r.t}/${r.id}`}>{r.title}</a></td><td>{dateLong(r.created_at)}</td><td><StatusPill status={r.status} /></td><td>{r.review_note}</td></tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </DashSection>
+          </div>
         </div>
-        <h2>Innsent efni</h2>
-        {mine.length === 0 ? <p class="muted">Ekkert innsent efni enn.</p> : (
-          <table class="tbl">
-            <thead><tr><th>Heiti</th><th>Sent</th><th>Staða</th><th>Athugasemd</th></tr></thead>
-            <tbody>{mine.map((r) => (
-              <tr><td><a href={`/stjorn/${r.t}/${r.id}`}>{r.title}</a></td><td>{dateLong(r.created_at)}</td><td><StatusPill status={r.status} /></td><td>{r.review_note}</td></tr>
-            ))}</tbody>
-          </table>
-        )}
-      </>
+      </div>
     ));
   }
   const pending = await all<{ t: string; id: number; title: string; club: string | null; created_at: string }>(db,
@@ -401,60 +411,162 @@ app.get('/', async (c) => {
      ORDER BY created_at`);
   const counts = await one<Record<string, number>>(db, `SELECT
     (SELECT count(*) FROM news WHERE status = 'published') AS news,
+    (SELECT count(*) FROM news WHERE status = 'published' AND published_at >= date('now', '-30 days')) AS news30,
     (SELECT count(*) FROM events WHERE status = 'published' AND starts_at >= date('now')) AS upcoming,
     (SELECT count(*) FROM results) AS results, (SELECT count(*) FROM pages) AS pages,
-    (SELECT count(*) FROM clubs) AS clubs, (SELECT count(*) FROM photos) AS photos`);
-  const newApps = masterView(c) || (await featureFlags(db)).umsoknir ? await all<{ id: number; title: string; created_at: string }>(db, "SELECT id, title, created_at FROM applications WHERE status = 'ny' ORDER BY created_at") : [];
+    (SELECT count(*) FROM clubs) AS clubs, (SELECT count(*) FROM photos) AS photos, (SELECT count(*) FROM persons) AS persons`);
+  const flags = await featureFlags(db);
+  const newApps = masterView(c) || flags.umsoknir ? await all<{ id: number; title: string; created_at: string }>(db, "SELECT id, title, created_at FROM applications WHERE status = 'ny' ORDER BY created_at") : [];
+  const yf = (masterView(c) || flags.yfirferd) ? await yfirferdBadge(db) : null;
   const recent = await all<{ entity: string; entity_id: number; action: string; created_at: string; who: string | null; data: string }>(db,
-    'SELECT r.entity, r.entity_id, r.action, r.created_at, u.email AS who, r.data FROM revisions r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 12');
+    'SELECT r.entity, r.entity_id, r.action, r.created_at, coalesce(u.name, u.email) AS who, r.data FROM revisions r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 10');
+  // Umferð: gestir á dag síðustu 60 daga (tveir 30 daga gluggar til samanburðar)
+  const visits = await all<{ day: string; n: number }>(db, "SELECT day, count(*) AS n FROM stats_visitors WHERE day >= date('now', '-59 days') GROUP BY day").catch(() => []);
+  const vmap = new Map(visits.map((v) => [v.day, v.n]));
+  const days = Array.from({ length: 60 }, (_, i) => { const d = new Date(); d.setUTCDate(d.getUTCDate() - 59 + i); return vmap.get(d.toISOString().slice(0, 10)) ?? 0; });
+  const v30 = days.slice(30).reduce((a, b) => a + b, 0), vPrev = days.slice(0, 30).reduce((a, b) => a + b, 0);
+  const v7 = days.slice(53).reduce((a, b) => a + b, 0);
+  // Fréttir birtar á mánuði, síðustu 12 mánuði
+  const monthly = await all<{ m: string; n: number }>(db, "SELECT substr(published_at, 1, 7) AS m, count(*) AS n FROM news WHERE status = 'published' AND published_at >= date('now', 'start of month', '-11 months') GROUP BY m");
+  const mmap = new Map(monthly.map((r) => [r.m, r.n]));
+  const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 11 + i); return { label: MONTHS_SHORT[d.getUTCMonth()], name: MONTHS[d.getUTCMonth()], n: mmap.get(d.toISOString().slice(0, 7)) ?? 0 }; });
+  const newsYear = months.reduce((a, m) => a + m.n, 0);
+  const best = months.reduce((a, m) => (m.n > a.n ? m : a), months[0]);
+  const next = await all<{ id: number; title: string; starts_at: string }>(db, "SELECT id, title, starts_at FROM events WHERE status = 'published' AND starts_at >= date('now') ORDER BY starts_at LIMIT 4");
+  const latest = await all<{ id: number; title: string; published_at: string; author: string }>(db, "SELECT id, title, published_at, author FROM news WHERE status = 'published' ORDER BY published_at DESC LIMIT 3");
+  const oldest = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso.replace(' ', 'T') + (iso.includes('Z') ? '' : 'Z'))) / 86400000));
+  const tasks = (pending.length ? 1 : 0) + (newApps.length ? 1 : 0) + (yf ? 1 : 0);
+  const diff = v30 - vPrev;
   return page(c, 'Yfirlit', 'home', (
-    <>
-      <h1>Yfirlit</h1>
-      <div class="actions">
-        <a class="btn" href="/stjorn/frettir/nytt">Skrá frétt</a>
-        <a class="btn" href="/stjorn/vidburdir/nytt">Skrá mót eða viðburð</a>
-        <a class="btn ghost" href="/stjorn/urslit/nytt">Skrá úrslit</a>
-        <a class="btn ghost" href="/stjorn/myndasofn/nytt">Skrá myndaalbúm</a>
-        <a class="btn ghost" href="/stjorn/sidur/nytt">Skrá síðu</a>
+    <div class="dash">
+      <DashHead title={greeting(user.name)} lead={tasks === 0 ? 'Ekkert bíður þín í dag.' : tasks === 1 ? '1 mál bíður þín.' : `${tasks} mál bíða þín.`} aside={
+        <a class="dash-card" href="/stjorn/umferd">
+          <span class="dash-card-k">Gestir á vefnum</span>
+          <strong>{fmtNum(v7)}</strong>
+          <span class="dash-card-s">síðustu 7 daga</span>
+          <Spark values={days.slice(30)} label={`Gestir á dag síðustu 30 daga, ${fmtNum(v30)} alls`} w={120} h={36} />
+          <img src="/img/hsk-merki.svg" alt="" width="34" class="dash-card-logo" />
+        </a>
+      } />
+      <div class="dash-body">
+        <div class="dash-main">
+          <DashSection n={1} title="Bíður þín" link={pending.length ? undefined : { href: '/stjorn/frettir', label: 'Allar fréttir' }}>
+            <ul class="dash-tasks">
+              {pending.length > 0 && (
+                <li>
+                  <span class="dash-big">{pending.length}</span>
+                  <div><strong>Innsent efni bíður samþykktar</strong><small>Elsta: {oldest(pending[0].created_at)} {oldest(pending[0].created_at) === 1 ? 'dagur' : 'dagar'}</small>
+                    <ul class="dash-items">{pending.slice(0, 5).map((p) => (
+                      <li><a href={`/stjorn/${p.t}/${p.id}`}>{p.title}</a> <span class="muted">· {p.t === 'frettir' ? 'Frétt' : 'Mót eða viðburður'}{p.club ? ` · ${p.club}` : ''}</span></li>
+                    ))}</ul>
+                    {user.role !== 'admin' && <small>Aðeins stjórnendur geta samþykkt innsent efni.</small>}
+                  </div>
+                  <a class="dash-open" href={`/stjorn/${pending[0].t}/${pending[0].id}`}>Opna<Icon name="arrowRight" /></a>
+                </li>
+              )}
+              {newApps.length > 0 && (
+                <li>
+                  <span class="dash-big">{newApps.length}</span>
+                  <div><strong>Nýjar umsóknir í Verkefnasjóð</strong><small>Elsta: {oldest(newApps[0].created_at)} {oldest(newApps[0].created_at) === 1 ? 'dagur' : 'dagar'}</small></div>
+                  <a class="dash-open" href="/stjorn/umsoknir">Opna<Icon name="arrowRight" /></a>
+                </li>
+              )}
+              {yf ? (
+                <li>
+                  <span class="dash-big">{yf}</span>
+                  <div><strong>Yfirferð gagna</strong><small>Misræmi sem HSK þarf að staðfesta eða leiðrétta</small></div>
+                  <a class="dash-open" href="/stjorn/yfirferd">Opna<Icon name="arrowRight" /></a>
+                </li>
+              ) : null}
+            </ul>
+            <p class="dash-done"><Icon name="check" />{tasks === 0 ? 'Allt afgreitt: ekkert innsent efni, umsóknir eða yfirferð bíður.' : `Annað er afgreitt${pending.length ? '' : ': ekkert innsent efni bíður samþykktar'}.`}</p>
+          </DashSection>
+
+          <DashSection n={2} title="Staðan" link={{ href: '/stjorn/umferd', label: 'Umferð' }}>
+            <div class="dash-stats">
+              <a href="/stjorn/umferd">
+                <span class="dash-k">Gestir síðustu 30 daga</span>
+                <span class="dash-row"><strong>{fmtNum(v30)}</strong><Spark values={days.slice(30)} label="Gestir á dag síðustu 30 daga" /></span>
+                <small>{vPrev ? <><span class={diff >= 0 ? 'up' : 'down'}>{diff >= 0 ? '+' : '−'}{fmtNum(Math.abs(diff))}</span> frá 30 dögum þar á undan</> : 'Talning hófst nýlega'}</small>
+              </a>
+              <a href="/stjorn/frettir">
+                <span class="dash-k">Birtar fréttir</span>
+                <span class="dash-row"><strong>{fmtNum(counts?.news ?? 0)}</strong><Spark values={months.map((m) => m.n)} label="Birtar fréttir á mánuði síðustu 12 mánuði" /></span>
+                <small>{counts?.news30 ?? 0} síðustu 30 daga</small>
+              </a>
+              <a href="/stjorn/vidburdir">
+                <span class="dash-k">Mót og viðburðir framundan</span>
+                <span class="dash-row"><strong>{fmtNum(counts?.upcoming ?? 0)}</strong></span>
+                <small>{next[0] ? <>Næst: {next[0].title}, {dateLong(next[0].starts_at)}</> : 'Ekkert skráð framundan'}</small>
+              </a>
+            </div>
+            <dl class="dash-facts">
+              <div><dt>Aðildarfélög</dt><dd><a href="/stjorn/felog">{fmtNum(counts?.clubs ?? 0)}</a></dd></div>
+              <div><dt>Úrslit</dt><dd><a href="/stjorn/urslit">{fmtNum(counts?.results ?? 0)}</a></dd></div>
+              <div><dt>Síður</dt><dd><a href="/stjorn/sidur">{fmtNum(counts?.pages ?? 0)}</a></dd></div>
+              <div><dt>Myndir í söfnum</dt><dd><a href="/stjorn/myndasofn">{fmtNum(counts?.photos ?? 0)}</a></dd></div>
+              <div><dt>Einstaklingaskrá</dt><dd><a href="/stjorn/keppendur?flipi=einstaklingar">{fmtNum(counts?.persons ?? 0)}</a></dd></div>
+            </dl>
+            <figure class="dash-chart">
+              <figcaption>
+                <h3>{newsYear === 0 ? 'Engar fréttir birtar síðustu 12 mánuði' : `${fmtNum(newsYear)} fréttir birtar síðustu 12 mánuði, flestar í ${best.name}`}</h3>
+                <p class="muted small">Birtar fréttir á mánuði</p>
+              </figcaption>
+              <MonthBars data={months} label="Birtar fréttir á mánuði síðustu 12 mánuði" />
+            </figure>
+          </DashSection>
+
+          <DashSection n={3} title="Nýlegar breytingar">
+            <table class="tbl">
+              <thead><tr><th>Hvenær</th><th>Hver</th><th>Hvað</th></tr></thead>
+              <tbody>{recent.map((r) => {
+                const t = contentTypes.find((x) => x.table === r.entity);
+                let title = '';
+                try { const d = JSON.parse(r.data); title = d.title || d.name || ''; } catch { /* tómt */ }
+                const href = r.entity === 'pages' ? `/stjorn/sidur/${r.entity_id}` : t ? `/stjorn/${t.key}/${r.entity_id}` : '#';
+                return <tr><td>{dateTime(r.created_at)}</td><td>{r.who ?? '—'}</td><td>{actionLabel(r.action)} <a href={href}>{title || `#${r.entity_id}`}</a></td></tr>;
+              })}</tbody>
+            </table>
+          </DashSection>
+        </div>
+
+        <aside class="dash-aside">
+          <section>
+            <h2 class="dash-aside-h">Skrá nýtt</h2>
+            <ul class="dash-quick">
+              <li><a href="/stjorn/frettir/nytt"><Icon name="news" />Skrá frétt</a></li>
+              <li><a href="/stjorn/vidburdir/nytt"><Icon name="calendar" />Skrá mót eða viðburð</a></li>
+              <li><a href="/stjorn/urslit/nytt"><Icon name="trophy" />Skrá úrslit</a></li>
+              <li><a href="/stjorn/myndasofn/nytt"><Icon name="image" />Skrá myndaalbúm</a></li>
+              <li><a href="/stjorn/sidur/nytt"><Icon name="layout" />Skrá síðu</a></li>
+            </ul>
+          </section>
+          {latest.length > 0 && (
+            <section>
+              <h2 class="dash-aside-h">Nýjast á vefnum</h2>
+              <ul class="dash-news">{latest.map((n) => (
+                <li><a href={`/stjorn/frettir/${n.id}`}>{n.title}</a><small>{[n.author, dateLong(n.published_at)].filter(Boolean).join(' · ')}</small></li>
+              ))}</ul>
+              <a class="dash-more" href="/stjorn/frettir">Allar fréttir<Icon name="arrowRight" /></a>
+            </section>
+          )}
+          {next.length > 0 && (
+            <section>
+              <h2 class="dash-aside-h">Næstu mót og viðburðir</h2>
+              <ul class="dash-news">{next.map((e) => (
+                <li><a href={`/stjorn/vidburdir/${e.id}`}>{e.title}</a><small>{dateLong(e.starts_at)}</small></li>
+              ))}</ul>
+              <a class="dash-more" href="/stjorn/vidburdir">Öll mót og viðburðir<Icon name="arrowRight" /></a>
+            </section>
+          )}
+          <section>
+            <h2 class="dash-aside-h">Þarftu aðstoð?</h2>
+            <p class="small muted">Leiðbeiningar um fréttir, síður, myndir og úrslit, skref fyrir skref.</p>
+            <a class="dash-more" href="/stjorn/hjalp">Hjálp og leiðbeiningar<Icon name="arrowRight" /></a>
+          </section>
+        </aside>
       </div>
-      {pending.length > 0 && (
-        <section class="panel attention">
-          <h2>Bíður samþykktar ({pending.length})</h2>
-          <table class="tbl">
-            <thead><tr><th>Heiti</th><th>Tegund</th><th>Frá</th><th>Sent</th></tr></thead>
-            <tbody>{pending.map((p) => (
-              <tr><td><a href={`/stjorn/${p.t}/${p.id}`}>{p.title}</a></td><td>{p.t === 'frettir' ? 'Frétt' : 'Mót eða viðburður'}</td><td>{p.club ?? '—'}</td><td>{dateLong(p.created_at)}</td></tr>
-            ))}</tbody>
-          </table>
-          {user.role !== 'admin' && <p class="muted small">Aðeins stjórnendur geta samþykkt innsent efni.</p>}
-        </section>
-      )}
-      {newApps.length > 0 && (
-        <section class="panel attention">
-          <h2>Nýjar umsóknir í Verkefnasjóð ({newApps.length})</h2>
-          <table class="tbl">
-            <thead><tr><th>Umsókn</th><th>Barst</th></tr></thead>
-            <tbody>{newApps.map((a) => <tr><td><a href={`/stjorn/umsoknir/${a.id}`}>{a.title}</a></td><td>{dateLong(a.created_at)}</td></tr>)}</tbody>
-          </table>
-        </section>
-      )}
-      <div class="stats">
-        {[['news', 'birtar fréttir', '/stjorn/frettir'], ['upcoming', 'mót og viðburðir framundan', '/stjorn/vidburdir'], ['results', 'úrslit', '/stjorn/urslit'], ['pages', 'síður', '/stjorn/sidur'], ['clubs', 'aðildarfélög', '/stjorn/felog'], ['photos', 'myndir í söfnum', '/stjorn/myndasofn']].map(([k, l, h]) => (
-          <a href={h}><b>{counts?.[k] ?? 0}</b><span>{l}</span></a>
-        ))}
-      </div>
-      <h2>Nýlegar breytingar</h2>
-      <table class="tbl">
-        <thead><tr><th>Hvenær</th><th>Hver</th><th>Hvað</th></tr></thead>
-        <tbody>{recent.map((r) => {
-          const t = contentTypes.find((x) => x.table === r.entity);
-          let title = '';
-          try { const d = JSON.parse(r.data); title = d.title || d.name || ''; } catch { /* tómt */ }
-          const href = r.entity === 'pages' ? `/stjorn/sidur/${r.entity_id}` : t ? `/stjorn/${t.key}/${r.entity_id}` : '#';
-          return <tr><td>{dateTime(r.created_at)}</td><td>{r.who ?? '—'}</td><td>{actionLabel(r.action)} <a href={href}>{title || `#${r.entity_id}`}</a></td></tr>;
-        })}</tbody>
-      </table>
-    </>
+    </div>
   ));
 });
 

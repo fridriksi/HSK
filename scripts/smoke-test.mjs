@@ -15,6 +15,7 @@ async function login(page, email) {
   await page.fill('#email', email);
   await page.click('button:has-text("Senda innskráningartengil")');
   const link = page.locator('.dev-box a');
+  await link.waitFor({ timeout: 10000 }).catch(() => {});
   if (!(await link.count())) return false;
   await link.click();
   await page.waitForURL(`${BASE}/stjorn`);
@@ -62,7 +63,7 @@ try {
   await pwPage.fill('#pw', pw);
   await pwPage.click('button:has-text("Skrá inn")');
   await pwPage.waitForURL(`${BASE}/stjorn`);
-  ok(await pwPage.locator('h1:has-text("Yfirlit")').count() > 0, 'Stjórnandi skráir sig inn með lykilorði');
+  ok(await pwPage.locator('.dash-head h1').count() > 0, 'Stjórnandi skráir sig inn með lykilorði');
 
 
   // 2. Ný frétt með mynd
@@ -617,6 +618,14 @@ try {
   await admin.goto(`${BASE}/stjorn/hjalp`);
   await admin.fill('#hjalp-leit', 'undirsíða');
   ok(await admin.locator('.help-item:not([hidden])').count() >= 1 && await admin.locator('#ny-sida').evaluate((e) => e.open), 'Hjálp: leit að „undirsíða“ opnar leiðbeiningar um nýja síðu');
+
+  // 3w. Leit efst í vefumsjón (Ctrl K) finnur fólk úr nefnd og leiðbeiningar
+  await admin.goto(`${BASE}/stjorn`);
+  await admin.keyboard.press('Control+k');
+  await admin.keyboard.type(`Nefndarformaður ${stamp}`);
+  await Promise.all([admin.waitForURL(/\/stjorn\/leit\?q=/), admin.keyboard.press('Enter')]);
+  ok(await admin.locator(`.search-group a:has-text("Nefndarformaður ${stamp}")`).count() === 1, 'Leit í vefumsjón finnur einstakling úr nefnd');
+  ok((await (await admin.request.get(`${BASE}/stjorn/leit?q=undirs%C3%AD%C3%B0a`)).text()).includes('/stjorn/hjalp#ny-sida'), 'Leit í vefumsjón finnur leiðbeiningar');
 
   // 4. Viðburður (mót)
   await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);

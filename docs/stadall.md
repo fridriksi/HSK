@@ -295,6 +295,9 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 | Eining | Klasi | Athugasemd |
 |---|---|---|
 | Fyrirsagnarlína síðu í vefumsjón | `.title-row` með `h1` og hnöppum | aðalhnappurinn hægra megin |
+| Rammi vefumsjónar | `AdminLayout` (`src/views/admin.tsx`) | dökkblá valmynd (`--side-bg`) með hástafa-flokkaheitum, „Minnka valmynd“ neðst; efsta stika (`.topbar`) með leit (`/stjorn/leit`, Ctrl K), *Sýn*, *Skoða vef* og notandavalmynd (Lykilorð, Hjálp, Skrá út). Yfirflokkur síðunnar (`.admin-kicker`) birtist sjálfkrafa fyrir ofan `h1` og blá áherslulína undir henni |
+| Yfirlitssíða | `DashHead`, `DashSection`, `Spark`, `MonthBars` (`src/views/dash.tsx`) | haus dagsins (dagsetning, kveðja, staða), númeraðir kaflar „01 Bíður þín“ með sterkri línu undir, stórar tölur með smálínuriti og hliðardálkur |
+| Leit í vefumsjón | `src/routes/leit.tsx` | nýr efnisflokkur í vefumsjón fær línu í `SOURCES` svo hann finnist í leitinni |
 | Spjald | `.panel` (`.panel.attention` til að vekja athygli) | `.panel-head` og `.panel-actions` |
 | Flipar | `nav.subtabs` með `a.on` | |
 | Síuflögur | `nav.chips` | |

@@ -53,6 +53,7 @@ const PATHS = {
   expand: <path d="M7 7l5 5-5 5M13 7l5 5-5 5" />,
   collapse: <path d="M17 7l-5 5 5 5M11 7l-5 5 5 5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   arrowUp: <path d="M12 19V5M6.5 10.5L12 5l5.5 5.5" />,
   arrowDown: <path d="M12 5v14M6.5 13.5L12 19l5.5-5.5" />,
   undo: <><path d="M9 14L4.5 9.5 9 5" /><path d="M4.5 9.5H15a4.5 4.5 0 010 9h-3" /></>,
