@@ -184,7 +184,7 @@ try {
   ok(await gp.locator('.form-ok').count() > 0, 'Umsókn í Verkefnasjóð send af vefnum');
   await admin.goto(`${BASE}/stjorn/umsoknir`);
   ok(await admin.locator(`text=Umf. Prufa ${stamp}`).count() > 0, 'Umsóknin birtist í vefumsjón');
-  await admin.click(`text=Umf. Prufa ${stamp}`);
+  await Promise.all([admin.waitForURL(/umsoknir\/\d+/), admin.click(`text=Umf. Prufa ${stamp}`)]);
   ok(await admin.locator('dd:has-text("4701691234")').count() > 0, 'Kennitala vistuð án bandstriks');
   const fileHref = await admin.locator('a:has-text("lysing.pdf")').getAttribute('href');
   const dl = await admin.request.get(`${BASE}${fileHref}`);
@@ -240,7 +240,7 @@ try {
   await gp.click('button:has-text("Senda umsókn")');
   await gp.waitForURL(/umsokn=send/);
   await admin.goto(`${BASE}/stjorn/umsoknir`);
-  await admin.click(`text=Umf. Reitur ${stamp}`);
+  await Promise.all([admin.waitForURL(/umsoknir\/\d+/), admin.click(`text=Umf. Reitur ${stamp}`)]);
   ok(await admin.locator(`dt:has-text("Aldurshópur ${stamp}") + dd:has-text("10–12 ára")`).count() > 0, 'Svar í nýjum reit vistast með umsókninni');
   await admin.click('button:has-text("Eyða umsókn")');
   await admin.waitForURL(/m=eytt/);
@@ -441,6 +441,7 @@ try {
   const asClub = (await admin.textContent('.view-banner')).includes(clubOpt.t) && await admin.locator('.side a:has-text("Mitt félag")').count() > 0
     && (await admin.request.get(`${BASE}/stjorn/notendur`)).status() === 403;
   await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.click('.view-banner button')]);
+  await admin.locator('.view-banner').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
   ok(asClub && await admin.locator('.view-banner').count() === 0 && await admin.locator('a:has-text("Notendur")').count() > 0,
     'Sýn: stjórnandi skoðar sem félagsaðgangur og fer aftur í eigin aðgang');
 
@@ -453,6 +454,7 @@ try {
   await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.selectOption('#syn', 'editor')]);
   const editorHidden = await admin.locator('.side a[href="/stjorn/umsoknir"]').count() === 0 && (await admin.request.get(`${BASE}/stjorn/umsoknir`)).status() === 404;
   await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.click('.view-banner button')]);
+  await admin.locator('.view-banner').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
   await admin.goto(`${BASE}/stjorn/master`);
   await admin.check('#feat_umsoknir');
   await Promise.all([admin.waitForURL(/master\?m=vistad/), admin.click('form[action="/stjorn/master"] button')]);
@@ -731,6 +733,7 @@ try {
   await Promise.all([admin.waitForEvent('load'), admin.setInputFiles('.upload-drop input[type=file]', ['seed/media/sjalfbodalidar.png'])]);
   const clubKey = await admin.getAttribute('.media-grid figure:first-child button[name=key]', 'value');
   await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.click('.view-banner button')]);
+  await admin.locator('.view-banner').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
   await admin.goto(`${BASE}/stjorn/skrar?uppruni=nyjar`);
   ok(adminFileHidden && !!clubKey && await admin.locator(`input[name=keys][value="${clubKey}"]`).count() === 1,
     'Félagsaðgangur sér aðeins skrár síns félags en stjórnandi sér þær allar');

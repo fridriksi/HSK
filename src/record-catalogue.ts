@@ -217,3 +217,69 @@ export function currentRecords<T extends Pick<RecordResult, 'event' | 'result' |
     return b === undefined || Number.isNaN(value(row)) || value(row) === b;
   })));
 }
+
+/**
+ * Eitt heiti á hverja grein í HSK metum. Metaskrárnar rita sömu grein á marga vegu
+ * („5 km götuhl.“ / „5 km götuhlaup“, „(76,2cm)“ / „(hæð 76,2 cm)“, „rétt þyngd“ með eða án kommu …).
+ * Hér er aðeins samræmdur ritháttur og styttingar; greinar sem eru í raun ólíkar (t.d. „rétt þyngd“,
+ * „beggja handa“, „sitjandi“, eldra spjót) haldast aðskildar. Óljós tilvik eru í Yfirferð gagna.
+ */
+export function canonicalEvent(value: string): string {
+  let e = clean(value);
+  const whole: Record<string, string> = {
+    '100 m': '100 m hlaup', '200 m': '200 m hlaup', '400 m': '400 m hlaup', '60 m': '60 m hlaup', '800 m': '800 m hlaup',
+    '1 míla': 'Míluhlaup', 'Tveggja mílna hlaup': '2 mílna hlaup', 'Tugþraut, karla': 'Tugþraut (karlaáhöld)',
+    'Beggja handa kastþraut (kúla, kr. sp)': 'Beggja handa kastþraut',
+  };
+  if (whole[e]) return whole[e];
+  e = e
+    // Styttingar
+    .replace(/\bgötuhl\.(?=\s|$)/g, 'götuhlaup')
+    .replace(/\bhindrunarhl?\.(?=\s|$)/g, 'hindrunarhlaup')
+    .replace(/\b(?:grindahl\.?|gr\.hl\.)(?=\s|\(|$)/g, 'grindahlaup')
+    .replace(/^Spjókast\b/, 'Spjótkast')
+    .replace(/^Fimmtarþr\.?(?=\s)/, 'Fimmtarþraut')
+    .replace(/^(\d+) m\. /, '$1 m ')
+    .replace(/^(Kúluvarp|Kringlukast|Spjótkast|Sleggjukast|Lóðkast)\.\s*/, '$1 ')
+    // Boðhlaup beggja kynja = blönduð sveit
+    .replace(/^(\d+×\d+) boðhl\., bæði kyn$/, '$1 m boðhlaup, blönduð sveit')
+    // Þyngdir: „4 kg“ / „4k“ → „(4 kg)“, „( 1 kg)“ → „(1 kg)“, „600 gr.“ → „600 gr“, „(7,26)“ → „(7,26 kg)“
+    .replace(/^(Kúluvarp) (\d+(?:,\d+)?)\s*kg?\b/, '$1 ($2 kg)')
+    .replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')
+    .replace(/(\d) gr\.(?=[),\s]|$)/g, '$1 gr')
+    .replace(/^(Lóðkast|Sleggjukast|Kúluvarp) \((\d+(?:,\d+)?)\)/, '$1 ($2 kg)')
+    // „rétt þyngd“ á einu formi: „(3 kg)rétt þyngd“, „(3 kg) (rétt þyngd)“, „rétt þ.“, „rétt þyng frá 1.1.2012“ → „(3 kg), rétt þyngd“
+    .replace(/\)\s*,?\s*\(?rétt þ(?:yngd?)?\.?\)?(?:\s*(?:frá\s*)?1\.1\.2012)?$/, '), rétt þyngd')
+    // Grindahæð: „(hæð 76,2cm)“, „(76,2cm)“, „(106,7)“, „(hæð 1,00 m)“, „(hæð 99,1 m)“ → „(76,2 cm)“ o.s.frv.
+    .replace(/(grindahlaup|hindrunarhlaup) ?\((?:hæð )?(\d+(?:,\d+)?)\s*(cm|m)?\)/, (_, g, n, unit) => {
+      const cm = unit === 'm' && Number(n.replace(',', '.')) < 2 ? String(Math.round(Number(n.replace(',', '.')) * 100)) : n;
+      return `${g} (${cm} cm)`;
+    })
+    // Kastþraut: sömu fimm köst skráð á ýmsa vegu; þyngdir á einu formi
+    .replace(/^Kastþraut,? ?\(?(?:Sl|sl)[\s.,]*(?:kr|Kú|kú|Kr)[^)]*\)?$/, 'Kastþraut')
+    .replace(/^Kastþraut,? (?:kv\.?\s*(?:þyngdir|áhöld)|kvennaáhöld|kvennaþyngdir)\s*(?:\([^)]*\))?$/, 'Kastþraut, kvennaþyngdir')
+    .replace(/^Kastþraut,? (?:ka\.?\s*áhöld|karlaáh\.?|karlaþyngdir)\s*(?:\([^)]*\))?$/, 'Kastþraut, karlaþyngdir')
+    .replace(/^Kastþraut, öldunaþyngdir$/, 'Kastþraut, öldungaþyngdir')
+    // Þrautir: áhöld í sviga
+    .replace(/^(Sexþraut|Sjöþraut|Fimmtarþraut|Tugþraut), (meyjaáhöld|sveinaáhöld)$/, '$1 ($2)')
+    .replace(/^Sjöþraut, (\d+) kg kúla$/, 'Sjöþraut ($1 kg kúla)')
+    .replace(/^Fimmtarþraut \((?:4 kg kúla og 84 ?cm ?grind|84 ?cm ?gr og 4 kg kúla)\)$/, 'Fimmtarþraut (4 kg kúla, 84 cm grind)')
+    .replace(/^Fimmtarþraut, \(3 kg kúla og 76,2 ?grind\)$/, 'Fimmtarþraut (3 kg kúla, 76,2 cm grind)')
+    .replace(/^Fimmtarþraut \(76 cm grind\)$/, 'Fimmtarþraut (76,2 cm grind)')
+    .replace(/(\(\d+(?:,\d+)?) gr\), beggja handa$/, '$1 gr), beggja handa');
+  return e;
+}
+
+/** Samræmir greinaheiti og sameinar línur sem urðu eins við það (sama met skráð undir tveimur heitum). */
+export function canonicalCatalogue(rows: RecordResult[]): RecordResult[] {
+  let changed = false;
+  const out = rows.map((r) => {
+    const event = canonicalEvent(r.event);
+    if (event === r.event) return r;
+    changed = true;
+    let key = r.key;
+    try { const k = JSON.parse(r.key); if (Array.isArray(k) && k.length === 6) { k[1] = eventKey(event); key = JSON.stringify(k); } } catch { /* óbreytt */ }
+    return { ...r, event, key };
+  });
+  return changed ? mergeCatalogue(out) : out;
+}
