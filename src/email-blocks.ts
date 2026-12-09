@@ -1,7 +1,7 @@
 // Kubbaritill fyrir fjöldapóst (Samskipti): gerðir kubba, hönnun, sniðmát og HTML fyrir tölvupóst.
 // Sama skrá er notuð á þjóni (sending, forskoðun) og í vafranum (ritillinn), svo pósturinn lítur eins út á báðum stöðum.
 
-export type BlockType = 'header' | 'heading' | 'text' | 'image' | 'button' | 'divider' | 'spacer' | 'imageText' | 'news' | 'social';
+export type BlockType = 'header' | 'heading' | 'text' | 'image' | 'button' | 'divider' | 'spacer' | 'imageText' | 'news' | 'events' | 'results' | 'social';
 export type Block = { id: string; type: BlockType; [k: string]: any };
 export type Design = { bg: string; content: string; accent: string; text: string; font: string; radius: number };
 export type EmailContent = { v: 1; preheader: string; design: Design; blocks: Block[] };
@@ -19,8 +19,17 @@ export const DEFAULT_DESIGN: Design = { bg: '#f2f5fb', content: '#ffffff', accen
 
 export const BLOCK_LABELS: Record<BlockType, string> = {
   header: 'Haus', heading: 'Fyrirsögn', text: 'Texti', image: 'Mynd', button: 'Hnappur', divider: 'Lína', spacer: 'Bil',
-  imageText: 'Mynd og texti', news: 'Fréttir af vefnum', social: 'Samfélagsmiðlar',
+  imageText: 'Mynd og texti', news: 'Fréttir af vefnum', events: 'Viðburðir og mót', results: 'Úrslit', social: 'Samfélagsmiðlar',
 };
+
+/** Kubbar sem sækja efni af vefnum (fréttir, viðburðir, úrslit): sama útlit, ólíkur tengiltexti og leiðbeiningar */
+export type FeedType = 'news' | 'events' | 'results';
+export const FEEDS: Record<FeedType, { link: string; hint: string; pick: string; latest: string; empty: string }> = {
+  news: { link: 'Lesa fréttina', hint: 'Fréttir af vefnum með mynd, inngangi og tengli. Veldu allt að sex.', pick: 'Bæta við frétt', latest: 'Nota 3 nýjustu fréttirnar', empty: 'Veldu fréttir af vefnum' },
+  events: { link: 'Nánar um viðburðinn', hint: 'Viðburðir og mót af vefnum með dagsetningu, stað og tengli. Veldu allt að sex.', pick: 'Bæta við viðburði', latest: 'Nota 3 næstu viðburði', empty: 'Veldu viðburði eða mót' },
+  results: { link: 'Sjá úrslit', hint: 'Nýjustu úrslit af vefnum með tengli á úrslitin. Veldu allt að sex.', pick: 'Bæta við úrslitum', latest: 'Nota 3 nýjustu úrslitin', empty: 'Veldu úrslit af vefnum' },
+};
+export const isFeed = (t: BlockType): t is FeedType => t === 'news' || t === 'events' || t === 'results';
 
 export const SOCIAL_LABELS: [keyof Social, string][] = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['web', 'Vefurinn']];
 
@@ -39,7 +48,7 @@ export function newBlock(type: BlockType, ctx: { unit?: string; social?: Social 
     case 'divider': return { id, type };
     case 'spacer': return { id, type, height: 24 };
     case 'imageText': return { id, type, src: '', alt: '', href: '', side: 'left', html: '<h3>Millifyrirsögn</h3><p>Stuttur texti við hlið myndarinnar.</p>' };
-    case 'news': return { id, type, items: [] as NewsItem[], layout: 'list' };
+    case 'news': case 'events': case 'results': return { id, type, items: [] as NewsItem[], layout: 'list' };
     case 'social': return { id, type, links: { ...(ctx.social ?? {}) }, align: 'center' };
   }
 }
@@ -109,7 +118,7 @@ export function parseContent(raw: string | null | undefined, sanitize: (h: strin
       case 'button': Object.assign(b, { text: str(x.text, 100), href: str(x.href), align: ['center', 'right'].includes(x.align) ? x.align : 'left', color: HEX.test(x.color) ? x.color : '' }); break;
       case 'spacer': Object.assign(b, { height: Math.max(8, Math.min(120, Number(x.height) || 24)) }); break;
       case 'imageText': Object.assign(b, { src: str(x.src), alt: str(x.alt, 300), href: str(x.href), side: x.side === 'right' ? 'right' : 'left', html: sanitize(str(x.html, 20000)) }); break;
-      case 'news': Object.assign(b, {
+      case 'news': case 'events': case 'results': Object.assign(b, {
         layout: x.layout === 'cards' ? 'cards' : 'list',
         items: (Array.isArray(x.items) ? x.items : []).slice(0, 6).map((i: any) => ({ title: str(i?.title, 300), excerpt: str(i?.excerpt, 600), image: str(i?.image), href: str(i?.href), date: str(i?.date, 40) })),
       }); break;
@@ -189,12 +198,13 @@ export function renderBlock(b: Block, d: Design, ctx: RenderCtx): string {
       const txtCell = `<td class="col" width="50%" valign="top" style="padding:${b.side === 'left' ? '0 0 0 12px' : '0 12px 0 0'}"><div class="txt"${ed('html')} style="font-family:${font};font-size:16px;line-height:1.55;color:${d.text}">${b.html}</div></td>`;
       return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${b.side === 'left' ? picCell + txtCell : txtCell + picCell}</tr></table>`, 'padding-top:14px;padding-bottom:14px;');
     }
-    case 'news': {
+    case 'news': case 'events': case 'results': {
       const items = (b.items as NewsItem[]) ?? [];
-      if (!items.length) return ctx.editor ? row('<div class="eb-empty">Veldu fréttir af vefnum</div>', 'padding-top:12px;padding-bottom:12px;') : '';
+      const feed = FEEDS[b.type as FeedType];
+      if (!items.length) return ctx.editor ? row(`<div class="eb-empty">${feed.empty}</div>`, 'padding-top:12px;padding-bottom:12px;') : '';
       const one = (n: NewsItem) => {
         const pic = n.image ? `<a href="${url(n.href)}"><img src="${img(n.image)}" alt="" width="180" style="display:block;width:100%;height:auto;border:0;border-radius:${d.radius ? 6 : 0}px"></a>` : '';
-        const txt = `${n.date ? `<div style="font-family:${font};font-size:13px;color:#5b6582;margin:0 0 4px">${esc(n.date)}</div>` : ''}<a href="${url(n.href)}" style="font-family:${font};font-size:18px;font-weight:bold;line-height:1.3;color:${d.text};text-decoration:none">${esc(n.title)}</a>${n.excerpt ? `<p style="font-family:${font};font-size:15px;line-height:1.5;color:${d.text};margin:6px 0 8px">${esc(n.excerpt)}</p>` : ''}<a href="${url(n.href)}" style="font-family:${font};font-size:15px;font-weight:bold;color:${d.accent};text-decoration:none">Lesa fréttina →</a>`;
+        const txt = `${n.date ? `<div style="font-family:${font};font-size:13px;color:#5b6582;margin:0 0 4px">${esc(n.date)}</div>` : ''}<a href="${url(n.href)}" style="font-family:${font};font-size:18px;font-weight:bold;line-height:1.3;color:${d.text};text-decoration:none">${esc(n.title)}</a>${n.excerpt ? `<p style="font-family:${font};font-size:15px;line-height:1.5;color:${d.text};margin:6px 0 8px">${esc(n.excerpt)}</p>` : ''}<a href="${url(n.href)}" style="font-family:${font};font-size:15px;font-weight:bold;color:${d.accent};text-decoration:none">${feed.link} →</a>`;
         return pic
           ? `<tr><td style="padding:12px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="col" width="34%" valign="top" style="padding:0 16px 0 0">${pic}</td><td class="col" valign="top">${txt}</td></tr></table></td></tr>`
           : `<tr><td style="padding:12px 0">${txt}</td></tr>`;
@@ -268,7 +278,7 @@ export function contentText(content: EmailContent, site: string): string {
     else if (b.type === 'button' && safeUrl(b.href, site)) out.push(`${b.text}: ${safeUrl(b.href, site)}`);
     else if (b.type === 'image' && b.alt) out.push(`[${b.alt}]`);
     else if (b.type === 'divider') out.push('—');
-    else if (b.type === 'news') out.push(...(b.items as NewsItem[]).map((n) => `${n.title}\n${n.excerpt ? n.excerpt + '\n' : ''}${safeUrl(n.href, site)}`));
+    else if (isFeed(b.type)) out.push(...(b.items as NewsItem[]).map((n) => `${n.title}\n${n.excerpt ? n.excerpt + '\n' : ''}${safeUrl(n.href, site)}`));
     else if (b.type === 'social') out.push(SOCIAL_LABELS.filter(([k]) => safeUrl(b.links?.[k], site)).map(([k, l]) => `${l}: ${safeUrl(b.links[k], site)}`).join('\n'));
   }
   return out.filter(Boolean).join('\n\n').replace(/\n{3,}/g, '\n\n');

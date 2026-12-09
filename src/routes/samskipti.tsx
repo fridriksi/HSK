@@ -372,7 +372,9 @@ export function samskiptiRoutes(page: PageFn) {
       all: f.get('aud_all') === '1' || undefined,
       clubs: nums('aud_clubs'), committees: nums('aud_committees'), kinds: strs('aud_kinds'), areas: strs('aud_areas'), sports: strs('aud_sports'),
       notOpened: Number(f.get('aud_notopened')) || undefined, newDays: Number(f.get('aud_newdays')) || undefined,
+      ageMin: Math.floor(Math.min(120, Number(f.get('aud_age_min')))) || undefined, ageMax: Math.floor(Math.min(120, Number(f.get('aud_age_max')))) || undefined,
     };
+    if (audience.ageMin && audience.ageMax && audience.ageMin > audience.ageMax) [audience.ageMin, audience.ageMax] = [audience.ageMax, audience.ageMin];
     const sender = isStaff(user) ? (Number(f.get('sender_club_id')) || null) : user.club_id;
     const counts = await audienceCounts(c.env.DB, audience, sender);
     // Kubbaritill: efni og hönnun sem JSON; forskoðunartextinn kemur úr skrefi 1
@@ -384,7 +386,7 @@ export function samskiptiRoutes(page: PageFn) {
       String(f.get('internal_name') ?? camp.internal_name), String(f.get('notes') ?? camp.notes), String(f.get('description') ?? camp.description),
       sender, String(f.get('subject') ?? camp.subject).trim(), String(f.get('header_image') ?? camp.header_image),
       sanitizeHtml(String(f.get('body_html') ?? camp.body_html)), String(f.get('reply_to') ?? '').trim(),
-      f.get('track_clicks') ? 1 : 0, JSON.stringify(audience), counts.total, counts.sendable, content ? JSON.stringify(content) : null, camp.id);
+      1, JSON.stringify(audience), counts.total, counts.sendable, content ? JSON.stringify(content) : null, camp.id);
     return { audience, counts, sender };
   }
 
@@ -424,7 +426,7 @@ export function samskiptiRoutes(page: PageFn) {
       ['vidtakendur', 'Viðtakendur', ready.audience],
       ['senda', 'Yfirfara og senda', false],
     ];
-    const canSend = ready.audience && ready.subject && ready.test;
+    const canSend = ready.audience && ready.subject;
     const row = (ok: boolean, title: string, value: Child, step: string) => (
       <li class={ok ? 'ok' : 'todo'}><span class="dot" aria-hidden="true">{ok ? <Icon name="check" /> : <Icon name="alert" />}</span><div><strong>{title}</strong><div class="muted small">{value}</div></div>
         {!disabled && <a href={`#${step}`} data-goto={step} class="small">Breyta</a>}</li>
@@ -482,7 +484,6 @@ export function samskiptiRoutes(page: PageFn) {
               <div class="field"><label for="f_reply">Svarnetfang (valfrjálst)</label>
                 <input id="f_reply" name="reply_to" type="email" value={k.reply_to} placeholder="Sjálfgefið: ekki hægt að svara" disabled={disabled} /></div>
             </div>
-            <label class="check"><input type="checkbox" name="track_clicks" value="1" checked={!!k.track_clicks} disabled={disabled} /> Mæla smelli á tengla</label>
             <details class="notes"><summary>Minnispunktar</summary>
               <textarea name="notes" rows={3} placeholder="Innri athugasemdir, sjást ekki viðtakendum" disabled={disabled}>{k.notes}</textarea>
               <label class="small">Lýsing á yfirlitssíðu<input name="description" value={k.description} placeholder="T.d. Þeir sem áttu eftir að fá póstinn" disabled={disabled} /></label>
@@ -511,6 +512,14 @@ export function samskiptiRoutes(page: PageFn) {
             )}
             <h4>Stjórnarfólk og hlutverk</h4>
             <div class="aud-inline">{Object.entries(KINDS).map(([v, l]) => <label class="check"><input type="checkbox" name="aud_kinds" value={v} checked={a.kinds?.includes(v)} disabled={disabled} /> {l}</label>)}</div>
+            <h4>Aldur</h4>
+            <div class="form-grid aud-age">
+              <div class="field"><label for="f_age_min">Frá (ára)</label>
+                <input id="f_age_min" type="number" name="aud_age_min" min="0" max="120" inputmode="numeric" placeholder="T.d. 18" value={a.ageMin ? String(a.ageMin) : ''} disabled={disabled} /></div>
+              <div class="field"><label for="f_age_max">Til (ára)</label>
+                <input id="f_age_max" type="number" name="aud_age_max" min="0" max="120" inputmode="numeric" placeholder="T.d. 25" value={a.ageMax ? String(a.ageMax) : ''} disabled={disabled} /></div>
+            </div>
+            <small class="help">Aldursbilið þrengir hópinn hér fyrir ofan. Aðeins tengiliðir sem eru tengdir einstaklingaskrá með fæðingardag (kennitölu) passa.</small>
             <details class="aud-more"><summary>Eftir svæði</summary>
               <div class="aud-inline">{AREAS.map((v) => <label class="check"><input type="checkbox" name="aud_areas" value={v} checked={a.areas?.includes(v)} disabled={disabled} /> {v}</label>)}</div>
             </details>
@@ -530,7 +539,7 @@ export function samskiptiRoutes(page: PageFn) {
         <section class="camp-pane" data-step="honnun">
           <input type="hidden" name="content_json" value={JSON.stringify(content)} data-eb-input />
           <div class="eb" data-eb data-unit={unit} data-social={JSON.stringify(social)} data-footer={JSON.stringify(foot)}
-            data-news-url="/stjorn/samskipti/frettir.json" data-disabled={disabled ? '1' : '0'}>
+            data-news-url="/stjorn/samskipti/frettir.json" data-events-url="/stjorn/samskipti/vidburdir.json" data-results-url="/stjorn/samskipti/urslit.json" data-disabled={disabled ? '1' : '0'}>
             <p class="muted">Hleð ritli…</p>
           </div>
           {sources.length > 0 && !disabled && (
@@ -551,10 +560,10 @@ export function samskiptiRoutes(page: PageFn) {
                 {row(ready.subject, 'Efnislína', k.subject || 'Vantar efnislínu', 'upplysingar')}
                 {row(true, 'Sendandi', unit, 'upplysingar')}
                 {row(ready.audience, 'Viðtakendur', audienceEmpty(a) ? 'Enginn hópur valinn' : `${fmtNum(counts.sendable)} fá póstinn (${fmtNum(counts.total)} í hópi)`, 'vidtakendur')}
-                {row(ready.test, 'Prufupóstur', k.test_sent_at ? `Sendur ${dateTime(k.test_sent_at)}` : 'Sendu prufu áður en pósturinn fer á alla', 'senda')}
+                <li class={k.test_sent_at ? "ok" : "opt"}><span class="dot" aria-hidden="true"><Icon name={k.test_sent_at ? 'check' : 'mail'} /></span><div><strong>Prufupóstur <span class="muted small">(valfrjálst)</span></strong><div class="muted small">{k.test_sent_at ? `Sendur ${dateTime(k.test_sent_at)}` : 'Ekki sendur. Sýnishornið til hliðar sýnir póstinn eins og hann birtist.'}</div></div></li>
               </ul>
-              <h3>Prufupóstur</h3>
-              <p class="small">Sendu prufupóst, opnaðu hann og smelltu á tenglana áður en hann fer á alla.</p>
+              <h3>Prufupóstur (valfrjálst)</h3>
+              <p class="small">Sýnishornið til hliðar sýnir póstinn. Prufupóstur er gagnlegur til að skoða hann í eigin pósthólfi og prófa tenglana.</p>
               <textarea name="test_emails" rows={2} placeholder="Allt að 5 netföng" aria-label="Netföng fyrir prufupóst">{user.email}</textarea>
               <button class="btn small ghost" formaction={`/stjorn/samskipti/${k.id}/prufa`} disabled={disabled}>Senda prufupóst</button>
               <h3>Hvenær á pósturinn að fara?</h3>
@@ -608,6 +617,40 @@ export function samskiptiRoutes(page: PageFn) {
     return c.json(rows.map((r) => ({ title: r.title, excerpt: cut(plain(r.excerpt || r.body)), image: r.image, href: `${site}/frett/${r.slug}`, date: dateLong(r.published_at) })));
   });
 
+  // Viðburðir og mót fyrir kubbinn „Viðburðir og mót“: fram undan fyrst, svo síðustu 60 daga
+  app.get('/vidburdir.json', async (c) => {
+    const site = c.env.SITE_URL.replace(/\/$/, '');
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = await all<{ id: number; kind: string; title: string; starts_at: string; ends_at: string | null; location: string; description: string; image: string; sport: string }>(c.env.DB,
+      `SELECT id, kind, title, starts_at, ends_at, location, description, image, sport FROM events
+       WHERE status = 'published' AND substr(coalesce(ends_at, starts_at), 1, 10) >= date(?, '-60 days')
+       ORDER BY substr(coalesce(ends_at, starts_at), 1, 10) < ? , CASE WHEN substr(coalesce(ends_at, starts_at), 1, 10) < ? THEN starts_at END DESC, starts_at LIMIT 60`, today, today, today);
+    const plain = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    const cut = (s: string) => s.length > 160 ? s.slice(0, 157).replace(/\s+\S*$/, '') + '…' : s;
+    const when = (r: { starts_at: string; ends_at: string | null }) => {
+      const a = dateLong(r.starts_at), b = r.ends_at && r.ends_at.slice(0, 10) !== r.starts_at.slice(0, 10) ? dateLong(r.ends_at) : '';
+      return b ? `${a} – ${b}` : a;
+    };
+    return c.json(rows.map((r) => ({
+      title: r.title, image: r.image, href: `${site}/vidburdur/${r.id}`,
+      date: [when(r), r.location].filter(Boolean).join(' · '),
+      excerpt: cut(plain(r.description)) || [r.kind === 'mot' ? 'Mót' : 'Viðburður', r.sport].filter(Boolean).join(' · '),
+    })));
+  });
+
+  // Nýjustu úrslit fyrir kubbinn „Úrslit“ (aðeins úrslit með efni, eins og á vefnum)
+  app.get('/urslit.json', async (c) => {
+    const site = c.env.SITE_URL.replace(/\/$/, '');
+    const rows = await all<{ id: number; title: string; date: string; sport: string; image: string | null; event: string | null; location: string | null }>(c.env.DB,
+      `SELECT r.id, r.title, r.date, r.sport, e.image, e.title AS event, e.location FROM results r LEFT JOIN events e ON e.id = r.event_id
+       WHERE r.status = 'published' AND (coalesce(r.body, '') <> '' OR coalesce(r.attachment, '') <> '' OR EXISTS (SELECT 1 FROM result_entries re WHERE re.result_id = r.id))
+       ORDER BY r.date DESC, r.id DESC LIMIT 40`);
+    return c.json(rows.map((r) => ({
+      title: r.title, image: r.image ?? '', href: `${site}/urslit/${r.id}`, date: [dateLong(r.date), r.location].filter(Boolean).join(' · '),
+      excerpt: [r.sport, r.event && r.event !== r.title ? r.event : ''].filter(Boolean).join(' · '),
+    })));
+  });
+
   // Sjálfvirk vistun úr ritlinum
   app.post('/:id{[0-9]+}/vista', async (c) => {
     const k = await load(c);
@@ -657,8 +700,7 @@ export function samskiptiRoutes(page: PageFn) {
     const fresh = (await one<Campaign>(c.env.DB, 'SELECT * FROM campaigns WHERE id = ?', k.id))!;
     if (!counts.sendable) return back(c, k.id, 'Enginn viðtakandi sem hægt er að senda á.', true, 'senda');
     if (!fresh.subject) return back(c, k.id, 'Efnislínu vantar.', true, 'senda');
-    if (!fresh.test_sent_at) return back(c, k.id, 'Sendu prufupóst fyrst.', true, 'senda');
-    if (!mailReady(c.env)) return back(c, k.id, 'Póstþjónusta er ekki tengd. Ekki er hægt að senda.', true, 'senda');
+        if (!mailReady(c.env)) return back(c, k.id, 'Póstþjónusta er ekki tengd. Ekki er hægt að senda.', true, 'senda');
     if (!isStaff(user) && counts.sendable > APPROVAL_LIMIT) {
       await run(c.env.DB, "UPDATE campaigns SET status = 'bidur_samthykktar', scheduled_at = ?, updated_at = datetime('now') WHERE id = ?",
         f.get('when') === 'later' && f.get('scheduled_at') ? String(f.get('scheduled_at')).replace('T', ' ') + ':00' : null, k.id);

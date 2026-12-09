@@ -404,6 +404,8 @@ details.notes textarea, details.notes input { width: 100%; margin-top: 8px; font
 .aud-inline { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .aud-tools { font-size: var(--fs-small); margin-bottom: 8px; }
 .aud-more { margin-top: 8px; }
+.aud-age { grid-template-columns: repeat(2, minmax(0, 140px)); gap: 12px; }
+.aud-age + .help { display: block; margin-top: 4px; }
 .aud-more summary { cursor: pointer; font-weight: 600; font-size: var(--fs-label); }
 .aud-count { margin: 12px 0 4px; padding: 8px 12px; background: var(--tint); border-radius: 6px; font-weight: 700; }
 .camp-start { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
@@ -604,6 +606,7 @@ h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 20px; }
 .camp-foot-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; max-width: 820px; }
 .camp-wide .camp-foot-nav { max-width: none; }
 .camp-foot-nav [data-step-next] { margin-left: auto; }
+.camp-foot-nav [hidden] { display: none; }
 .camp-review { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .camp-review .camp-card { max-width: none; padding: 24px 24px; gap: 12px; }
 .camp-review h3 { margin: 16px 0 0; }
@@ -612,6 +615,7 @@ h1 + .edit-form, h1 + form.edit-form, .lead + .edit-form { margin-top: 20px; }
 .checklist li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .checklist .dot { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 800; color: #fff; background: var(--ok); }
 .checklist li.todo .dot { background: var(--warn); }
+.checklist li.opt .dot { background: var(--muted); }
 .camp-preview-wrap { position: sticky; top: 12px; display: grid; gap: 12px; justify-items: center; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
 .inbox-line { width: 100%; max-width: 640px; box-sizing: border-box; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-label); }
 .inbox-line span { margin-left: 8px; }

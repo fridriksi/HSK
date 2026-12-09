@@ -12,6 +12,8 @@ export type Audience = {
   sports?: string[];       // íþróttagrein félags
   notOpened?: number;      // aðeins þeir sem fengu útsendingu X en opnuðu ekki
   newDays?: number;        // aðeins tengiliðir skráðir síðustu N daga
+  ageMin?: number;         // aldursbil (heil ár í dag); aðeins tengiliðir tengdir einstaklingi með fæðingardag
+  ageMax?: number;
 };
 
 export type Campaign = {
@@ -69,6 +71,12 @@ export async function resolveAudience(db: D1Database, a: Audience, senderClub: n
   if (a.areas?.length) { where.push(`(${a.areas.map(() => "(', ' || cl.area || ', ') LIKE ?").join(' OR ')})`); p.push(...a.areas.map((x) => `%, ${x}, %`)); }
   if (a.sports?.length) { where.push(`(${a.sports.map(() => "(', ' || cl.sports || ', ') LIKE ?").join(' OR ')})`); p.push(...a.sports.map((x) => `%, ${x}, %`)); }
   if (a.newDays) { where.push("c.created_at >= datetime('now', ?)"); p.push(`-${Math.max(1, a.newDays)} days`); }
+  if (a.ageMin || a.ageMax) {
+    const cond: string[] = ['birth_date IS NOT NULL'];
+    if (a.ageMin) { cond.push("birth_date <= date('now', ?)"); p.push(`-${Math.max(0, a.ageMin)} years`); }
+    if (a.ageMax) { cond.push("birth_date > date('now', ?)"); p.push(`-${Math.max(0, a.ageMax) + 1} years`); }
+    where.push(`c.person_id IN (SELECT id FROM persons WHERE ${cond.join(' AND ')})`);
+  }
   if (a.notOpened) {
     where.push("lower(c.email) IN (SELECT lower(email) FROM campaign_recipients WHERE campaign_id = ? AND status IN ('sent', 'delivered') AND opened_at IS NULL)");
     p.push(a.notOpened);

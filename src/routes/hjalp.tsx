@@ -528,10 +528,10 @@ const GROUPS: Group[] = [
         body: () => <>
           <ol>
             <li>Í <B>Samskipti</B> smellir þú á <B>Senda tölvupóst</B>.</li>
-            <li><B>Hönnun:</B> veldu sniðmát (Fréttabréf, Tilkynning, Viðburður eða Autt) og breyttu kubbunum. <B>Fréttir af vefnum</B> sækir nýjustu fréttirnar.</li>
+            <li><B>Hönnun:</B> veldu sniðmát (Fréttabréf, Tilkynning, Viðburður eða Autt) og breyttu kubbunum. <B>Fréttir af vefnum</B>, <B>Viðburðir og mót</B> og <B>Úrslit</B> sækja efni af vefnum.</li>
             <li><B>Upplýsingar:</B> skrifaðu <B>Efnislína</B> og veldu <B>Sendandi</B>.</li>
-            <li><B>Viðtakendur:</B> veldu félög, <B>Stjórn, nefndir og ráð HSK</B> eða hlutverk. Fjöldinn sést efst.</li>
-            <li><B>Yfirfara og senda:</B> sendu fyrst <B>Senda prufupóst</B> og skoðaðu hann. Svo <B>Senda núna</B> eða <B>Tímasetja</B>.</li>
+            <li><B>Viðtakendur:</B> veldu félög, <B>Stjórn, nefndir og ráð HSK</B> eða hlutverk. Með <B>Aldur</B> má þrengja hópinn, t.d. 18 til 25 ára (aðeins tengiliðir með fæðingardag í einstaklingaskrá). Fjöldinn sést efst.</li>
+            <li><B>Yfirfara og senda:</B> skoðaðu sýnishornið til hliðar. Prufupóstur er valfrjáls. Svo <B>Senda núna</B> eða <B>Tímasetja</B>.</li>
           </ol>
           <p>Hver fær aðeins einn póst þótt hann sé í fleiri hópum. Þeir sem hafa afþakkað póst fá hann ekki.</p>
         </>,

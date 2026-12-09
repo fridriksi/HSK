@@ -3,7 +3,7 @@
 // Skref útsendingar (Upplýsingar → Viðtakendur → Hönnun → Yfirfara og senda) eru líka stýrð hér.
 import {
   type Block, type BlockType, type Design, type EmailContent, type FooterInfo, type NewsItem, type Social, type TemplateKey,
-  BLOCK_LABELS, DEFAULT_DESIGN, FONTS, SOCIAL_LABELS, TEMPLATES, emptyContent, esc, newBlock, newId, parseContent, renderBlock, renderFooter, templateBlocks,
+  BLOCK_LABELS, DEFAULT_DESIGN, FEEDS, type FeedType, isFeed, FONTS, SOCIAL_LABELS, TEMPLATES, emptyContent, esc, newBlock, newId, parseContent, renderBlock, renderFooter, templateBlocks,
 } from './email-blocks';
 
 // Tákn úr sama safni og src/views/icons.tsx (sömu línur, sama þykkt)
@@ -113,7 +113,8 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
   let selected: string | null = null;
   let side: 'blocks' | 'design' = 'blocks';
   let mobile = false;
-  let news: NewsItem[] | null = null;
+  const feeds: Partial<Record<FeedType, NewsItem[]>> = {};
+  const feedUrl: Record<FeedType, string | undefined> = { news: root.dataset.newsUrl, events: root.dataset.eventsUrl, results: root.dataset.resultsUrl };
   let editor: any = null;
 
   // Afturkalla / endurgera
@@ -122,11 +123,12 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
   let last = JSON.stringify(state);
   let typingTimer = 0;
 
-  const loadNews = async () => {
-    if (news) return news;
-    try { news = await (await fetch(root.dataset.newsUrl!, { credentials: 'same-origin' })).json(); } catch { news = []; }
-    return news!;
+  const loadFeed = async (t: FeedType) => {
+    if (feeds[t]) return feeds[t]!;
+    try { feeds[t] = await (await fetch(feedUrl[t]!, { credentials: 'same-origin' })).json(); } catch { feeds[t] = []; }
+    return feeds[t]!;
   };
+  const loadNews = () => loadFeed('news');
 
   /** Vistar breytingu: uppfærir falda reitinn (sjálfvirk vistun sér um rest) og sögu */
   function commit(opts: { render?: boolean; typing?: boolean } = {}) {
@@ -305,7 +307,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
     showGallery = false;
     commit();
     mail.querySelector(`[data-id="${b.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    if (type === 'news') loadNews().then((n) => { if (!b.items.length && n.length) { b.items = n.slice(0, 3); commit(); } });
+    if (isFeed(type)) loadFeed(type).then((n) => { if (!b.items.length && n.length) { b.items = n.slice(0, 3); commit(); } });
   }
 
   // ---------- Bein textavinnsla ----------
@@ -401,10 +403,12 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
     spacer: '<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>',
     imageText: '<rect x="3" y="6" width="8" height="12" rx="1"/><path d="M14 8h7M14 12h7M14 16h5"/>',
     news: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h6M7 12h10M7 16h10"/>',
+    events: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    results: '<path d="M8 4h8v4a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 12v4M8.5 20h7M10 16h4v4h-4z"/>',
     social: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8 11 8-4M8 13l8 4"/>',
   };
   const icon = (t: BlockType) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[t]}</svg>`;
-  const ORDER: BlockType[] = ['heading', 'text', 'image', 'button', 'imageText', 'news', 'divider', 'spacer', 'social', 'header'];
+  const ORDER: BlockType[] = ['heading', 'text', 'image', 'button', 'imageText', 'news', 'events', 'results', 'divider', 'spacer', 'social', 'header'];
 
   function renderSide() {
     root.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.side === side));
@@ -449,10 +453,10 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
       case 'divider': body = '<p class="eb-hint">Þunn lína sem skilur að hluta póstsins.</p>'; break;
       case 'spacer': body = field(`Hæð: <b data-out>${b.height}</b> px`, `<input type="range" min="8" max="120" step="4" data-k="height" value="${b.height}"${disabled ? ' disabled' : ''}>`); break;
       case 'imageText': body = '<p class="eb-hint">Smelltu á textann í póstinum til að breyta honum. Í síma færist textinn undir myndina.</p>' + field('Mynd', imageIn('src', b.src)) + field('Lýsing (alt-texti)', text('alt', b.alt)) + field('Tengill á mynd (valfrjálst)', text('href', b.href, 'https://')) + field('Mynd', select2('side', b.side, [['left', 'Vinstra megin'], ['right', 'Hægra megin']])); break;
-      case 'news': body = `<p class="eb-hint">Fréttir af vefnum með mynd, inngangi og tengli. Veldu allt að sex.</p>
+      case 'news': case 'events': case 'results': body = `<p class="eb-hint">${FEEDS[b.type as FeedType].hint}</p>
         <ol class="eb-news">${(b.items as NewsItem[]).map((n, i) => `<li><span>${esc(n.title)}</span>${disabled ? '' : `<span class="eb-news-acts"><button type="button" class="eb-icon" data-news-up="${i}" aria-label="Upp">${ico('arrowUp')}</button><button type="button" class="eb-icon" data-news-del="${i}" aria-label="Fjarlægja">${ico('close')}</button></span>`}</li>`).join('')}</ol>
-        ${disabled ? '' : `<label class="eb-field"><span>Bæta við frétt</span><select data-news-add><option value="">Sæki fréttir …</option></select></label>
-        <button type="button" class="btn small ghost" data-news-latest>Nota 3 nýjustu fréttirnar</button>`}`; break;
+        ${disabled ? '' : `<label class="eb-field"><span>${FEEDS[b.type as FeedType].pick}</span><select data-news-add><option value="">Sæki af vefnum …</option></select></label>
+        <button type="button" class="btn small ghost" data-news-latest>${FEEDS[b.type as FeedType].latest}</button>`}`; break;
       case 'social': body = '<p class="eb-hint">Tenglar á samfélagsmiðla. Tómir reitir birtast ekki.</p>' + SOCIAL_LABELS.map(([k, l]) => field(l, text('links.' + k, b.links?.[k] ?? '', 'https://'))).join('') + field('Jöfnun', select2('align', b.align, ALIGN.slice(0, 2))); break;
     }
     return head + `<div class="eb-panel-body">${body}</div>`;
@@ -498,7 +502,7 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
         box.classList.add('busy');
         try { set(x.dataset.upload!, await media()!.upload(f)); commit(); } catch (err) { alert((err as Error).message); box.classList.remove('busy'); }
       }));
-      if (b.type === 'news') bindNews(b);
+      if (isFeed(b.type)) bindNews(b);
     }
     sideBody.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-d]').forEach((el) => el.addEventListener(el instanceof HTMLInputElement && el.type === 'color' ? 'input' : 'change', () => {
       const k = el.dataset.d as keyof Design;
@@ -517,9 +521,9 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
       commit();
     }));
     const sel = sideBody.querySelector<HTMLSelectElement>('[data-news-add]');
-    const list = await loadNews();
+    const list = await loadFeed(b.type as FeedType);
     if (sel && sel.isConnected) {
-      sel.innerHTML = `<option value="">Veldu frétt …</option>` + list.map((n, i) => `<option value="${i}">${esc(n.date ? n.date + ' · ' : '')}${esc(n.title)}</option>`).join('');
+      sel.innerHTML = `<option value="">${list.length ? 'Veldu …' : 'Ekkert fannst á vefnum'}</option>` + list.map((n, i) => `<option value="${i}">${esc(n.date ? n.date + ' · ' : '')}${esc(n.title)}</option>`).join('');
       sel.addEventListener('change', () => { const n = list[Number(sel.value)]; if (n && b.items.length < 6) { b.items.push(n); commit(); } });
     }
     sideBody.querySelector('[data-news-latest]')?.addEventListener('click', () => { b.items = list.slice(0, 3); commit(); });
