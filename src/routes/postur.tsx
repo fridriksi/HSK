@@ -1,7 +1,7 @@
-// Opinberar slóðir samskiptakerfisins: stöðutilkynningar frá Postmark og afskráning af póstlista
+// Opinberar slóðir samskiptakerfisins: stöðutilkynningar frá Resend eða Postmark og afskráning af póstlista
 import { Hono } from 'hono';
 import type { AppEnv } from '../lib';
-import { handleWebhook, readUnsubscribeToken, unsubscribe } from '../campaigns';
+import { fromResendEvent, handleWebhook, readUnsubscribeToken, unsubscribe, verifyResend } from '../campaigns';
 
 const app = new Hono<AppEnv>();
 
@@ -12,6 +12,20 @@ app.post('/postmark/webhook/:key', async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== 'object') return c.text('Ógilt', 400);
   await handleWebhook(c.env, body as Record<string, unknown>);
+  return c.text('ok');
+});
+
+// Resend sendir stöðu hvers pósts hingað, undirritað með RESEND_WEBHOOK_SECRET (Svix)
+app.post('/resend/webhook', async (c) => {
+  const secret = c.env.RESEND_WEBHOOK_SECRET;
+  if (!secret) return c.text('Ekki stillt', 403);
+  const body = await c.req.text();
+  const ok = await verifyResend(secret, c.req.header('svix-id') ?? '', c.req.header('svix-timestamp') ?? '', body, c.req.header('svix-signature') ?? '').catch(() => false);
+  if (!ok) return c.text('Óheimilt', 403);
+  let event: unknown;
+  try { event = JSON.parse(body); } catch { return c.text('Ógilt', 400); }
+  const e = fromResendEvent(event as { type?: string; data?: Record<string, unknown> });
+  if (e) await handleWebhook(c.env, e);
   return c.text('ok');
 });
 

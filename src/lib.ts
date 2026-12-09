@@ -19,6 +19,7 @@ export type Env = {
   IMPORT_TOKEN?: string;
   LOGIN_KEY?: string;
   RESEND_API_KEY?: string;
+  RESEND_WEBHOOK_SECRET?: string;
   // Postmark: þjónslykill, leynilykill í slóð stöðutilkynninga og heiti strauma (kerfispóstur / fjöldapóstur)
   POSTMARK_SERVER_TOKEN?: string;
   POSTMARK_WEBHOOK_KEY?: string;

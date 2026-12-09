@@ -10,7 +10,7 @@ Minnisblað fyrir flutninginn. Útbúið 7. desember 2026. Fara yfir það aftur
 | Gamli vefurinn | Apache 2.4 á Ubuntu, hýsingaraðili óstaðfestur | Hausar frá www.hsk.is |
 | DNS / nafnaþjónar | **Óstaðfest.** Fletta upp hsk.is á isnic.is (nafnaþjónar og tæknilegur tengiliður) | |
 | Nýi vefurinn | Cloudflare Workers (`hsk-vefur`), D1 og R2 | |
-| Kerfispóstur nýja vefsins | Resend, nú frá `midi@midasala.com` til bráðabirgða | `wrangler.jsonc` |
+| Allur póstur nýja vefsins (kerfispóstur og fjöldapóstur í Samskiptum) | Resend, nú frá `hsk@myticket.is` til bráðabirgða; stöðutilkynningar á `/resend/webhook` | `wrangler.jsonc` |
 
 ## Skref 0: Undirbúningur (1–2 vikum fyrir opnun)
 

@@ -178,8 +178,9 @@ export function htmlToText(html: string): string {
 
 // ---------- Sending ----------
 
-export function mailReady(env: Env): 'postmark' | 'dev' | null {
+export function mailReady(env: Env): 'postmark' | 'resend' | 'dev' | null {
   if (env.POSTMARK_SERVER_TOKEN && env.EMAIL_FROM) return 'postmark';
+  if (env.RESEND_API_KEY && env.EMAIL_FROM) return 'resend';
   if (env.DEV_LOGIN_LINKS === 'true') return 'dev';
   return null;
 }
@@ -196,6 +197,48 @@ async function postmarkBatch(env: Env, messages: PostmarkMessage[]): Promise<Pos
   if (!res.ok) throw new Error(`Postmark ${res.status}: ${await res.text()}`);
   return res.json();
 }
+
+/**
+ * Resend: allt að 100 póstar í beiðni. „Permissive“: gildir póstar fara þótt einn sé ógildur,
+ * og svarið segir hvaða númer mistókust. Svarið er þýtt yfir á sama form og frá Postmark.
+ * Idempotency-Key kemur í veg fyrir tvísendingu ef sama lota er reynd aftur.
+ */
+async function resendBatch(env: Env, messages: PostmarkMessage[], key: string): Promise<PostmarkResult[]> {
+  const out: PostmarkResult[] = [];
+  for (let i = 0; i < messages.length; i += 100) {
+    if (i) await new Promise((r) => setTimeout(r, 600)); // Resend leyfir 2 beiðnir á sekúndu
+    const chunk = messages.slice(i, i + 100);
+    const res = await fetch('https://api.resend.com/emails/batch', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'x-batch-validation': 'permissive', 'Idempotency-Key': `${key}-${i}` },
+      body: JSON.stringify(chunk.map(toResend)),
+    });
+    if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+    const body = await res.json() as { data?: { id: string }[]; errors?: { index: number; message: string }[] };
+    const failed = new Map((body.errors ?? []).map((e) => [e.index, e.message]));
+    const ids = [...(body.data ?? [])];
+    chunk.forEach((m, j) => {
+      const err = failed.get(j);
+      out.push(err ? { ErrorCode: /email|address|to/i.test(err) ? 300 : -1, Message: err, To: String(m.To) }
+        : { ErrorCode: 0, Message: 'OK', MessageID: ids.shift()?.id, To: String(m.To) });
+    });
+  }
+  return out;
+}
+
+/** Sama póstskeyti á sniði Resend */
+function toResend(m: PostmarkMessage) {
+  const meta = (m.Metadata ?? {}) as Record<string, string>;
+  return {
+    from: m.From, to: [m.To], subject: m.Subject, html: m.HtmlBody, text: m.TextBody,
+    ...(m.ReplyTo ? { reply_to: m.ReplyTo } : {}),
+    headers: Object.fromEntries(((m.Headers ?? []) as { Name: string; Value: string }[]).map((h) => [h.Name, h.Value])),
+    tags: Object.entries(meta).filter(([, v]) => v).map(([name, value]) => ({ name, value: String(value).replace(/[^\w-]/g, '_') })),
+  };
+}
+
+const sendBatch = (env: Env, messages: PostmarkMessage[], key: string) =>
+  mailReady(env) === 'resend' ? resendBatch(env, messages, key) : postmarkBatch(env, messages);
 
 /** Villukóðar Postmark → staðlaðar ástæður */
 function reasonFromPostmark(code: number): string {
@@ -230,11 +273,11 @@ async function buildMessage(env: Env, c: Campaign, unit: string, to: { name: str
 /** Prufupóstur á allt að 5 netföng */
 export async function sendTest(env: Env, c: Campaign, emails: string[]): Promise<{ ok: number; errors: string[] }> {
   const mode = mailReady(env);
-  if (!mode) return { ok: 0, errors: ['Póstþjónusta (Postmark) er ekki tengd.'] };
+  if (!mode) return { ok: 0, errors: ['Póstþjónusta er ekki tengd.'] };
   const unit = await senderName(env.DB, c.sender_club_id);
   const valid = emails.map((e) => e.trim()).filter((e) => EMAIL_RE.test(e)).slice(0, 5);
   if (mode === 'dev') return { ok: valid.length, errors: [] };
-  const results = await postmarkBatch(env, await Promise.all(valid.map((email) => buildMessage(env, c, unit, { name: '', email }, { test: true }))));
+  const results = await sendBatch(env, await Promise.all(valid.map((email) => buildMessage(env, c, unit, { name: '', email }, { test: true }))), `prufa-${c.id}-${Date.now()}`);
   return { ok: results.filter((r) => r.ErrorCode === 0).length, errors: results.filter((r) => r.ErrorCode !== 0).map((r) => `${r.To}: ${r.Message}`) };
 }
 
@@ -257,7 +300,7 @@ export async function queueCampaign(env: Env, id: number) {
   await run(env.DB, "UPDATE campaigns SET status = 'i_sendingu', updated_at = datetime('now') WHERE id = ?", id);
 }
 
-/** Sendir næstu lotu úr biðröð (allt að 500 í hverri Postmark-beiðni). Kallað strax og á mínútu fresti (cron). */
+/** Sendir næstu lotu úr biðröð (500 í Postmark-beiðni, 100 í Resend). Kallað strax og á mínútu fresti (cron). */
 export async function processQueue(env: Env, maxBatches = 4) {
   const mode = mailReady(env);
   if (!mode) return;
@@ -268,7 +311,7 @@ export async function processQueue(env: Env, maxBatches = 4) {
     const c = await one<Campaign>(env.DB, "SELECT * FROM campaigns WHERE status = 'i_sendingu' AND deleted_at IS NULL ORDER BY updated_at LIMIT 1");
     if (!c) return;
     const batch = await all<{ id: number; name: string; email: string }>(env.DB,
-      "SELECT id, name, email FROM campaign_recipients WHERE campaign_id = ? AND status = 'queued' ORDER BY id LIMIT 500", c.id);
+      "SELECT id, name, email FROM campaign_recipients WHERE campaign_id = ? AND status = 'queued' ORDER BY id LIMIT ?", c.id, mode === 'resend' ? 100 : 500);
     if (!batch.length) {
       await run(env.DB, "UPDATE campaigns SET status = 'sent', sent_at = COALESCE(sent_at, datetime('now')), updated_at = datetime('now') WHERE id = ?", c.id);
       continue;
@@ -281,9 +324,9 @@ export async function processQueue(env: Env, maxBatches = 4) {
     } else {
       let results: PostmarkResult[];
       try {
-        results = await postmarkBatch(env, await Promise.all(batch.map((r) => buildMessage(env, c, unit, r, { recipientId: r.id }))));
+        results = await sendBatch(env, await Promise.all(batch.map((r) => buildMessage(env, c, unit, r, { recipientId: r.id }))), `utsending-${c.id}-${batch[0].id}`);
       } catch (e) {
-        console.error('Postmark lota mistókst', e);
+        console.error('Póstlota mistókst', e);
         return; // reynt aftur í næstu keyrslu
       }
       batch.forEach((r, i) => {
@@ -294,6 +337,32 @@ export async function processQueue(env: Env, maxBatches = 4) {
     }
     for (let i = 0; i < stmts.length; i += 100) await env.DB.batch(stmts.slice(i, i + 100));
   }
+}
+
+/** Stöðutilkynningar frá Resend (email.delivered, email.bounced …) þýddar yfir á snið Postmark */
+export function fromResendEvent(e: { type?: string; data?: Record<string, any> }): Record<string, unknown> | null {
+  const d = e.data ?? {};
+  const base = { MessageID: String(d.email_id ?? ''), Email: Array.isArray(d.to) ? d.to[0] : d.to };
+  switch (e.type) {
+    case 'email.delivered': return { ...base, RecordType: 'Delivery' };
+    case 'email.bounced': return { ...base, RecordType: 'Bounce', Type: d.bounce?.type === 'Permanent' ? 'HardBounce' : 'SoftBounce', Description: d.bounce?.message ?? '' };
+    case 'email.failed': return { ...base, RecordType: 'Bounce', Type: 'SoftBounce', Description: d.failed?.reason ?? 'Sending mistókst' };
+    case 'email.suppressed': return { ...base, RecordType: 'Bounce', Type: 'Blocked', Description: 'Netfangið er á bannlista Resend' };
+    case 'email.complained': return { ...base, RecordType: 'SpamComplaint' };
+    case 'email.opened': return { ...base, RecordType: 'Open' };
+    case 'email.clicked': return { ...base, RecordType: 'Click', OriginalLink: d.click?.link ?? '' };
+    default: return null;
+  }
+}
+
+/** Undirskrift Resend (Svix): HMAC-SHA256 af „id.tími.efni“ með lykli úr RESEND_WEBHOOK_SECRET (whsec_…) */
+export async function verifyResend(secret: string, id: string, ts: string, body: string, sigHeader: string): Promise<boolean> {
+  if (!id || !ts || !sigHeader || Math.abs(Date.now() / 1000 - Number(ts)) > 600) return false;
+  const raw = Uint8Array.from(atob(secret.replace(/^whsec_/, '')), (ch) => ch.charCodeAt(0));
+  const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${ts}.${body}`)));
+  const expected = btoa(String.fromCharCode(...mac));
+  return sigHeader.split(' ').some((p) => p.split(',')[1] === expected);
 }
 
 /** Stöðutilkynningar frá Postmark: afhent, skopp, opnað, smellt, kvörtun, afskráning */
