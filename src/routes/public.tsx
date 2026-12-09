@@ -93,6 +93,15 @@ function pageNum(c: Context<AppEnv>) {
   return Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1);
 }
 
+// Efni án innihalds (myndasafn án mynda, úrslit án töflu, skrár eða texta, skjal án skrár og texta) er falið á vefnum
+// þar til efni bætist við. Það sést áfram í vefumsjón og er skráð á Yfirferð gagna.
+const ALBUM_OK = (a: string) => `(coalesce(${a}.cover, '') <> '' OR EXISTS (SELECT 1 FROM photos ph WHERE ph.album_id = ${a}.id))`;
+const RESULT_OK = (r: string) => `(coalesce(${r}.body, '') <> '' OR coalesce(${r}.attachment, '') <> '' OR EXISTS (SELECT 1 FROM result_entries re WHERE re.result_id = ${r}.id))`;
+const DOC_OK = (d: string) => `(coalesce(${d}.file, '') <> '' OR coalesce(${d}.body, '') <> '' OR coalesce(${d}.content, '') <> '')`;
+
+// Kafli undir Saga og viðurkenningar sem sýnir heiðursviðurkenningar úr Einstaklingaskrá
+const HONORS_SLUG = 'heidursvidurkenningar-hsk';
+
 // ---------- Forsíða ----------
 
 app.get('/forsida-ny', (c) => c.redirect('/', 301));
@@ -119,7 +128,7 @@ app.get('/', async (c) => {
   const side = others.slice(0, 2);
   const older = others.slice(2, 5);
   const events = await all<EventRow>(db, "SELECT id, kind, title, starts_at, ends_at, location, sport, image FROM events WHERE status = 'published' AND substr(coalesce(ends_at, starts_at), 1, 10) >= ? ORDER BY starts_at LIMIT 6", today());
-  const results = await all<{ id: number; title: string; date: string; sport: string }>(db, "SELECT id, title, date, sport FROM results WHERE status = 'published' ORDER BY date DESC LIMIT 5");
+  const results = await all<{ id: number; title: string; date: string; sport: string }>(db, `SELECT id, title, date, sport FROM results WHERE status = 'published' AND ${RESULT_OK('results')} ORDER BY date DESC LIMIT 5`);
   // Nýjustu metin úr töflunni á síðunni HSK met
   const records = await recentRecords(c.env);
   const sports = [...new Set((await all<{ sports: string }>(db, "SELECT sports FROM clubs WHERE sports <> ''")).flatMap((r) => r.sports.split(/\s*,\s*/)).filter((x) => x && x !== 'Annað'))].sort((a, b) => a.localeCompare(b, 'is'));
@@ -315,7 +324,7 @@ const ShareBar = ({ url, title }: { url: string; title: string }) => (
 app.get('/frett/:slug', async (c) => {
   const n = await one<NewsRow & { id: number; club_name: string | null; album_slug: string | null; ev_id: number | null; ev_title: string | null; ev_start: string | null; ev_location: string | null; ev_kind: string | null }>(c.env.DB,
     `SELECT n.*, coalesce(cm.name, cl.name) AS club_name, a.slug AS album_slug, ev.id AS ev_id, ev.title AS ev_title, ev.starts_at AS ev_start, ev.location AS ev_location, ev.kind AS ev_kind
-     FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN committees cm ON cm.id = n.committee_id LEFT JOIN albums a ON a.id = n.album_id LEFT JOIN events ev ON ev.id = n.event_id AND ev.status = 'published'
+     FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN committees cm ON cm.id = n.committee_id LEFT JOIN albums a ON a.id = n.album_id AND ${ALBUM_OK('a')} LEFT JOIN events ev ON ev.id = n.event_id AND ev.status = 'published'
      WHERE n.slug = ? AND n.status = 'published'`, c.req.param('slug'));
   if (!n) return notFound(c);
   const crumb = n.kind === 'frett'
@@ -409,8 +418,8 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
   const e = await one<EventRow & { description: string; url: string; age_groups: string; organizer: string; reg_deadline: string | null; attachment: string; club_name: string | null; fee: number }>(c.env.DB,
     "SELECT e.*, coalesce(cm.name, cl.name) AS club_name FROM events e LEFT JOIN clubs cl ON cl.id = e.club_id LEFT JOIN committees cm ON cm.id = e.committee_id WHERE e.id = ? AND e.status = 'published'", c.req.param('id'));
   if (!e) return notFound(c);
-  const results = await all<{ id: number; title: string; date: string; sport: string }>(c.env.DB, "SELECT id, title, date, sport FROM results WHERE event_id = ? AND status = 'published'", e.id);
-  const albums = await all<{ slug: string; title: string }>(c.env.DB, 'SELECT slug, title FROM albums WHERE event_id = ?', e.id);
+  const results = await all<{ id: number; title: string; date: string; sport: string }>(c.env.DB, `SELECT id, title, date, sport FROM results WHERE event_id = ? AND status = 'published' AND ${RESULT_OK('results')}`, e.id);
+  const albums = await all<{ slug: string; title: string }>(c.env.DB, `SELECT slug, title FROM albums WHERE event_id = ? AND ${ALBUM_OK('albums')}`, e.id);
   const news = await all<{ slug: string; title: string; published_at: string }>(c.env.DB,
     "SELECT slug, title, published_at FROM news WHERE event_id = ? AND status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC LIMIT 20", e.id);
   const isMot = e.kind === 'mot';
@@ -548,7 +557,7 @@ const EventListing = ({ data, base }: { data: Awaited<ReturnType<typeof eventLis
 
 app.get('/urslit/:id{[0-9]+}', async (c) => {
   const r = await one<{ id: number; title: string; date: string; sport: string; body: string; attachment: string; event_id: number | null }>(c.env.DB,
-    "SELECT * FROM results WHERE id = ? AND status = 'published'", c.req.param('id'));
+    `SELECT * FROM results WHERE id = ? AND status = 'published' AND ${RESULT_OK('results')}`, c.req.param('id'));
   if (!r) return notFound(c);
   const names = await all<{ name: string; name_key: string }>(c.env.DB, `SELECT DISTINCT name, name_key FROM result_entries WHERE result_id = ? AND kind = 'person' AND name_key NOT IN ${HIDDEN_KEYS}`, r.id);
   const keyOf = new Map(names.map((n) => [n.name, n.name_key]));
@@ -795,7 +804,7 @@ async function resultList(c: Context<AppEnv>) {
   const years = (await all<{ y: string }>(c.env.DB, "SELECT DISTINCT substr(date, 1, 4) AS y FROM results WHERE status = 'published' ORDER BY y DESC")).map((y) => y.y);
   // Sjálfgefið nýjasta árið; „oll“ sýnir öll ár
   const year = c.req.query('ar') || (sport ? 'oll' : years[0] || 'oll');
-  const where = ["status = 'published'"];
+  const where = ["status = 'published'", RESULT_OK('results')];
   const params: unknown[] = [];
   if (sport) { where.push('sport = ?'); params.push(sport); }
   if (/^\d{4}$/.test(year)) { where.push('substr(date, 1, 4) = ?'); params.push(year); }
@@ -895,7 +904,7 @@ app.get('/felag/:slug', async (c) => {
 });
 
 app.get('/album/:slug', async (c) => {
-  const a = await one<{ id: number; title: string; date: string; description: string }>(c.env.DB, 'SELECT * FROM albums WHERE slug = ?', c.req.param('slug'));
+  const a = await one<{ id: number; title: string; date: string; description: string }>(c.env.DB, `SELECT * FROM albums WHERE slug = ? AND ${ALBUM_OK('albums')}`, c.req.param('slug'));
   if (!a) return notFound(c);
   const photos = await all<{ src: string; caption: string }>(c.env.DB, 'SELECT src, caption FROM photos WHERE album_id = ? ORDER BY sort, id', a.id);
   return render(c, a.title, (
@@ -935,9 +944,9 @@ app.get('/leit', async (c) => {
       all<{ slug: string; title: string; published_at: string; body: string }>(db, `SELECT slug, title, published_at, body FROM news WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY published_at DESC LIMIT ${lim('frett', 40)}`, like, like),
       all<{ path: string; title: string; body: string }>(db, `SELECT path, title, body FROM pages WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) LIMIT ${lim('sida', 20)}`, like, like),
       all<{ id: number; title: string; starts_at: string; description: string }>(db, `SELECT id, title, starts_at, description FROM events WHERE status = 'published' AND (title LIKE ? OR description LIKE ?) ORDER BY starts_at DESC LIMIT ${lim('vidburdur', 20)}`, like, like),
-      all<{ id: number; title: string; date: string; body: string }>(db, `SELECT id, title, date, body FROM results WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY date DESC LIMIT ${lim('urslit', 20)}`, like, like),
+      all<{ id: number; title: string; date: string; body: string }>(db, `SELECT id, title, date, body FROM results WHERE status = 'published' AND ${RESULT_OK('results')} AND (title LIKE ? OR body LIKE ?) ORDER BY date DESC LIMIT ${lim('urslit', 20)}`, like, like),
       all<{ slug: string; name: string; sports: string }>(db, `SELECT slug, name, sports FROM clubs WHERE name LIKE ? OR sports LIKE ? LIMIT ${lim('felag', 20)}`, like, like),
-      all<{ id: number; title: string; date: string; file: string; body: string; content: string }>(db, `SELECT id, title, date, file, body, content FROM documents WHERE title LIKE ? OR body LIKE ? OR content LIKE ? ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, like, like, like),
+      all<{ id: number; title: string; date: string; file: string; body: string; content: string }>(db, `SELECT id, title, date, file, body, content FROM documents WHERE ${DOC_OK('documents')} AND (title LIKE ? OR body LIKE ? OR content LIKE ?) ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, like, like, like),
     ]);
     const athletes = await all<{ name: string; name_key: string; n: number; sports: string }>(db,
       `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, group_concat(DISTINCT r.sport) AS sports FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published'
@@ -1008,9 +1017,9 @@ app.get('/sitemap.xml', async (c) => {
       WHERE p.status = 'published' AND p.module != 'first' AND (par.id IS NULL OR par.module NOT IN ('sections', 'archive', 'laws', 'documents')) ORDER BY p.path`),
     all<{ slug: string; d: string }>(db, "SELECT slug, COALESCE(updated_at, published_at) d FROM news WHERE status = 'published' AND published_at <= datetime('now') ORDER BY published_at DESC"),
     all<{ id: number; d: string }>(db, "SELECT id, updated_at d FROM events WHERE status = 'published' ORDER BY starts_at DESC"),
-    all<{ id: number; d: string }>(db, "SELECT id, updated_at d FROM results WHERE status = 'published' ORDER BY date DESC"),
+    all<{ id: number; d: string }>(db, `SELECT id, updated_at d FROM results WHERE status = 'published' AND ${RESULT_OK('results')} ORDER BY date DESC`),
     all<{ slug: string; d: string }>(db, 'SELECT slug, updated_at d FROM clubs ORDER BY slug'),
-    all<{ slug: string; d: string }>(db, 'SELECT slug, updated_at d FROM albums ORDER BY date DESC'),
+    all<{ slug: string; d: string }>(db, `SELECT slug, updated_at d FROM albums WHERE ${ALBUM_OK('albums')} ORDER BY date DESC`),
   ]);
   const url = (path: string, d?: string) => `<url><loc>${escapeHtml(site + path)}</loc>${day(d) ? `<lastmod>${day(d)}</lastmod>` : ''}</url>`;
   const urls = [
@@ -1454,10 +1463,23 @@ app.get('/*', async (c) => {
     case 'archive': {
       // Undirsíður birtar á einni síðu: „sections“ með efnisyfirliti, „archive“ með nýjasta opið og eldra í felligluggum
       if (p.module === 'sections') {
+        // Kaflinn „Heiðursviðurkenningar HSK“ fær töflu yfir viðurkenningar sem skráðar eru í Einstaklingaskrá
+        const honors = children.some((ch) => ch.slug === HONORS_SLUG) ? await all<{ name: string; title: string; year: number | null; club: string | null }>(c.env.DB,
+          `SELECT p.name, h.title, h.year, cl.name AS club FROM person_honors h JOIN persons p ON p.id = h.person_id
+           LEFT JOIN clubs cl ON cl.id = p.club_id ORDER BY h.year DESC, h.title, p.name`) : [];
+        const honorTable = honors.length > 0 && (
+          <>
+            <h3>Skráðar heiðursviðurkenningar</h3>
+            <div class="tbl-scroll"><table class="tbl honors-tbl">
+              <thead><tr><th>Ár</th><th>Viðurkenning</th><th>Nafn</th><th>Félag</th></tr></thead>
+              <tbody>{honors.map((h) => <tr><td>{h.year ?? ''}</td><td>{h.title}</td><td class="t-title">{h.name}</td><td>{h.club ?? ''}</td></tr>)}</tbody>
+            </table></div>
+          </>
+        );
         // Hver kafli opnast í felliglugga þegar smellt er á hann
         moduleView = (
           <div class="accordion">
-            {children.map((ch) => <details class="acc" id={ch.slug}><summary>{ch.title}<Icon name="chevronDown" /></summary><div class="acc-body"><Prose html={withRecordLink(ch.body)} /></div></details>)}
+            {children.map((ch) => <details class="acc" id={ch.slug}><summary>{ch.title}<Icon name="chevronDown" /></summary><div class="acc-body"><Prose html={withRecordLink(ch.body)} />{ch.slug === HONORS_SLUG && honorTable}</div></details>)}
           </div>
         );
       } else {
@@ -1549,7 +1571,7 @@ app.get('/*', async (c) => {
       const cat = c.req.query('flokkur') || '';
       const term = (c.req.query('q') || '').trim().slice(0, 100);
       const year = /^\d{4}$/.test(c.req.query('ar') || '') ? c.req.query('ar')! : '';
-      const where: string[] = [];
+      const where: string[] = [DOC_OK('documents')];
       const params: unknown[] = [];
       if (cat) { where.push('category = ?'); params.push(cat); }
       if (year) { where.push("substr(date, 1, 4) = ?"); params.push(year); }
@@ -1612,7 +1634,7 @@ app.get('/*', async (c) => {
       const page = pageNum(c);
       const term = (c.req.query('q') || '').trim().slice(0, 100);
       const year = /^\d{4}$/.test(c.req.query('ar') || '') ? c.req.query('ar')! : '';
-      const where: string[] = [];
+      const where: string[] = [ALBUM_OK('albums')];
       const params: unknown[] = [];
       if (year) { where.push('substr(date, 1, 4) = ?'); params.push(year); }
       for (const w of term.split(/\s+/).filter(Boolean)) { where.push('(title LIKE ? OR description LIKE ?)'); params.push(`%${w}%`, `%${w}%`); }
@@ -1621,7 +1643,7 @@ app.get('/*', async (c) => {
         `SELECT slug, title, coalesce(nullif(cover, ''), (SELECT src FROM photos p WHERE p.album_id = albums.id ORDER BY sort LIMIT 1), '') AS cover, date FROM albums ${w} ORDER BY date DESC LIMIT ? OFFSET ?`,
         ...params, 25, (page - 1) * 24);
       const total = (await one<{ n: number }>(c.env.DB, `SELECT count(*) AS n FROM albums ${w}`, ...params))?.n ?? 0;
-      const years = (await all<{ y: string }>(c.env.DB, "SELECT DISTINCT substr(date, 1, 4) AS y FROM albums WHERE date <> '' ORDER BY y DESC")).map((r) => r.y).filter(Boolean);
+      const years = (await all<{ y: string }>(c.env.DB, `SELECT DISTINCT substr(date, 1, 4) AS y FROM albums WHERE date <> '' AND ${ALBUM_OK('albums')} ORDER BY y DESC`)).map((r) => r.y).filter(Boolean);
       moduleView = (
         <>
           <form action={base} method="get" class="filter-row" role="search" aria-label="Leita í myndasöfnum" data-section-search>

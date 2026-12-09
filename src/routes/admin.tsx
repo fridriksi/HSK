@@ -3675,6 +3675,10 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               return <>
                 {head && <div class="form-section" id={`hluti-${f.name}`}><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
                 <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string; group?: string }[]>)[f.suggest] : opts[f.type as 'club' | 'clubname' | 'event' | 'album']} />
+                {/* Tengiliður af gamla vefnum: aðeins til samanburðar við stjórnina, birtist ekki á vefnum */}
+                {t.table === 'clubs' && f.type === 'board' && isStaff(user) && row?.contact_name && (
+                  <div class="field wide"><span class="field-label">Tengiliður af gamla vefnum</span><p class="muted">{String(row.contact_name)}</p><small class="help">Til samanburðar við stjórnina hér fyrir ofan. Birtist ekki á vefnum og er ekki uppfærður lengur.</small></div>
+                )}
               </>;
             });
           })()}
