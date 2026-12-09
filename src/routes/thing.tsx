@@ -7,6 +7,7 @@ import { type AppEnv, type User, all, one, run, dateLong, fmtNum, today } from '
 import { type ClubReport, delegates, taxRate } from './skil';
 import { resolvePerson } from '../persons';
 import { Icon } from '../views/icons';
+import { asset } from '../static';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 type Assembly = { id: number; slug: string; title: string; date: string | null; location: string; serrad: string | null };
@@ -365,7 +366,7 @@ export function registerThing(app: Hono<AppEnv>, page: PageFn) {
             <DelegateRows prefix="main" count={quota} list={dels.filter((d) => !d.alternate)} legend={`Fulltrúar (${quota})`} kt births={births} />
             <DelegateRows prefix="alt" count={quota} list={dels.filter((d) => d.alternate && d.sort >= 0)} legend="Varafulltrúar (valfrjálst)" kt births={births} />
             <div class="form-actions"><button class="btn">Vista kjörbréf</button></div>
-            <script src="/js/einstaklingar.js" defer></script>
+            <script src={asset('/js/einstaklingar.js')} defer></script>
           </form>
         )}
       </>

@@ -3166,7 +3166,7 @@ app.get('/notendur', async (c) => {
           <div class="form-actions wide"><button class="btn">Stofna notanda</button></div>
         </form>
         <datalist id="job-titles">{JOB_TITLES.map((t) => <option value={t} />)}</datalist>
-        <script src="/js/einstaklingar.js" defer></script>
+        <script src={asset('/js/einstaklingar.js')} defer></script>
       </section>
       <section class="panel roles" id="hlutverk">
         <div class="title-row"><div><h2>Hlutverk</h2><p class="muted small">Hlutverk er safn aðgangssvæða sem þú gefur fólki. Breyttu hlutverki og allir sem hafa það fá breytinguna strax.</p></div>
@@ -3717,7 +3717,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
             });
           })()}
         </div>
-        {t.fields.some((f) => f.personSearch) && <script src="/js/einstaklingar.js" defer></script>}
+        {t.fields.some((f) => f.personSearch) && <script src={asset('/js/einstaklingar.js')} defer></script>}
         {t.table === 'records' && <><input type="hidden" name="record_sheets" /><p role="status" data-record-status hidden></p></>}
         <div class="form-actions">
           {isStaff(user) ? (

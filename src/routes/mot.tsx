@@ -472,7 +472,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
               <button class="btn">Skrá keppanda</button>
             </form>
             {raw(`<script>(()=>{const f=document.querySelector('.mot-athlete-form');if(!f)return;const s=f.querySelector('[name=gender]');const t=()=>f.querySelectorAll('.mot-evpick').forEach(x=>{x.hidden=x.dataset.gender!==s.value});s.addEventListener('change',t);t();})();</script>`)}
-            <script src="/js/einstaklingar.js" defer></script>
+            <script src={asset('/js/einstaklingar.js')} defer></script>
           </details>
         )}
         {canAdd && (
