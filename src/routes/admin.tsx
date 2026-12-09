@@ -2388,8 +2388,14 @@ app.get('/einstaklingar.json', async (c) => {
   const u = c.get('user')!;
   const scope = isStaff(u) || u.areas ? null : (u.club_id ?? -1);
   const rows = await searchPersons(c.env.DB, (c.req.query('q') || '').slice(0, 80), scope);
+  // Stofnun notanda: netfang, sími, félag og hlutverk úr einstaklingaskrá (aðeins starfsfólk)
+  const ids = c.req.query('samband') && isStaff(u) ? rows.filter((r) => r.kind === 'person' && r.id).map((r) => Number(r.id)) : [];
+  const contact = new Map((ids.length ? await all<{ id: number; email: string; phone: string; club_id: number | null; title: string | null }>(c.env.DB,
+    `SELECT p.id, p.email, p.phone, p.club_id,
+       (SELECT pr.role FROM person_roles pr WHERE pr.person_id = p.id AND pr.current = 1 AND pr.role <> '' ORDER BY pr.committee_id IS NULL, pr.id LIMIT 1) AS title
+     FROM persons p WHERE p.id IN (${ids.map(() => '?').join(',')})`, ...ids) : []).map((x) => [x.id, x]));
   return c.json(rows.map((r) => ({ id: r.id, key: r.key, kind: r.kind, similar: r.similar, name: r.name, gender: r.gender, has_kt: !!r.has_kt,
-    club: r.club ?? '',
+    club: r.club ?? '', ...(contact.has(Number(r.id)) ? { contact: contact.get(Number(r.id)) } : {}),
     info: (r.kind === 'person'
       ? [r.birth_date ? `f. ${dmyKt(r.birth_date)}` : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar']
       : ['í úrslitum', r.club ?? '', r.born ? `f. ${r.born}` : '', r.last ? `síðast ${r.last.slice(0, 4)}` : '']).filter(Boolean).join(' · ') })));
@@ -3125,8 +3131,8 @@ app.get('/notendur', async (c) => {
       <section class="panel">
         <h2>Nýr notandi</h2>
         <form method="post" action="/stjorn/notendur/nytt" class="form-grid">
+          <div class="field name-lookup"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} autocomplete="off" data-psearch data-pfill /><small class="help">Byrjaðu að skrifa nafn til að sækja netfang, síma og félag úr einstaklingaskrá.</small></div>
           <div class="field"><label for="email">Netfang</label><input id="email" name="email" type="email" required value={v('email')} /></div>
-          <div class="field"><label for="name">Nafn</label><input id="name" name="name" required value={v('name')} /></div>
           <div class="field"><label for="phone">Símanúmer</label><input id="phone" name="phone" type="tel" autocomplete="tel" value={v('phone')} placeholder="T.d. 899 1234" /></div>
           <div class="field"><label for="job_title">Titill</label><input id="job_title" name="job_title" list="job-titles" value={v('job_title')} placeholder="T.d. Formaður eða Ljósmyndari" /></div>
           <div class="field"><label for="role">Aðgangur</label><AccessSelect roles={roles} value={v('role') || 'club'} /></div>
@@ -3138,6 +3144,7 @@ app.get('/notendur', async (c) => {
           <div class="form-actions wide"><button class="btn">Stofna notanda</button></div>
         </form>
         <datalist id="job-titles">{JOB_TITLES.map((t) => <option value={t} />)}</datalist>
+        <script src="/js/einstaklingar.js" defer></script>
       </section>
       <section class="panel roles" id="hlutverk">
         <div class="title-row"><div><h2>Hlutverk</h2><p class="muted small">Hlutverk er safn aðgangssvæða sem þú gefur fólki. Breyttu hlutverki og allir sem hafa það fá breytinguna strax.</p></div>

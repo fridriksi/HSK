@@ -71,6 +71,7 @@ if (form) {
       sendBtn.textContent = (later ? sendBtn.dataset.laterLabel : sendBtn.dataset.nowLabel) ?? sendBtn.textContent;
       const at = later && atInput?.value ? new Date(atInput.value).toLocaleString('is-IS', { dateStyle: 'long', timeStyle: 'short' }) : '';
       sendBtn.dataset.confirmClick = later ? `Tímasetja sendingu ${at}?` : `Senda núna á ${sendBtn.dataset.count ?? ''} viðtakendur?`;
+      sendBtn.dataset.confirmOk = later ? 'Tímasetja' : 'Senda';
     }
   };
   form.querySelectorAll<HTMLInputElement>('[name=when]').forEach((r) => r.addEventListener('change', syncWhen));
@@ -254,7 +255,8 @@ function builder(root: HTMLElement, input: HTMLInputElement) {
   function bindGallery() {
     if (sources) { mail.querySelector('.eb-gallery-src')!.append(sources); sources.hidden = false; }
     mail.querySelectorAll<HTMLButtonElement>('[data-tpl]').forEach((b) => b.addEventListener('click', async () => {
-      if (state.blocks.length && !confirm('Skipta út núverandi efni fyrir sniðmátið?')) return;
+      const ask = (window as unknown as { hskConfirm?: (m: string) => Promise<boolean> }).hskConfirm ?? ((m: string) => Promise.resolve(confirm(m)));
+      if (state.blocks.length && !(await ask('Skipta út núverandi efni fyrir sniðmátið?'))) return;
       const key = b.dataset.tpl as TemplateKey;
       const items = key === 'frettabref' ? (await loadNews()).slice(0, 3) : [];
       state.blocks = templateBlocks(key, { ...ctx, news: items });

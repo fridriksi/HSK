@@ -27,7 +27,7 @@
         if (q === last) return;
         last = q;
         try {
-          const r = await fetch(`/stjorn/einstaklingar.json?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
+          const r = await fetch(`/stjorn/einstaklingar.json?q=${encodeURIComponent(q)}${input.dataset.pfill !== undefined ? '&samband=1' : ''}`, { credentials: 'same-origin' });
           const list = r.ok ? await r.json() : [];
           if (input.value.trim() !== q) return;
           const groups = [
@@ -55,6 +55,20 @@
               return;
             }
             input.value = p.name;
+            // Stofna notanda: fylla auða reiti með upplýsingum úr einstaklingaskrá
+            if (input.dataset.pfill !== undefined && input.form) {
+              const f = input.form, ct = p.contact || {};
+              const put = (name, val) => { const el = f.querySelector(`[name=${name}]`); if (el && val && !el.value) { el.value = String(val); el.dispatchEvent(new Event('change', { bubbles: true })); } };
+              put('email', ct.email); put('phone', ct.phone); put('job_title', ct.title);
+              const cs = f.querySelector('select[name=club_id]');
+              if (cs && ct.club_id && !cs.value && [...cs.options].some((o) => o.value === String(ct.club_id))) { cs.value = String(ct.club_id); cs.dispatchEvent(new Event('change', { bubbles: true })); }
+              if (!picked) { picked = document.createElement('p'); picked.className = 'help'; scope.appendChild(picked); }
+              const got = [ct.email && 'netfang', ct.phone && 'sími', ct.club_id && 'félag', ct.title && 'titill'].filter(Boolean);
+              picked.textContent = got.length ? `Sótt úr einstaklingaskrá: ${got.join(', ')}. Yfirfarðu áður en þú stofnar notandann.` : 'Engar sambandsupplýsingar skráðar í einstaklingaskrá.';
+              picked.hidden = false;
+              box.hidden = true;
+              return;
+            }
             if (pid) pid.value = p.kind === 'person' ? String(p.id) : '';
             if (pkey) pkey.value = p.kind === 'keppandi' ? p.key : '';
             if (kt) { kt.value = ''; kt.placeholder = p.has_kt ? 'Skráð hjá HSK' : 'Kennitala (ef hún er við höndina)'; }

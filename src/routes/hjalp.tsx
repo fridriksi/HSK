@@ -543,7 +543,7 @@ const GROUPS: Group[] = [
           <ul>
             <li>Fólk í stjórnum, nefndum og stjórnum félaga verður tengiliðir sjálfkrafa.</li>
             <li>Öðrum bætir þú við með <B>Bæta við tengilið</B>, eða mörgum í einu með <B>Flytja inn úr Excel</B>.</li>
-            <li>Þeir sem smella á afskráningartengil í pósti merkjast <B>Afskráð</B> og fá ekki fjölpóst.</li>
+            <li>Þeir sem smella á afskráningartengil í pósti merkjast <B>Afskráð</B> og fá ekki fjölpóst. Veldu <B>Staða: Afskráð</B> til að sjá hverjir hafa afskráð sig, hvenær og af hvaða pósti. Niðurstöður hverrar útsendingar sýna líka hverjir afskráðu sig af henni.</li>
           </ul>
         </>,
       },
@@ -599,7 +599,7 @@ const GROUPS: Group[] = [
         keywords: 'notandi bjóða aðgangur nýr notandi hlutverk loka aðgangi formaður', open: { href: '/stjorn/notendur', label: 'Opna Notendur' },
         body: () => <>
           <ol>
-            <li>Í <B>Notendur</B> fyllir þú út <B>Netfang</B>, <B>Nafn</B> og velur <B>Aðgangur</B>: Stjórnandi, Ritstjóri, Félagsaðgangur (veldu þá félagið) eða Hlutverk.</li>
+            <li>Í <B>Notendur</B> byrjar þú að skrifa <B>Nafn</B>. Ef viðkomandi er í einstaklingaskrá velur þú hann og netfang, sími, titill og félag fyllast út. Annars fyllir þú út <B>Netfang</B> og velur <B>Aðgangur</B>: Stjórnandi, Ritstjóri, Félagsaðgangur (veldu þá félagið) eða Hlutverk.</li>
             <li>Hakaðu við <B>Senda boð í tölvupósti</B> og smelltu á <B>Stofna notanda</B>. Boðið gildir í 7 daga.</li>
           </ol>
           <p>Undir <B>Hlutverk</B> býrð þú til hlutverk með afmörkuðum aðgangi, t.d. aðeins að Myndasöfnum. Til að loka á notanda velur þú stöðuna <B>Lokaður</B>.</p>

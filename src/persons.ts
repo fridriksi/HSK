@@ -137,11 +137,16 @@ export type SearchHit = {
  * Líkt nafn (sama föðurnafn og byrjun fornafns, eða sama fornafn og byrjun föðurnafns) er líka sýnt svo réttur einstaklingur sé valinn.
  * Formaður sér aðeins einstaklinga síns félags og keppendur sem hafa keppt fyrir það.
  */
+/** SQL-útgáfa af fold(): lágstafir og íslenskir stafir án kommu (SQLite lower() nær aðeins yfir ASCII) */
+const FOLD_PAIRS: [string, string][] = [['á', 'a'], ['Á', 'a'], ['é', 'e'], ['É', 'e'], ['í', 'i'], ['Í', 'i'], ['ó', 'o'], ['Ó', 'o'], ['ú', 'u'], ['Ú', 'u'],
+  ['ý', 'y'], ['Ý', 'y'], ['ð', 'd'], ['Ð', 'd'], ['þ', 'th'], ['Þ', 'th'], ['æ', 'ae'], ['Æ', 'ae'], ['ö', 'o'], ['Ö', 'o']];
+const foldSql = (col: string) => FOLD_PAIRS.reduce((x, [a, b]) => `replace(${x}, '${a}', '${b}')`, `lower(${col})`);
+
 export async function searchPersons(db: D1Database, q: string, clubScope: number | null, limit = 12): Promise<SearchHit[]> {
   const words = nameKey(q).split('-').filter(Boolean).slice(0, 4);
   if (!words.length || q.trim().length < 2) return [];
   const pkey = "coalesce(p.name_key, '')";
-  const exact = words.map(() => `(${pkey} LIKE ? OR lower(p.name) LIKE ?)`).join(' AND ');
+  const exact = words.map(() => `(${pkey} LIKE ? OR ${foldSql('p.name')} LIKE ?)`).join(' AND ');
   const exactArgs = words.flatMap((w) => [`%${w}%`, `%${w}%`]);
   // Líkt nafn: aðeins ef bæði fornafn og föðurnafn eru slegin inn
   const first = words[0], last = words.length > 1 ? words[words.length - 1] : '';

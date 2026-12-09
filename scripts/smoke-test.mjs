@@ -38,6 +38,13 @@ async function newPage() {
     const file = 'node_modules/tinymce/' + new URL(r.request().url()).pathname.split('/tinymce@6.8.5/')[1];
     return existsSync(file) ? r.fulfill({ path: file }) : r.fulfill({ status: 404 });
   });
+  // Staðfestingargluggi vefumsjónar (dialog.confirm-dlg) samþykktur sjálfkrafa, eins og confirm() vafrans
+  await ctx.addInitScript(() => {
+    new MutationObserver(() => {
+      const d = document.querySelector('dialog.confirm-dlg[open]');
+      if (d && !d.__auto) { d.__auto = true; setTimeout(() => { d.__auto = false; d.querySelector('[data-cd-ok]')?.click(); }, 0); }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+  });
   return ctx.newPage();
 }
 try {

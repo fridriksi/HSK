@@ -336,7 +336,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
             <label class="check"><input type="checkbox" name="scoring" value="1" checked={!!ev.scoring} /> Telur í stigakeppni</label>
             <button class="btn">Vista stillingar</button>
           </form>
-          <form method="post" action={`/stjorn/mot/${m.id}/grein/${ev.id}/eyda`} onsubmit="return confirm('Eyða greininni og öllum árangri í henni?')">
+          <form method="post" action={`/stjorn/mot/${m.id}/grein/${ev.id}/eyda`} data-confirm="Eyða greininni og öllum árangri í henni?">
             <button class="btn ghost danger">Eyða grein</button>
           </form>
         </details>
@@ -492,7 +492,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
               <br /><span class="muted small">{personInfo(a)}</span></td>
               <td class="small">{a.club_id != null ? clubName.get(a.club_id) : <>{a.club_name || 'Gestur'} <span class="muted">(gestur)</span></>}{a.team ? <><br /><span class="muted">{a.team}</span></> : null}</td>
               <td class="small">{evOf(a).map((e) => e.code || eventTitleIs(e)).join(', ')}</td>
-              {canAdd && <td><form method="post" action={`/stjorn/mot/${m.id}/keppendur/${a.id}/eyda`} onsubmit="return confirm('Fjarlægja keppandann og allan árangur hans á mótinu?')"><button class="btn ghost small">Fjarlægja</button></form></td>}</tr>
+              {canAdd && <td><form method="post" action={`/stjorn/mot/${m.id}/keppendur/${a.id}/eyda`} data-confirm="Fjarlægja keppandann og allan árangur hans á mótinu?"><button class="btn ghost small">Fjarlægja</button></form></td>}</tr>
           )) : <tr><td colspan={4} class="muted">Engir keppendur skráðir.</td></tr>}</tbody>
         </table></div>
       </>

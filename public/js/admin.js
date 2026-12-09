@@ -1,5 +1,46 @@
 // Vefumsjón HSK: ritill, upphleðsla með sjálfvirkri minnkun mynda, albúm og staðfestingar
 (() => {
+  // Staðfesting inni á síðunni í stað glugga vafrans (confirm)
+  let confirmDlg = null;
+  const VERBS = ['Eyða', 'Senda', 'Tímasetja', 'Færa', 'Sameina', 'Fjarlægja', 'Hafna', 'Skipta', 'Afturkalla', 'Loka', 'Birta', 'Samþykkja', 'Hætta', 'Endurheimta', 'Tæma'];
+  const hskConfirm = (msg, opts = {}) => new Promise((resolve) => {
+    if (!confirmDlg) {
+      confirmDlg = document.createElement('dialog');
+      confirmDlg.className = 'confirm-dlg';
+      confirmDlg.setAttribute('aria-labelledby', 'cd-title');
+      confirmDlg.innerHTML = '<h2 id="cd-title"></h2><p class="cd-msg"></p><div class="form-actions"><button type="button" class="btn" data-cd-ok></button><button type="button" class="btn ghost" data-cd-cancel>Hætta við</button></div>';
+      document.body.appendChild(confirmDlg);
+      confirmDlg.querySelector('[data-cd-cancel]').addEventListener('click', () => confirmDlg.close(''));
+      confirmDlg.querySelector('[data-cd-ok]').addEventListener('click', () => confirmDlg.close('ok'));
+      confirmDlg.addEventListener('click', (e) => { if (e.target === confirmDlg) confirmDlg.close(''); });
+    }
+    const first = String(msg).split(/[\s?]/)[0];
+    const verb = opts.ok || (VERBS.includes(first) ? first : 'Já, halda áfram');
+    const danger = opts.danger ?? /^(Eyða|Fjarlægja|Hafna|Tæma)/.test(String(msg));
+    confirmDlg.querySelector('h2').textContent = opts.title || (danger ? 'Ertu viss?' : 'Staðfesta');
+    confirmDlg.querySelector('.cd-msg').textContent = msg;
+    const ok = confirmDlg.querySelector('[data-cd-ok]');
+    ok.textContent = verb;
+    ok.classList.toggle('danger', danger);
+    confirmDlg.returnValue = '';
+    confirmDlg.onclose = () => resolve(confirmDlg.returnValue === 'ok');
+    confirmDlg.showModal();
+    (danger ? confirmDlg.querySelector('[data-cd-cancel]') : ok).focus();
+  });
+  window.hskConfirm = hskConfirm;
+  // Í submit-atburði: stöðva sendingu, spyrja og senda formið svo áfram ef svarað er játandi
+  const confirmSubmit = (e, msg, opts) => {
+    const form = e.target;
+    if (form.__confirmed || e.defaultPrevented) return;
+    e.preventDefault();
+    const sub = e.submitter && e.submitter.form === form ? e.submitter : undefined;
+    hskConfirm(msg, opts).then((yes) => {
+      if (!yes) return;
+      form.__confirmed = true;
+      try { form.requestSubmit(sub); } finally { form.__confirmed = false; }
+    });
+  };
+
   // Flipastikur í síma: virki flipinn sýnilegur og dofnun hverfur þegar komið er á enda
   document.querySelectorAll('.subtabs').forEach((bar) => {
     const on = bar.querySelector('a.on');
@@ -225,7 +266,8 @@
       submit.disabled = false;
     }, { title: 'Sameina við keppanda', intro: 'Veldu keppandann sem þessi nafnamynd á að sameinast. Úrslitin færast á síðu hans.', all: true, exclude: form.dataset.self }));
     form.addEventListener('submit', (e) => {
-      if (!into.value || !confirm(`Sameina við ${label.textContent}? Það má taka til baka síðar.`)) e.preventDefault();
+      if (!into.value) { e.preventDefault(); return; }
+      confirmSubmit(e, `Sameina við ${label.textContent}? Það má taka til baka síðar.`);
     });
   });
 
@@ -346,9 +388,15 @@
     };
     form.addEventListener('change', sync);
     btn.addEventListener('click', (e) => {
+      if (form.__confirmed) return;
+      e.preventDefault();
       const n = picked();
       const name = sel.options[sel.selectedIndex]?.textContent ?? '';
-      if (!confirm(`Færa ${n} ${n === 1 ? 'mynd' : 'myndir'} í „${name}“?`)) e.preventDefault();
+      hskConfirm(`Færa ${n} ${n === 1 ? 'mynd' : 'myndir'} í „${name}“?`).then((yes) => {
+        if (!yes) return;
+        form.__confirmed = true;
+        try { form.requestSubmit(btn); } finally { form.__confirmed = false; }
+      });
     });
     sync();
   }
@@ -393,10 +441,13 @@
         box.checked = true;
         const n = form.querySelectorAll('[data-move-pick]:checked').length;
         const name = li.querySelector('strong').textContent;
-        if (!confirm(`Færa ${n} ${n === 1 ? 'mynd' : 'myndir'} í „${name}“?`)) return;
-        sel.value = li.dataset.dropAlbum;
-        btn.disabled = false;
-        form.requestSubmit(btn);
+        hskConfirm(`Færa ${n} ${n === 1 ? 'mynd' : 'myndir'} í „${name}“?`).then((yes) => {
+          if (!yes) return;
+          sel.value = li.dataset.dropAlbum;
+          btn.disabled = false;
+          form.__confirmed = true;
+          try { form.requestSubmit(btn); } finally { form.__confirmed = false; }
+        });
       });
     });
   }
@@ -607,7 +658,7 @@
     camp.addEventListener('submit', (e) => {
       const b = e.submitter;
       window.tinymce?.triggerSave?.();
-      if (b?.dataset.confirmClick && !confirm(b.dataset.confirmClick)) e.preventDefault();
+      if (b?.dataset.confirmClick) confirmSubmit(e, b.dataset.confirmClick, { ok: b.dataset.confirmOk });
     });
     // Enter í reit á ekki að senda formið (sjálfvirk vistun sér um það)
     camp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(); } });
@@ -617,7 +668,7 @@
   // Hnappar með data-confirm-btn biðja um staðfestingu áður en formið er sent (t.d. hafna umsókn)
   document.addEventListener('submit', (e) => {
     const msg = e.submitter?.dataset?.confirmBtn;
-    if (msg && !confirm(msg)) e.preventDefault();
+    if (msg) confirmSubmit(e, msg);
   });
 
   // Umsóknarform Verkefnasjóðs: bæta við, færa og eyða reitum
@@ -630,7 +681,7 @@
       type?.addEventListener('change', () => { opts.hidden = type.value !== 'select'; });
       row.querySelector('[data-ff-up]').addEventListener('click', () => { if (row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling); });
       row.querySelector('[data-ff-down]').addEventListener('click', () => { if (row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row); });
-      row.querySelector('[data-ff-remove]')?.addEventListener('click', () => { if (confirm('Fjarlægja reitinn úr forminu?')) row.remove(); });
+      row.querySelector('[data-ff-remove]')?.addEventListener('click', () => { hskConfirm('Fjarlægja reitinn úr forminu?').then((yes) => { if (yes) row.remove(); }); });
     };
     ffList.querySelectorAll('[data-ff-row]').forEach(wire);
     document.querySelector('[data-ff-add]').addEventListener('click', () => {
@@ -708,7 +759,7 @@
       const msg = btn && btn.name === 'key'
         ? `Eyða „${btn.dataset.name}“? Það er ekki hægt að afturkalla.`
         : `Eyða ${boxes().length} völdum skrám? Það er ekki hægt að afturkalla.`;
-      if (!confirm(msg)) e.preventDefault();
+      confirmSubmit(e, msg);
     });
     update();
   }
@@ -1042,7 +1093,7 @@
 
   // Staðfesting fyrir eyðingu o.fl.
   document.querySelectorAll('form[data-confirm]').forEach((f) => {
-    f.addEventListener('submit', (e) => { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+    f.addEventListener('submit', (e) => confirmSubmit(e, f.dataset.confirm));
   });
 
   // Slóð búin til úr titli á nýrri síðu

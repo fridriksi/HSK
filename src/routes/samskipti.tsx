@@ -94,7 +94,7 @@ export function samskiptiRoutes(page: PageFn) {
           <div class="kpi"><span>Póstar sendir</span><strong>{fmtNum(kpi?.sent ?? 0)}</strong><small>síðustu 30 daga</small></div>
           <div class="kpi"><span>Afhent</span><strong>{fmtNum(kpi?.delivered ?? 0)}</strong><small>{pct(kpi?.delivered ?? 0, kpi?.sent ?? 0)}% af sendum</small></div>
           <div class="kpi"><span>Opnað</span><strong>{pct(kpi?.opened ?? 0, kpi?.delivered ?? 0)}%</strong><small>{fmtNum(kpi?.opened ?? 0)} af {fmtNum(kpi?.delivered ?? 0)} afhentum</small></div>
-          <div class="kpi"><span>Afskráðu sig</span><strong>{fmtNum(uns?.now ?? 0)}</strong><small>{diff >= 0 ? '+' : ''}{diff} frá fyrri 30 dögum</small></div>
+          <a class="kpi" href="/stjorn/samskipti/tengilidir?stada=afskrad"><span>Afskráðu sig</span><strong>{fmtNum(uns?.now ?? 0)}</strong><small>{diff >= 0 ? '+' : ''}{diff} frá fyrri 30 dögum · Sjá lista</small></a>
         </div>
         <form method="get" class="toolbar filter-bar">
           <input type="hidden" name="tab" value={tab} />
@@ -225,6 +225,7 @@ export function samskiptiRoutes(page: PageFn) {
     const q = (c.req.query('q') || '').trim();
     const club = isStaff(user) ? Number(c.req.query('felag') || 0) : (user.club_id ?? -1);
     const kind = c.req.query('hlutverk') || '';
+    const stada = c.req.query('stada') || '';
     // Fyrsta opnun: fólk í stjórnum og nefndum sótt í einstaklingaskrá og tengiliði
     if (isStaff(user) && !(await one(db, 'SELECT 1 FROM person_roles LIMIT 1'))) await syncPeople(db, user.name || user.email);
     const where = ['1 = 1'];
@@ -232,11 +233,15 @@ export function samskiptiRoutes(page: PageFn) {
     if (club) { where.push('t.club_id = ?'); p.push(club); }
     if (kind) { where.push('t.kind = ?'); p.push(kind); }
     if (q) { where.push('(t.name LIKE ? OR t.email LIKE ?)'); p.push(`%${q}%`, `%${q}%`); }
-    const rows = await all<{ id: number; name: string; email: string; phone: string; kind: string; club: string | null; unsubscribed_at: string | null; suppressed: string | null; person_id: number | null }>(db,
-      `SELECT t.id, t.person_id, t.name, t.email, t.phone, t.kind, cl.name AS club, t.unsubscribed_at, s.reason AS suppressed
+    if (stada === 'afskrad') where.push('t.unsubscribed_at IS NOT NULL');
+    if (stada === 'ovirkt') where.push('t.unsubscribed_at IS NULL AND s.reason IS NOT NULL');
+    if (stada === 'virkt') where.push("t.unsubscribed_at IS NULL AND s.reason IS NULL AND t.email <> ''");
+    const rows = await all<{ id: number; name: string; email: string; phone: string; kind: string; club: string | null; unsubscribed_at: string | null; suppressed: string | null; person_id: number | null; unsub_from: string | null }>(db,
+      `SELECT t.id, t.person_id, t.name, t.email, t.phone, t.kind, cl.name AS club, t.unsubscribed_at, s.reason AS suppressed,
+         CASE WHEN t.unsubscribed_at IS NOT NULL THEN (SELECT k.subject FROM unsubscribes u JOIN campaigns k ON k.id = u.campaign_id WHERE u.email = t.email ORDER BY u.id DESC LIMIT 1) END AS unsub_from
        FROM contacts t LEFT JOIN clubs cl ON cl.id = t.club_id LEFT JOIN suppressions s ON s.email = t.email
-       WHERE ${where.join(' AND ')} ORDER BY cl.name, t.name LIMIT 500`, ...p);
-    const total = (await one<{ n: number }>(db, `SELECT count(*) AS n FROM contacts t WHERE ${where.join(' AND ')}`, ...p))?.n ?? 0;
+       WHERE ${where.join(' AND ')} ORDER BY ${stada === 'afskrad' ? 't.unsubscribed_at DESC,' : ''} cl.name, t.name LIMIT 500`, ...p);
+    const total = (await one<{ n: number }>(db, `SELECT count(*) AS n FROM contacts t LEFT JOIN suppressions s ON s.email = t.email WHERE ${where.join(' AND ')}`, ...p))?.n ?? 0;
     const clubs = isStaff(user) ? await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name') : [];
     const msg = c.req.query('m');
     return page(c, 'Tengiliðir', 'samskipti', (
@@ -249,6 +254,7 @@ export function samskiptiRoutes(page: PageFn) {
           <div class="fb-field"><label for="t-q">Leit</label><input id="t-q" name="q" type="search" value={q} placeholder="Nafn eða netfang" /></div>
           {isStaff(user) && <div class="fb-field"><label for="t-f">Félag</label><select id="t-f" name="felag" data-autosubmit><option value="">Öll félög</option>{clubs.map((cl) => <option value={String(cl.id)} selected={club === cl.id}>{cl.name}</option>)}</select></div>}
           <div class="fb-field"><label for="t-h">Hlutverk</label><select id="t-h" name="hlutverk" data-autosubmit><option value="">Öll hlutverk</option>{Object.entries(KINDS).map(([k, l]) => <option value={k} selected={kind === k}>{l}</option>)}</select></div>
+          <div class="fb-field"><label for="t-s">Staða</label><select id="t-s" name="stada" data-autosubmit><option value="">Allar stöður</option>{[['virkt', 'Virkt'], ['afskrad', 'Afskráð'], ['ovirkt', 'Óvirkt netfang']].map(([k, l]) => <option value={k} selected={stada === k}>{l}</option>)}</select></div>
           <button class="btn small">Leita</button>
         </form>
         <p class="muted">{fmtNum(total)} tengiliðir{total > rows.length && ` · fyrstu ${rows.length} sýndir`}</p>
@@ -257,7 +263,7 @@ export function samskiptiRoutes(page: PageFn) {
           <tbody>{rows.map((r) => (
             <tr>
               <td>{r.person_id && isStaff(user) ? <a href={`/stjorn/einstaklingar/${r.person_id}`}>{r.name}</a> : r.name}</td><td>{r.email}</td><td>{r.phone}</td><td>{r.club ?? 'HSK'}</td><td>{KINDS[r.kind] ?? r.kind}</td>
-              <td>{r.unsubscribed_at ? 'Afskráð' : r.suppressed ? 'Óvirkt netfang' : !r.email ? 'Ekkert netfang' : 'Virkt'}</td>
+              <td>{r.unsubscribed_at ? <>Afskráð {dateLong(r.unsubscribed_at)}{r.unsub_from && <div class="muted small">af „{r.unsub_from}“</div>}</> : r.suppressed ? 'Óvirkt netfang' : !r.email ? 'Ekkert netfang' : 'Virkt'}</td>
               <td><form method="post" action={`/stjorn/samskipti/tengilidir/${r.id}/eyda`} class="inline" data-confirm={`Eyða ${r.name || r.email}?`}><button class="btn small ghost danger">Eyða</button></form></td>
             </tr>
           ))}</tbody>
@@ -582,7 +588,7 @@ export function samskiptiRoutes(page: PageFn) {
                   data-now-label={needsApproval ? 'Senda til samþykktar' : `Senda núna á ${fmtNum(counts.sendable)} viðtakendur`}
                   data-count={String(counts.sendable)}
                   data-later-label={needsApproval ? 'Senda til samþykktar' : `Tímasetja sendingu á ${fmtNum(counts.sendable)} viðtakendur`}
-                  data-confirm-click={`Senda á ${counts.sendable} viðtakendur?`}>{needsApproval ? 'Senda til samþykktar' : `Senda núna á ${fmtNum(counts.sendable)} viðtakendur`}</button>
+                  data-confirm-click={`Senda núna á ${counts.sendable} viðtakendur?`} data-confirm-ok="Senda">{needsApproval ? 'Senda til samþykktar' : `Senda núna á ${fmtNum(counts.sendable)} viðtakendur`}</button>
               </div>
               {!canSend && <p class="muted small">Ljúktu atriðunum hér fyrir ofan fyrst.</p>}
               {needsApproval && <p class="muted small">Útsendingar félaga á fleiri en {APPROVAL_LIMIT} fara í samþykkt hjá HSK.</p>}
@@ -814,6 +820,8 @@ export function samskiptiRoutes(page: PageFn) {
     const creator = k.created_by ? await one<{ name: string; email: string }>(db, 'SELECT name, email FROM users WHERE id = ?', k.created_by) : null;
     const unit = await senderName(db, k.sender_club_id);
     const notOpened = Math.max(0, delivered - (s?.opened ?? 0));
+    const unsubs = await all<{ email: string; name: string | null; created_at: string }>(db,
+      'SELECT u.email, (SELECT name FROM contacts WHERE email = u.email LIMIT 1) AS name, u.created_at FROM unsubscribes u WHERE u.campaign_id = ? ORDER BY u.created_at DESC', k.id);
     return page(c, `Niðurstöður: ${k.subject}`, 'samskipti', (
       <>
         <p class="crumbs"><a href="/stjorn/samskipti">Samskipti</a> / {k.internal_name || k.subject}</p>
@@ -832,6 +840,13 @@ export function samskiptiRoutes(page: PageFn) {
               <tbody>{links.map((l) => <tr><td><a href={l.url} target="_blank" rel="noopener">{l.url}</a></td><td>{fmtNum(l.n)}</td><td>{fmtNum(l.people)}</td></tr>)}</tbody></table>
           </section>
         )}
+        <section class="panel">
+          <h2>Afskráðu sig</h2>
+          {!unsubs.length ? <p class="muted">Enginn hefur afskráð sig af þessari útsendingu.</p> : (
+            <table class="tbl" data-no-cards><thead><tr><th>Nafn</th><th>Netfang</th><th>Afskráð</th></tr></thead>
+              <tbody>{unsubs.map((u) => <tr><td>{u.name || '(nafn vantar)'}</td><td>{u.email}</td><td>{dateTime(u.created_at)}</td></tr>)}</tbody></table>
+          )}
+        </section>
         <section class="panel">
           <h2>Hverjir fengu ekki skilaboðin?</h2>
           {!reasons.length ? <p class="muted">Allir sem hægt var að senda á fengu póstinn{k.status === 'i_sendingu' ? ' hingað til' : ''}.</p> : reasons.map((r) => (

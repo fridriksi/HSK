@@ -358,6 +358,8 @@ a.file-icon { text-decoration: none; }
 .title-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0 20px; }
 .kpi { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 16px 16px; display: grid; gap: 2px; }
+a.kpi { color: inherit; text-decoration: none; }
+a.kpi:hover { border-color: var(--blue); }
 .kpi span { font-size: var(--fs-small); color: var(--muted); font-weight: 600; }
 .kpi strong { font: 800 1.7rem var(--display); color: var(--ink); }
 .kpi small { color: var(--muted); }
@@ -1210,3 +1212,11 @@ form[data-table-import] [hidden] { display: none; }
 .tag.ml-bounced, .tag.ml-failed, .tag.ml-suppressed, .tag.ml-complained, .tag.ml-not_sent { background: var(--danger-bg); color: var(--danger); }
 .mail-log .tag { margin-left: 8px; }
 .mail-log td:nth-child(4) .tag { margin-left: 0; }
+
+/* Staðfestingargluggi inni á síðunni (í stað confirm-glugga vafrans) */
+.confirm-dlg { width: min(440px, calc(100vw - 32px)); border: 0; border-radius: 6px; padding: 24px; box-shadow: var(--shadow-pop); color: var(--ink); }
+.confirm-dlg::backdrop { background: rgb(10 20 50 / .45); }
+.confirm-dlg h2 { font-size: var(--h-card); margin: 0 0 8px; }
+.confirm-dlg .cd-msg { margin: 0 0 20px; font-size: var(--fs-body); overflow-wrap: anywhere; }
+.confirm-dlg .form-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
+@media (max-width: 520px) { .confirm-dlg .form-actions .btn { flex: 1 1 100%; min-height: 40px; } }
