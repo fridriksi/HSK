@@ -427,9 +427,9 @@ const GROUPS: Group[] = [
       },
       {
         id: 'einstaklingaskra', title: 'Einstaklingaskrá', summary: 'Allt fólk HSK á einum stað: hlutverk, netföng og símar.', who: 'staff', area: 'keppendur',
-        keywords: 'einstaklingaskrá einstaklingur tengiliður netfang sími heimilisfang kennitala nefndarfólk csv', open: { href: '/stjorn/keppendur?flipi=einstaklingar', label: 'Opna Einstaklingaskrá' },
+        keywords: 'einstaklingaskrá einstaklingur tengiliður netfang sími heimilisfang kennitala nefndarfólk csv', open: { href: '/stjorn/einstaklingar', label: 'Opna Einstaklingaskrá' },
         body: () => <>
-          <p>Einstaklingaskráin er undir <B>Keppendur</B>, flipanum <B>Einstaklingaskrá</B>. Þar eru keppendur, þingfulltrúar og allir í stjórnum, nefndum og ráðum, með netfangi, síma og heimilisfangi.</p>
+          <p><B>Einstaklingaskrá</B> er í valmyndinni undir <B>Aðildarfélög</B>. Þar eru keppendur, þingfulltrúar og allir í stjórnum, nefndum og ráðum, með netfangi, síma og heimilisfangi.</p>
           <ul>
             <li>Leitaðu eftir nafni, netfangi eða síma og síaðu eftir <B>Hópur</B>, nefnd eða félagi. <B>Sækja lista (CSV)</B> opnast í Excel.</li>
             <li>Fólk í stjórnum og nefndum kemur sjálfkrafa þegar nefnd eða félag er vistað.</li>

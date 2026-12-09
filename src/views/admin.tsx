@@ -15,12 +15,12 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
     samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
-    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders', umferd: 'chart', hjalp: 'help',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders', umferd: 'chart', hjalp: 'help', einstaklingar: 'contacts',
   };
   // Yfirflokkur síðu (birtist fyrir ofan fyrirsögn), sami og í valmyndinni
   const GROUP: Record<string, string> = {
     yfirferd: 'Yfirlit', frettir: 'Fréttir', myndasofn: 'Fréttir', vidburdir: 'Mót og úrslit', urslit: 'Mót og úrslit', 'ny-met': 'Mót og úrslit', met: 'Mót og úrslit',
-    keppendur: 'Mót og úrslit', mot: 'Mót og úrslit', felog: 'Aðildarfélög', samskipti: 'Aðildarfélög', nefndir: 'Um HSK', skjol: 'Um HSK', heradsthing: 'Um HSK',
+    keppendur: 'Mót og úrslit', mot: 'Mót og úrslit', felog: 'Aðildarfélög', einstaklingar: 'Aðildarfélög', samskipti: 'Aðildarfélög', nefndir: 'Um HSK', skjol: 'Um HSK', heradsthing: 'Um HSK',
     sidur: 'Vefurinn', stillingar: 'Vefurinn', styrktaradilar: 'Vefurinn', auglysingar: 'Vefurinn', skrar: 'Vefurinn', umferd: 'Vefurinn', notendur: 'Vefurinn',
     skil: 'Umsóknir og skil', umsoknir: 'Umsóknir og skil', hjalp: 'Hjálp', master: 'Vefurinn',
   };
@@ -87,6 +87,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <h3 class="side-h">Aðildarfélög</h3>
                     <ul>
                       {link('/stjorn/felog', 'Aðildarfélög', 'felog')}
+                      {link('/stjorn/einstaklingar', 'Einstaklingaskrá', 'einstaklingar')}
                       {samskipti && link('/stjorn/samskipti', 'Samskipti', 'samskipti')}
                     </ul>
                     <h3 class="side-h">Um HSK</h3>

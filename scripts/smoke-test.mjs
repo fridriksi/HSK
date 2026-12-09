@@ -58,6 +58,7 @@ try {
   await pwPage.fill('#pw-email', 'stjornandi@hsk.is');
   await pwPage.fill('#pw', 'rangt-lykilord-123');
   await pwPage.click('button:has-text("Skrá inn")');
+  await pwPage.locator('.flash.err').waitFor({ timeout: 10000 }).catch(() => {});
   ok(await pwPage.locator('.flash.err').count() > 0, 'Rangt lykilorð er hafnað');
   await pwPage.fill('#pw-email', 'stjornandi@hsk.is');
   await pwPage.fill('#pw', pw);
@@ -594,7 +595,7 @@ try {
   await admin.locator('[data-board-row]').first().locator('[name=board_email]').fill(`formadur.${stamp}@daemi.is`);
   await admin.locator('[data-board-row]').first().locator('[name=board_phone]').fill('555 1234');
   await Promise.all([admin.waitForURL(/nefndir\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
-  await admin.goto(`${BASE}/stjorn/keppendur?flipi=einstaklingar&q=${encodeURIComponent(`Nefndarformaður ${stamp}`)}`);
+  await admin.goto(`${BASE}/stjorn/einstaklingar?q=${encodeURIComponent(`Nefndarformaður ${stamp}`)}`);
   const pRow = admin.locator('table.person-tbl tbody tr').first();
   ok((await pRow.innerText()).includes(`Formaður, Prufunefnd ${stamp}`) && (await pRow.innerText()).includes(`formadur.${stamp}@daemi.is`), 'Einstaklingaskrá: nefndarfólk skráð með hlutverki og netfangi');
   await pRow.locator('a').first().click();

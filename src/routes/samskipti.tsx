@@ -209,7 +209,7 @@ export function samskiptiRoutes(page: PageFn) {
         {isStaff(user) && (
           <section class="panel">
             <h2>Tengiliðir úr stjórnum og nefndum</h2>
-            <p class="muted">Fólk í stjórn HSK, nefndum og ráðum og í stjórnum aðildarfélaga kemur sjálfkrafa hingað úr <a href="/stjorn/keppendur?flipi=einstaklingar">Einstaklingaskrá</a>, ásamt netfangi hvers félags. Listinn uppfærist þegar nefnd eða félag er vistað. Handskráðir tengiliðir haldast óbreyttir.</p>
+            <p class="muted">Fólk í stjórn HSK, nefndum og ráðum og í stjórnum aðildarfélaga kemur sjálfkrafa hingað úr <a href="/stjorn/einstaklingar">Einstaklingaskrá</a>, ásamt netfangi hvers félags. Listinn uppfærist þegar nefnd eða félag er vistað. Handskráðir tengiliðir haldast óbreyttir.</p>
             <form method="post" action="/stjorn/samskipti/tengilidir/felog"><button class="btn ghost">Uppfæra úr stjórnum og nefndum</button></form>
           </section>
         )}

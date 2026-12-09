@@ -505,7 +505,7 @@ app.get('/', async (c) => {
               <div><dt>Úrslit</dt><dd><a href="/stjorn/urslit">{fmtNum(counts?.results ?? 0)}</a></dd></div>
               <div><dt>Síður</dt><dd><a href="/stjorn/sidur">{fmtNum(counts?.pages ?? 0)}</a></dd></div>
               <div><dt>Myndir í söfnum</dt><dd><a href="/stjorn/myndasofn">{fmtNum(counts?.photos ?? 0)}</a></dd></div>
-              <div><dt>Einstaklingaskrá</dt><dd><a href="/stjorn/keppendur?flipi=einstaklingar">{fmtNum(counts?.persons ?? 0)}</a></dd></div>
+              <div><dt>Einstaklingaskrá</dt><dd><a href="/stjorn/einstaklingar">{fmtNum(counts?.persons ?? 0)}</a></dd></div>
             </dl>
             <figure class="dash-chart">
               <figcaption>
@@ -1576,7 +1576,7 @@ app.get('/keppendur', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const db = c.env.DB;
   const flipi = c.req.query('flipi');
-  const tab = flipi === 'leidrettingar' || flipi === 'tviskraning' || flipi === 'einstaklingar' ? flipi : 'allir';
+  const tab = flipi === 'leidrettingar' || flipi === 'tviskraning' ? flipi : 'allir';
   const fixes = await all<AthleteOverride & { club: string | null; target: string | null }>(db,
     `SELECT o.*, cl.name AS club, (SELECT max(name) FROM result_entries WHERE name_key = o.merge_into) AS target FROM athlete_overrides o LEFT JOIN clubs cl ON cl.id = o.club_id ORDER BY o.updated_at DESC LIMIT 500`);
   const tabs = (
@@ -1584,67 +1584,15 @@ app.get('/keppendur', async (c) => {
       <a href="/stjorn/keppendur" class={tab === 'allir' ? 'on' : ''}>Allir keppendur</a>
       <a href="/stjorn/keppendur?flipi=tviskraning" class={tab === 'tviskraning' ? 'on' : ''}>Mögulegar tvískráningar</a>
       <a href="/stjorn/keppendur?flipi=leidrettingar" class={tab === 'leidrettingar' ? 'on' : ''}>Leiðréttingar ({fixes.length})</a>
-      <a href="/stjorn/keppendur?flipi=einstaklingar" class={tab === 'einstaklingar' ? 'on' : ''}>Einstaklingaskrá</a>
     </nav>
   );
   const lead = <p class="lead">Keppandasíður verða til sjálfkrafa úr úrslitum móta. Hér má sameina nafnamyndir sama keppanda, fela keppandasíðu og velja rétt félag eða nafn.
     Rangan flokk, sæti eða árangur á að laga í úrslitum mótsins. Þá uppfærist keppandasíðan um leið.</p>;
 
-  // Einstaklingaskrá: allir einstaklingar HSK á einum stað: keppendur (kennitala), þingfulltrúar og fólk í stjórnum og nefndum
-  if (tab === 'einstaklingar') {
-    if (!(await one(db, 'SELECT 1 FROM person_roles LIMIT 1'))) await syncPeople(db, c.get('user')!.name || c.get('user')!.email);
-    const view = await personListQuery(c);
-    const { rows, total, q, hopur, nefnd, felag } = view;
-    const committees = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM committees ORDER BY sort, name');
-    const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
-    const totals = await one<{ n: number; kt: number; roles: number; email: number }>(db,
-      "SELECT count(*) AS n, sum(kt_hash IS NOT NULL) AS kt, (SELECT count(DISTINCT person_id) FROM person_roles WHERE current = 1) AS roles, sum(email <> '') AS email FROM persons");
-    const msg = c.req.query('m');
-    const qs = new URLSearchParams(Object.entries({ flipi: 'einstaklingar', q, hopur, nefnd: nefnd ? String(nefnd) : '', felag: felag ? String(felag) : '' }).filter(([, v]) => v));
-    return page(c, 'Keppendur: einstaklingaskrá', 'keppendur', (
-      <>
-        <h1>Keppendur</h1>{tabs}
-        {msg && <div class="flash ok" role="status">{msg}</div>}
-        <p class="lead">Allir einstaklingar HSK á einum stað: keppendur, þingfulltrúar og fólk í stjórn HSK, nefndum, ráðum og stjórnum aðildarfélaga, með netfangi, síma og heimilisfangi.
-          Stjórnir og nefndir uppfærast hér þegar þær eru vistaðar og fólkið verður um leið tengiliðir í <a href="/stjorn/samskipti/tengilidir">Samskiptum</a>. Kennitalan er dulkóðuð og aðeins stjórnendur HSK sjá hana.</p>
-        <form method="get" class="toolbar filter-bar"><input type="hidden" name="flipi" value="einstaklingar" />
-          <div class="fb-field"><label for="p-q">Leit</label><input id="p-q" type="search" name="q" value={q} placeholder="Nafn, netfang eða sími" /></div>
-          <div class="fb-field"><label for="p-h">Hópur</label><select id="p-h" name="hopur" data-autosubmit>
-            {Object.entries(PERSON_GROUPS).map(([k, l]) => <option value={k} selected={hopur === k}>{l}</option>)}</select></div>
-          <div class="fb-field"><label for="p-n">Stjórn, nefnd eða ráð</label><select id="p-n" name="nefnd" data-autosubmit><option value="">Allar nefndir</option>
-            {committees.map((cm) => <option value={String(cm.id)} selected={nefnd === cm.id}>{cm.name}</option>)}</select></div>
-          <div class="fb-field"><label for="p-f">Félag</label><select id="p-f" name="felag" data-autosubmit><option value="">Öll félög</option>
-            {clubs.map((cl) => <option value={String(cl.id)} selected={felag === cl.id}>{cl.name}</option>)}</select></div>
-          <button class="btn small">Leita</button>
-          <a class="btn small ghost" href={`/stjorn/einstaklingar.csv?${qs}`}><Icon name="download" />Sækja lista (CSV)</a>
-        </form>
-        <p class="muted">{fmtNum(total)} {total === 1 ? 'einstaklingur' : 'einstaklingar'}{total > rows.length && ` · fyrstu ${rows.length} sýndir`} · Alls í skránni {fmtNum(totals?.n ?? 0)}, þar af {fmtNum(totals?.roles ?? 0)} í stjórnum og nefndum, {fmtNum(totals?.email ?? 0)} með netfang og {fmtNum(totals?.kt ?? 0)} með kennitölu</p>
-        <table class="tbl person-tbl">
-          <thead><tr><th>Nafn</th><th>Hlutverk</th><th>Félag</th><th>Netfang</th><th>Sími</th></tr></thead>
-          <tbody>{rows.length ? rows.map((p) => (
-            <tr><td><a href={`/stjorn/einstaklingar/${p.id}`}>{p.name}</a>{(p.birth_date || p.kt_hash) && <small class="muted block">{[p.birth_date ? `f. ${dmyKt(p.birth_date)}` : '', p.kt_hash ? 'kennitala skráð' : ''].filter(Boolean).join(' · ')}</small>}</td>
-              <td>{p.roles ? p.roles.split('\n').map((r, i) => <>{i > 0 && <br />}{r}</>) : p.past ? <span class="muted">Áður: {p.past.split('\n')[0]}</span> : <span class="muted">{[p.meets ? 'Keppandi' : '', p.things ? 'Þingfulltrúi' : ''].filter(Boolean).join(', ')}</span>}</td>
-              <td>{p.club ?? ''}</td>
-              <td class="person-email">{p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}</td><td class="nowrap">{p.phone}</td></tr>
-          )) : <tr><td colspan={5} class="muted">Engir einstaklingar fundust.</td></tr>}</tbody>
-        </table>
-        <section class="panel">
-          <h2>Skrá einstakling</h2>
-          <p class="help">Fyrir fólk sem er hvorki í stjórn né nefnd, t.d. tengilið eða sjálfboðaliða. Fólk í stjórnum og nefndum er skráð í <a href="/stjorn/nefndir">Nefndir og ráð</a> og <a href="/stjorn/felog">Aðildarfélög</a>.</p>
-          <form method="post" action="/stjorn/einstaklingar/nytt" class="form-grid">
-            <div class="field"><label for="n-name">Nafn</label><input id="n-name" name="name" required /></div>
-            <div class="field"><label for="n-email">Netfang</label><input id="n-email" name="email" type="email" /></div>
-            <div class="field"><label for="n-phone">Sími</label><input id="n-phone" name="phone" inputmode="tel" /></div>
-            <div class="form-actions wide"><button class="btn">Skrá einstakling</button></div>
-          </form>
-        </section>
-        <section class="panel">
-          <h2>Uppfæra úr stjórnum og nefndum</h2>
-          <p class="help">Gerist sjálfkrafa þegar nefnd eða félag er vistað. Eldri nefndaskipan úr Excel-skjölum héraðsþinga (2024 og 2025) er skráð sem fyrri hlutverk og fyllir aðeins í það sem vantar.</p>
-          <form method="post" action="/stjorn/einstaklingar/uppfaera"><button class="btn ghost">Uppfæra núna</button></form>
-        </section>
-      </>
-    ));
+  // Einstaklingaskrá er komin á eigin slóð (undir Aðildarfélög í valmyndinni)
+  if (flipi === 'einstaklingar') {
+    const rest = new URLSearchParams(c.req.query()); rest.delete('flipi');
+    return c.redirect('/stjorn/einstaklingar' + (rest.size ? `?${rest}` : ''));
   }
 
   if (tab === 'tviskraning') return page(c, 'Keppendur', 'keppendur', <><h1>Keppendur</h1>{lead}{tabs}{await dupesView(c, '/stjorn/keppendur')}</>);
@@ -2027,6 +1975,65 @@ async function personListQuery(c: Context<AppEnv>, limit = 500) {
   return { rows, total, q, hopur, nefnd, felag };
 }
 
+// Einstaklingaskrá: allir einstaklingar HSK á einum stað: keppendur (kennitala), þingfulltrúar og fólk í stjórnum og nefndum
+app.get('/einstaklingar', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+    if (!(await one(db, 'SELECT 1 FROM person_roles LIMIT 1'))) await syncPeople(db, c.get('user')!.name || c.get('user')!.email);
+    const view = await personListQuery(c);
+    const { rows, total, q, hopur, nefnd, felag } = view;
+    const committees = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM committees ORDER BY sort, name');
+    const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
+    const totals = await one<{ n: number; kt: number; roles: number; email: number }>(db,
+      "SELECT count(*) AS n, sum(kt_hash IS NOT NULL) AS kt, (SELECT count(DISTINCT person_id) FROM person_roles WHERE current = 1) AS roles, sum(email <> '') AS email FROM persons");
+    const msg = c.req.query('m');
+    const qs = new URLSearchParams(Object.entries({ q, hopur, nefnd: nefnd ? String(nefnd) : '', felag: felag ? String(felag) : '' }).filter(([, v]) => v));
+    return page(c, 'Einstaklingaskrá', 'einstaklingar', (
+      <>
+        <h1>Einstaklingaskrá</h1>
+        {msg && <div class="flash ok" role="status">{msg}</div>}
+        <p class="lead">Allir einstaklingar HSK á einum stað: keppendur, þingfulltrúar og fólk í stjórn HSK, nefndum, ráðum og stjórnum aðildarfélaga, með netfangi, síma og heimilisfangi.
+          Stjórnir og nefndir uppfærast hér þegar þær eru vistaðar og fólkið verður um leið tengiliðir í <a href="/stjorn/samskipti/tengilidir">Samskiptum</a>. Kennitalan er dulkóðuð og aðeins stjórnendur HSK sjá hana.</p>
+        <form method="get" action="/stjorn/einstaklingar" class="toolbar filter-bar">
+          <div class="fb-field"><label for="p-q">Leit</label><input id="p-q" type="search" name="q" value={q} placeholder="Nafn, netfang eða sími" /></div>
+          <div class="fb-field"><label for="p-h">Hópur</label><select id="p-h" name="hopur" data-autosubmit>
+            {Object.entries(PERSON_GROUPS).map(([k, l]) => <option value={k} selected={hopur === k}>{l}</option>)}</select></div>
+          <div class="fb-field"><label for="p-n">Stjórn, nefnd eða ráð</label><select id="p-n" name="nefnd" data-autosubmit><option value="">Allar nefndir</option>
+            {committees.map((cm) => <option value={String(cm.id)} selected={nefnd === cm.id}>{cm.name}</option>)}</select></div>
+          <div class="fb-field"><label for="p-f">Félag</label><select id="p-f" name="felag" data-autosubmit><option value="">Öll félög</option>
+            {clubs.map((cl) => <option value={String(cl.id)} selected={felag === cl.id}>{cl.name}</option>)}</select></div>
+          <button class="btn small">Leita</button>
+          <a class="btn small ghost" href={`/stjorn/einstaklingar.csv?${qs}`}><Icon name="download" />Sækja lista (CSV)</a>
+        </form>
+        <p class="muted">{fmtNum(total)} {total === 1 ? 'einstaklingur' : 'einstaklingar'}{total > rows.length && ` · fyrstu ${rows.length} sýndir`} · Alls í skránni {fmtNum(totals?.n ?? 0)}, þar af {fmtNum(totals?.roles ?? 0)} í stjórnum og nefndum, {fmtNum(totals?.email ?? 0)} með netfang og {fmtNum(totals?.kt ?? 0)} með kennitölu</p>
+        <table class="tbl person-tbl">
+          <thead><tr><th>Nafn</th><th>Hlutverk</th><th>Félag</th><th>Netfang</th><th>Sími</th></tr></thead>
+          <tbody>{rows.length ? rows.map((p) => (
+            <tr><td><a href={`/stjorn/einstaklingar/${p.id}`}>{p.name}</a>{(p.birth_date || p.kt_hash) && <small class="muted block">{[p.birth_date ? `f. ${dmyKt(p.birth_date)}` : '', p.kt_hash ? 'kennitala skráð' : ''].filter(Boolean).join(' · ')}</small>}</td>
+              <td>{p.roles ? p.roles.split('\n').map((r, i) => <>{i > 0 && <br />}{r}</>) : p.past ? <span class="muted">Áður: {p.past.split('\n')[0]}</span> : <span class="muted">{[p.meets ? 'Keppandi' : '', p.things ? 'Þingfulltrúi' : ''].filter(Boolean).join(', ')}</span>}</td>
+              <td>{p.club ?? ''}</td>
+              <td class="person-email">{p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}</td><td class="nowrap">{p.phone}</td></tr>
+          )) : <tr><td colspan={5} class="muted">Engir einstaklingar fundust.</td></tr>}</tbody>
+        </table>
+        <section class="panel">
+          <h2>Skrá einstakling</h2>
+          <p class="help">Fyrir fólk sem er hvorki í stjórn né nefnd, t.d. tengilið eða sjálfboðaliða. Fólk í stjórnum og nefndum er skráð í <a href="/stjorn/nefndir">Nefndir og ráð</a> og <a href="/stjorn/felog">Aðildarfélög</a>.</p>
+          <form method="post" action="/stjorn/einstaklingar/nytt" class="form-grid">
+            <div class="field"><label for="n-name">Nafn</label><input id="n-name" name="name" required /></div>
+            <div class="field"><label for="n-email">Netfang</label><input id="n-email" name="email" type="email" /></div>
+            <div class="field"><label for="n-phone">Sími</label><input id="n-phone" name="phone" inputmode="tel" /></div>
+            <div class="form-actions wide"><button class="btn">Skrá einstakling</button></div>
+          </form>
+        </section>
+        <section class="panel">
+          <h2>Uppfæra úr stjórnum og nefndum</h2>
+          <p class="help">Gerist sjálfkrafa þegar nefnd eða félag er vistað. Eldri nefndaskipan úr Excel-skjölum héraðsþinga (2024 og 2025) er skráð sem fyrri hlutverk og fyllir aðeins í það sem vantar.</p>
+          <form method="post" action="/stjorn/einstaklingar/uppfaera"><button class="btn ghost">Uppfæra núna</button></form>
+        </section>
+      </>
+    ));
+  });
+
 app.get('/einstaklingar.csv', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const { rows } = await personListQuery(c, 10000);
@@ -2043,14 +2050,14 @@ app.post('/einstaklingar/uppfaera', async (c) => {
   const u = c.get('user')!;
   const r = await syncPeople(c.env.DB, u.name || u.email);
   const m = `Uppfært: ${r.people} einstaklingar í stjórnum og nefndum (${r.created} nýir), ${r.roles} hlutverk og ${r.contacts} tengiliðir í Samskiptum.`;
-  return c.redirect('/stjorn/keppendur?flipi=einstaklingar&m=' + encodeURIComponent(m));
+  return c.redirect('/stjorn/einstaklingar?m=' + encodeURIComponent(m));
 });
 
 app.post('/einstaklingar/nytt', async (c) => {
   const deny = staffOnly(c); if (deny) return deny;
   const f = await c.req.formData();
   const name = String(f.get('name') ?? '').trim().slice(0, 120);
-  if (!name) return c.redirect('/stjorn/keppendur?flipi=einstaklingar');
+  if (!name) return c.redirect('/stjorn/einstaklingar');
   const u = c.get('user')!;
   const r = await run(c.env.DB, 'INSERT INTO persons (name, email, phone, contact_manual, created_by) VALUES (?, ?, ?, 1, ?)',
     name, String(f.get('email') ?? '').trim().toLowerCase(), String(f.get('phone') ?? '').trim(), u.name || u.email);
@@ -2060,7 +2067,7 @@ app.post('/einstaklingar/nytt', async (c) => {
 async function personPage(c: Context<AppEnv>, id: number, msg = '') {
   const db = c.env.DB;
   const p = await one<Person & { email: string; phone: string; address: string; note: string; contact_manual: number }>(db, 'SELECT * FROM persons WHERE id = ?', id);
-  if (!p) return page(c, 'Einstaklingur fannst ekki', 'keppendur', <><h1>Einstaklingur fannst ekki</h1><p><a href="/stjorn/keppendur?flipi=einstaklingar">Til baka í Einstaklingaskrá</a></p></>, { status: 404 });
+  if (!p) return page(c, 'Einstaklingur fannst ekki', 'einstaklingar', <><h1>Einstaklingur fannst ekki</h1><p><a href="/stjorn/einstaklingar">Til baka í Einstaklingaskrá</a></p></>, { status: 404 });
   const roles = await all<{ org: string; role: string; year: number | null; current: number; committee_id: number | null; club_id: number | null; source: string }>(db,
     'SELECT org, role, year, current, committee_id, club_id, source FROM person_roles WHERE person_id = ? ORDER BY current DESC, year DESC, source DESC, id', id);
   const contacts = await all<{ id: number; email: string; kind: string; club: string | null; unsubscribed_at: string | null; suppressed: string | null }>(db,
@@ -2071,9 +2078,9 @@ async function personPage(c: Context<AppEnv>, id: number, msg = '') {
   const current = roles.filter((r) => r.current);
   const past = roles.filter((r) => !r.current);
   const fromBoards = current.length > 0;
-  return page(c, p.name, 'keppendur', (
+  return page(c, p.name, 'einstaklingar', (
     <>
-      <p class="crumbs"><a href="/stjorn/keppendur">Keppendur</a> / <a href="/stjorn/keppendur?flipi=einstaklingar">Einstaklingaskrá</a></p>
+      <p class="crumbs"><a href="/stjorn/felog">Aðildarfélög</a> / <a href="/stjorn/einstaklingar">Einstaklingaskrá</a></p>
       <h1>{p.name}</h1>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       <div class="person-grid">
