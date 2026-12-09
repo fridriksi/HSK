@@ -475,6 +475,17 @@ app.get('/', async (c) => {
   const yf = (masterView(c) || flags.yfirferd) ? await yfirferdBadge(db) : null;
   const recent = await all<{ entity: string; entity_id: number; action: string; created_at: string; who: string | null; data: string }>(db,
     'SELECT r.entity, r.entity_id, r.action, r.created_at, coalesce(u.name, u.email) AS who, r.data FROM revisions r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 10');
+  // Heiti úr töflunni sjálfri þegar sagan geymir það ekki (t.d. breyting á félagi eða eytt hlutverk)
+  const NAME_TABLES = new Set(['clubs', 'access_roles', 'committees', 'sponsors', 'users', 'assemblies', 'albums', 'events', 'news', 'pages', 'results']);
+  const NAME_COL: Record<string, string> = { news: 'title', pages: 'title', events: 'title', albums: 'title', results: 'title', assemblies: 'title', users: 'coalesce(nullif(name, \'\'), email)' };
+  const recentNames = new Map<string, string>();
+  for (const r of recent) {
+    let has = false;
+    try { const d = JSON.parse(r.data) ?? {}; has = !!(d.title || d.name || d.master); } catch { /* tómt */ }
+    if (has || r.entity === 'settings' || !NAME_TABLES.has(r.entity)) continue;
+    const row = await one<{ n: string }>(db, `SELECT ${NAME_COL[r.entity] ?? 'name'} AS n FROM ${r.entity} WHERE id = ?`, r.entity_id).catch(() => null);
+    if (row?.n) recentNames.set(`${r.entity}:${r.entity_id}`, row.n);
+  }
   // Umferð: gestir á dag síðustu 60 daga (tveir 30 daga gluggar til samanburðar)
   const visits = await all<{ day: string; n: number }>(db, "SELECT day, count(*) AS n FROM stats_visitors WHERE day >= date('now', '-59 days') GROUP BY day").catch(() => []);
   const vmap = new Map(visits.map((v) => [v.day, v.n]));
@@ -586,9 +597,19 @@ app.get('/', async (c) => {
               <tbody>{recent.map((r) => {
                 const t = contentTypes.find((x) => x.table === r.entity);
                 let title = '';
-                try { const d = JSON.parse(r.data); title = d.title || d.name || ''; } catch { /* tómt */ }
-                const href = r.entity === 'pages' ? `/stjorn/sidur/${r.entity_id}` : t ? `/stjorn/${t.key}/${r.entity_id}` : '#';
-                return <tr><td>{dateTime(r.created_at)}</td><td>{r.who ?? '—'}</td><td>{actionLabel(r.action)} <a href={href}>{title || `#${r.entity_id}`}</a></td></tr>;
+                let d: Record<string, unknown> = {};
+                try { d = JSON.parse(r.data) ?? {}; title = String(d.title || d.name || ''); } catch { /* tómt */ }
+                // Notendur og stillingar eru ekki efnistegundir: eigið heiti og slóð
+                const what = r.entity === 'users' ? (r.action === 'create' ? 'notandann ' : 'notandanum ')
+                  : r.entity === 'access_roles' && recentNames.has(`${r.entity}:${r.entity_id}`) ? 'hlutverkinu ' : '';
+                if (r.entity === 'settings') title = d.master ? 'Master-stillingum' : 'Forsíðu og stillingum';
+                title ||= recentNames.get(`${r.entity}:${r.entity_id}`) ?? '';
+                const noun = ({ access_roles: 'hlutverk', clubs: 'félag', committees: 'nefnd', sponsors: 'styrktaraðila' } as Record<string, string>)[r.entity];
+                if (!title && noun) title = `${noun} #${r.entity_id}`;
+                const href = r.entity === 'pages' ? `/stjorn/sidur/${r.entity_id}` : r.entity === 'users' ? `/stjorn/notendur/${r.entity_id}`
+                  : r.entity === 'access_roles' ? `/stjorn/notendur/hlutverk/${r.entity_id}`
+                  : r.entity === 'settings' ? (d.master ? '/stjorn/master' : '/stjorn/stillingar') : t ? `/stjorn/${t.key}/${r.entity_id}` : '#';
+                return <tr><td>{dateTime(r.created_at)}</td><td>{r.who ?? '—'}</td><td>{actionLabel(r.action)} {what}<a href={href}>{title || `#${r.entity_id}`}</a></td></tr>;
               })}</tbody>
             </table>
           </DashSection>
@@ -3305,8 +3326,11 @@ app.post('/notendur/nytt', async (c) => {
   if (role === 'club' && !clubId) return back('club');
   if (await one(c.env.DB, 'SELECT id FROM users WHERE email = ?', email)) return back('til');
   const send = !!f.get('send') && mailReady(c.env);
-  await run(c.env.DB, 'INSERT INTO users (email, name, phone, job_title, role, club_id, access_role_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  const ins = await run(c.env.DB, 'INSERT INTO users (email, name, phone, job_title, role, club_id, access_role_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     email, name, phone, jobTitle, role, clubId, roleId, expires);
+  // Nýlegar breytingar á yfirliti: stofnun notanda (aldrei lykilorð í sögunni)
+  await logRevision(c.env.DB, 'users', Number(ins.meta.last_row_id), (c.get('realUser') ?? c.get('user'))!.id, 'create',
+    { name: name || email, email, role, club_id: clubId, job_title: jobTitle, access_role_id: roleId, expires_at: expires });
   if (send) {
     // Boðstengill gildir í 7 daga svo fólk nái að opna póstinn
     const token = await createLoginToken(c.env, email, 7 * 24 * 60);
@@ -3354,7 +3378,7 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
 app.post('/notendur/:id{[0-9]+}', async (c) => {
   const deny = adminOnly(c); if (deny) return deny;
   const id = parseInt(c.req.param('id'), 10);
-  const u = await one<{ id: number; role: string; club_id: number | null; access_role_id: number | null; expires_at: string | null }>(c.env.DB, 'SELECT id, role, club_id, access_role_id, expires_at FROM users WHERE id = ?', id);
+  const u = await one<{ id: number; email: string; role: string; club_id: number | null; access_role_id: number | null; expires_at: string | null }>(c.env.DB, 'SELECT id, email, role, club_id, access_role_id, expires_at FROM users WHERE id = ?', id);
   if (!u) return c.notFound();
   const f = await c.req.formData();
   const self = id === c.get('user')!.id;
@@ -3369,6 +3393,8 @@ app.post('/notendur/:id{[0-9]+}', async (c) => {
   await run(c.env.DB, 'UPDATE users SET name = ?, phone = ?, job_title = ?, role = ?, club_id = ?, active = ?, access_role_id = ?, expires_at = ? WHERE id = ?',
     String(f.get('name') || '').trim().slice(0, 120), String(f.get('phone') || '').trim().slice(0, 30), jobTitleOf(f), role, clubId, active, roleId, expires, id);
   if (pw) await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), id);
+  await logRevision(c.env.DB, 'users', id, (c.get('realUser') ?? c.get('user'))!.id, 'update',
+    { name: String(f.get('name') || '').trim().slice(0, 120) || u.email, email: u.email, role, club_id: clubId, job_title: jobTitleOf(f), active, access_role_id: roleId, expires_at: expires, password_changed: !!pw });
   // Lokaður notandi er skráður út strax
   if (!active) await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ?', id);
   return c.redirect('/stjorn/notendur?m=vistad');
