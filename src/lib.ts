@@ -11,6 +11,9 @@ export type Env = {
   DEV_LOGIN_LINKS?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  MS_CLIENT_ID?: string;
+  MS_CLIENT_SECRET?: string;
+  MS_TENANT_ID?: string;
   EMAIL?: SendEmail;
   EMAIL_FROM?: string;
   IMPORT_TOKEN?: string;

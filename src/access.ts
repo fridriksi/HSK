@@ -25,7 +25,7 @@ export const AREAS: Area[] = [
 ];
 
 /** Slóðir sem allir innskráðir mega nota (innskráning, eigið lykilorð, myndaupphleðsla og myndaval í reitum) */
-const ALWAYS = ['/hjalp', '/adgangur', '/utskra', '/upload', '/skrar/json', '/stika', '/innskra', '/innskraning', '/lykill', '/google'];
+const ALWAYS = ['/hjalp', '/adgangur', '/utskra', '/upload', '/skrar/json', '/stika', '/innskra', '/innskraning', '/lykill', '/google', '/microsoft'];
 
 export function parseAreas(raw: string | null | undefined): string[] {
   try { const a = JSON.parse(raw ?? '[]'); return Array.isArray(a) ? a.filter((k) => AREAS.some((x) => x.key === k)) : []; } catch { return []; }

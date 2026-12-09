@@ -177,6 +177,58 @@ export async function googleEmailFromCode(env: Env, code: string): Promise<{ ema
   return { email: String(payload.email).toLowerCase(), name: String(payload.name || '') };
 }
 
+// ---------- Innskráning með Microsoft (Microsoft 365 / Entra ID og persónulegir reikningar) ----------
+// Forritið er skráð fyrir „hvaða fyrirtækjaskrá sem er og persónulega Microsoft-reikninga“, en aðeins tvær gerðir eru teknar gildar:
+// notendur í Microsoft 365 hjá HSK (tid = MS_TENANT_ID, HSK stýrir netföngunum) og persónulegir reikningar (outlook.com, hotmail.com o.fl.),
+// þar sem Microsoft hefur staðfest netfangið. Netfang úr öðrum fyrirtækjaskrám er ekki staðfest og því hafnað.
+const MS_CONSUMER_TID = '9188040d-6c67-4c5b-b112-36a304b66dad';
+const MS_BASE = 'https://login.microsoftonline.com/common/oauth2/v2.0';
+
+export function msEnabled(env: Env) {
+  return !!(env.MS_CLIENT_ID && env.MS_CLIENT_SECRET && env.MS_TENANT_ID);
+}
+
+export function msAuthUrl(env: Env, state: string) {
+  const p = new URLSearchParams({
+    client_id: env.MS_CLIENT_ID!,
+    redirect_uri: `${env.SITE_URL}/stjorn/microsoft/callback`,
+    response_type: 'code',
+    response_mode: 'query',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+  });
+  return `${MS_BASE}/authorize?${p}`;
+}
+
+/** Skiptir kóða fyrir netfang. Svarið kemur beint frá Microsoft yfir TLS með leynilykli, svo id_token er treyst. */
+export async function msEmailFromCode(env: Env, code: string): Promise<{ email: string; name: string } | null> {
+  const res = await fetch(`${MS_BASE}/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code, client_id: env.MS_CLIENT_ID!, client_secret: env.MS_CLIENT_SECRET!,
+      redirect_uri: `${env.SITE_URL}/stjorn/microsoft/callback`, grant_type: 'authorization_code', scope: 'openid email profile',
+    }),
+  });
+  if (!res.ok) return null;
+  const { id_token } = (await res.json()) as { id_token?: string };
+  if (!id_token) return null;
+  const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0))));
+  return msIdentity(env, payload);
+}
+
+/** Les netfang úr id_token frá Microsoft og hafnar því ef það kemur ekki frá HSK eða persónulegum reikningi */
+export function msIdentity(env: Env, payload: Record<string, unknown>): { email: string; name: string } | null {
+  const tid = String(payload.tid ?? '');
+  if (payload.aud !== env.MS_CLIENT_ID) return null;
+  if (tid !== env.MS_TENANT_ID && tid !== MS_CONSUMER_TID) return null;
+  if (payload.iss !== `https://login.microsoftonline.com/${tid}/v2.0`) return null;
+  const email = String(payload.preferred_username || payload.email || '').trim().toLowerCase();
+  if (!/^[^@\s#]+@[^@\s#]+\.[^@\s#]+$/.test(email)) return null; // gestanotendur (#EXT#) og símanúmer teljast ekki
+  return { email, name: String(payload.name || '') };
+}
+
 export { randomId };
 
 // ---------- Lykilorð ----------

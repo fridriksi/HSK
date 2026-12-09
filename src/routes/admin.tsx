@@ -7,7 +7,7 @@ import {
 } from '../lib';
 import {
   loadUser, requireUser, VIEW_COOKIE, resolveLoginUser, createLoginToken, consumeLoginToken, startSession, endSession, can,
-  googleEnabled, googleAuthUrl, googleEmailFromCode, randomId, passwordLogin, hashPassword, verifyPassword,
+  googleEnabled, googleAuthUrl, googleEmailFromCode, msEnabled, msAuthUrl, msEmailFromCode, randomId, passwordLogin, hashPassword, verifyPassword,
 } from '../auth';
 import { sendMail, notifyAdmins } from '../mail';
 import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap, todayIso } from '../grant';
@@ -124,6 +124,7 @@ app.get('/innskraning', async (c) => {
         <button class="btn">Skrá inn</button>
       </form>
       <p class="or"><span>eða</span></p>
+      {msEnabled(c.env) && <a class="btn ghost" href="/stjorn/microsoft">Skrá inn með Microsoft</a>}
       {googleEnabled(c.env) && <a class="btn ghost" href="/stjorn/google">Skrá inn með Google</a>}
       <form method="post" action="/stjorn/innskraning">
         <label for="email">Fá innskráningartengil í tölvupósti</label>
@@ -203,6 +204,26 @@ app.get('/google/callback', async (c) => {
   const user = await resolveLoginUser(c.env, g.email, true);
   if (!user) return c.redirect('/stjorn/innskraning?villa=adgangur');
   if (g.name && (!user.name || user.name === g.email.split('@')[0])) await run(c.env.DB, 'UPDATE users SET name = ? WHERE id = ?', g.name, user.id);
+  await startSession(c, user);
+  return c.redirect('/stjorn');
+});
+
+app.get('/microsoft', (c) => {
+  if (!msEnabled(c.env)) return c.redirect('/stjorn/innskraning');
+  const state = randomId(16);
+  setCookie(c, 'hsk_oauth', state, { httpOnly: true, sameSite: 'Lax', path: '/stjorn', maxAge: 600, secure: c.env.SITE_URL.startsWith('https') });
+  return c.redirect(msAuthUrl(c.env, state));
+});
+
+app.get('/microsoft/callback', async (c) => {
+  const state = getCookie(c, 'hsk_oauth');
+  deleteCookie(c, 'hsk_oauth', { path: '/stjorn' });
+  if (!msEnabled(c.env) || !state || state !== c.req.query('state') || !c.req.query('code')) return c.redirect('/stjorn/innskraning?villa=adgangur');
+  const m = await msEmailFromCode(c.env, c.req.query('code')!);
+  if (!m) return c.redirect('/stjorn/innskraning?villa=adgangur');
+  const user = await resolveLoginUser(c.env, m.email, true);
+  if (!user) return c.redirect('/stjorn/innskraning?villa=adgangur');
+  if (m.name && (!user.name || user.name === m.email.split('@')[0])) await run(c.env.DB, 'UPDATE users SET name = ? WHERE id = ?', m.name, user.id);
   await startSession(c, user);
   return c.redirect('/stjorn');
 });

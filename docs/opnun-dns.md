@@ -65,6 +65,7 @@ Til að vefurinn geti sent boðspósta, kvittanir og fréttabréf frá til dæmi
 
 - `wrangler.jsonc`: setja `SITE_URL` = `https://hsk.is` og `EMAIL_FROM` = netfang á hsk.is (eftir að lénið er staðfest í Resend).
 - Google-innskráning: bæta `https://hsk.is/stjorn/google/callback` við leyfðar slóðir í Google Cloud.
+- Microsoft-innskráning: bæta `https://hsk.is/stjorn/microsoft/callback` við **Redirect URIs** forritsins í Microsoft Entra (App registrations → Authentication).
 - Tilvísanir af gömlum slóðum (`redirects`-taflan) eru þegar til. Prófa nokkrar gamlar slóðir eftir skiptin.
 - Deilimyndir (og:image) nota fulla slóð: athuga að þær vísi á `https://hsk.is/…` og svari 200 (sjá CLAUDE.md).
 - Facebook Sharing Debugger: „Scrape Again“ á forsíðuna.
