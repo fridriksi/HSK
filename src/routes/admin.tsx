@@ -121,17 +121,30 @@ app.get('/innskraning', async (c) => {
         <input id="pw-email" name="email" type="email" required autocomplete="username" />
         <label for="pw">Lykilorð</label>
         <input id="pw" name="password" type="password" required autocomplete="current-password" />
+        <p class="forgot"><a href="/stjorn/innskraning/gleymt" data-forgot>Gleymt lykilorð?</a></p>
         <button class="btn">Skrá inn</button>
       </form>
-      <p class="or"><span>eða</span></p>
-      {msEnabled(c.env) && <a class="btn ghost" href="/stjorn/microsoft">Skrá inn með Microsoft</a>}
-      {googleEnabled(c.env) && <a class="btn ghost" href="/stjorn/google">Skrá inn með Google</a>}
-      <form method="post" action="/stjorn/innskraning">
-        <label for="email">Fá innskráningartengil í tölvupósti</label>
-        <input id="email" name="email" type="email" required autocomplete="email" placeholder="nafn@hsk.is" />
-        <button class="btn">Senda innskráningartengil</button>
+      {(msEnabled(c.env) || googleEnabled(c.env)) && <p class="or"><span>eða</span></p>}
+      {googleEnabled(c.env) && <a class="btn ghost" href="/stjorn/google"><img src="/img/innskraning/google.svg" alt="" width="20" height="20" />Skrá inn með Google</a>}
+      {msEnabled(c.env) && <a class="btn ghost" href="/stjorn/microsoft"><img src="/img/innskraning/microsoft.svg" alt="" width="20" height="20" />Skrá inn með Microsoft</a>}
+      <p class="muted small">Notaðu netfangið sem þér var boðið með. Ef þú hefur ekki sett lykilorð smellir þú á <strong>Gleymt lykilorð?</strong> og færð tengil í tölvupósti.</p>
+    </div>
+  ));
+});
+
+app.get('/innskraning/gleymt', async (c) => {
+  if (c.get('user')) return c.redirect('/stjorn/adgangur');
+  return page(c, 'Gleymt lykilorð', '', (
+    <div class="login-box">
+      <img src="/img/hsk-merki.svg" alt="" width="64" />
+      <h1>Gleymt lykilorð</h1>
+      <p>Sláðu inn netfangið þitt. Við sendum þér tengil til að skrá þig inn og velja nýtt lykilorð. Þetta á líka við ef þú hefur aldrei sett lykilorð.</p>
+      <form method="post" action="/stjorn/innskraning/gleymt">
+        <label for="email">Netfang</label>
+        <input id="email" name="email" type="email" required autocomplete="email" value={c.req.query('netfang') ?? ''} />
+        <button class="btn">Senda tengil</button>
       </form>
-      <p class="muted small">Starfsfólk HSK notar @hsk.is-netfang. Formenn aðildarfélaga nota netfangið sem þeim var boðið með.</p>
+      <p><a class="back" href="/stjorn/innskraning"><Icon name="chevronLeft" />Til baka</a></p>
     </div>
   ));
 });
@@ -140,7 +153,7 @@ const LOGIN_ERRORS: Record<string, string> = {
   tengill: 'Innskráningartengillinn er útrunninn eða hefur þegar verið notaður. Biddu um nýjan.',
   adgangur: 'Þetta netfang hefur ekki aðgang að vefumsjón. Hafðu samband við skrifstofu HSK.',
   lykilord: 'Netfang eða lykilorð er rangt.',
-  laest: 'Of margar rangar tilraunir. Reyndu aftur eftir 15 mínútur eða fáðu tengil í tölvupósti.',
+  laest: 'Of margar rangar tilraunir. Reyndu aftur eftir 15 mínútur eða smelltu á „Gleymt lykilorð?“.',
 };
 
 app.post('/innskraning/lykilord', async (c) => {
@@ -151,23 +164,24 @@ app.post('/innskraning/lykilord', async (c) => {
   return c.redirect('/stjorn');
 });
 
-app.post('/innskraning', async (c) => {
+// Gleymt lykilorð: tengill í tölvupósti skráir inn og opnar „Minn aðgangur“ til að velja nýtt lykilorð
+app.post('/innskraning/gleymt', async (c) => {
   const form = await c.req.formData();
   const email = String(form.get('email') || '').trim().toLowerCase();
   const user = await resolveLoginUser(c.env, email, false);
   let devLink = '';
   if (user) {
     const token = await createLoginToken(c.env, email);
-    const link = `${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}`;
-    const sent = await sendMail(c.env, email, 'Innskráning á vef HSK',
-      `Smelltu á tengilinn til að skrá þig inn í vefumsjón HSK:\n\n${link}\n\nTengillinn gildir í 20 mínútur. Ef þú baðst ekki um þetta máttu hunsa póstinn.`);
+    const link = `${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}&nytt=1`;
+    const sent = await sendMail(c.env, email, 'Nýtt lykilorð á vef HSK',
+      `Smelltu á tengilinn til að skrá þig inn í vefumsjón HSK og velja nýtt lykilorð:\n\n${link}\n\nTengillinn gildir í 20 mínútur og aðeins einu sinni. Ef þú baðst ekki um þetta máttu hunsa póstinn; lykilorðið þitt breytist ekki.`);
     if (!sent && c.env.DEV_LOGIN_LINKS === 'true') devLink = link;
   }
   return page(c, 'Athugaðu tölvupóstinn', '', (
     <div class="login-box">
       <img src="/img/hsk-merki.svg" alt="" width="64" />
       <h1>Athugaðu tölvupóstinn</h1>
-      <p>Ef <strong>{email}</strong> hefur aðgang að vefumsjón fær það innskráningartengil á næstu mínútum.</p>
+      <p>Ef <strong>{email}</strong> hefur aðgang að vefumsjón fær það tengil á næstu mínútum til að skrá sig inn og velja nýtt lykilorð.</p>
       {devLink && (
         <div class="dev-box">
           <strong>Þróunarhamur:</strong> póstur er ekki stilltur, svo hér er tengillinn:
@@ -178,6 +192,8 @@ app.post('/innskraning', async (c) => {
     </div>
   ));
 });
+// Eldri slóð (innskráningartengill): sama og Gleymt lykilorð
+app.post('/innskraning', (c) => c.redirect('/stjorn/innskraning/gleymt', 303));
 
 app.get('/innskra', async (c) => {
   const email = await consumeLoginToken(c.env, c.req.query('t') || '');
@@ -185,6 +201,11 @@ app.get('/innskra', async (c) => {
   const user = await resolveLoginUser(c.env, email, true);
   if (!user) return c.redirect('/stjorn/innskraning?villa=adgangur');
   await startSession(c, user);
+  // Tengill úr „Gleymt lykilorð“ eða boðspósti: velja (nýtt) lykilorð. Gamla lykilorðið hættir að gilda.
+  if (c.req.query('nytt')) {
+    await run(c.env.DB, 'UPDATE users SET password_hash = NULL, failed_logins = 0, locked_until = NULL WHERE id = ?', user.id);
+    return c.redirect('/stjorn/adgangur?nytt=1');
+  }
   return c.redirect('/stjorn');
 });
 
@@ -1283,6 +1304,7 @@ app.get('/adgangur', async (c) => {
     <>
       <h1>Minn aðgangur</h1>
       <p class="lead">{user.email}</p>
+      {c.req.query('nytt') && !has && <div class="flash ok" role="status">Þú ert skráð/ur inn. Veldu lykilorð til að nota næst þegar þú skráir þig inn.</div>}
       <section class="panel">
         <h2>{has ? 'Breyta lykilorði' : 'Setja lykilorð'}</h2>
         {err && <div class="flash err" role="status">{err === 'rangt' ? 'Núverandi lykilorð er rangt.' : err === 'stutt' ? 'Nýja lykilorðið þarf að vera að minnsta kosti 10 stafir.' : 'Lykilorðin tvö eru ekki eins.'}</div>}
@@ -3237,7 +3259,7 @@ app.post('/notendur/nytt', async (c) => {
     // Boðstengill gildir í 7 daga svo fólk nái að opna póstinn
     const token = await createLoginToken(c.env, email, 7 * 24 * 60);
     const sent = await sendMail(c.env, email, 'Þér hefur verið boðinn aðgangur að vef HSK',
-      `Halló,\n\nÞér hefur verið boðinn aðgangur að vefumsjón Héraðssambandsins Skarphéðins (HSK).\n\nSkráðu þig inn hér:\n${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}\n\nTengillinn gildir í 7 daga og aðeins einu sinni. Eftir það getur þú alltaf skráð þig inn á ${c.env.SITE_URL}/stjorn með þessu netfangi.${expires ? `\n\nAðgangurinn gildir til ${dateLong(expires)}.` : ''}`);
+      `Halló,\n\nÞér hefur verið boðinn aðgangur að vefumsjón Héraðssambandsins Skarphéðins (HSK).\n\nSkráðu þig inn hér:\n${c.env.SITE_URL}/stjorn/innskra?t=${encodeURIComponent(token)}&nytt=1\n\nTengillinn gildir í 7 daga og aðeins einu sinni. Þegar þú hefur skráð þig inn velur þú lykilorð. Eftir það skráir þú þig inn á ${c.env.SITE_URL}/stjorn með netfangi og lykilorði, eða með Google eða Microsoft ef netfangið er tengt þeim.${expires ? `\n\nAðgangurinn gildir til ${dateLong(expires)}.` : ''}`);
     return c.redirect(`/stjorn/notendur?m=${sent ? 'bodid' : 'bodid-ekki'}`);
   }
   return c.redirect('/stjorn/notendur?m=stofnadur');

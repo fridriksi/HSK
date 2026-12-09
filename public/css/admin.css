@@ -121,7 +121,9 @@ html.side-compact .side-mini .i-open { display: block; }
 .btn.small { padding: 6px 12px; font-size: var(--fs-small); }
 .btn.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
 .btn.danger:hover { background: var(--danger); color: #fff; }
-.login-box > .btn.ghost { width: 100%; justify-content: center; }
+.login-box > .btn.ghost { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.login-box > .btn.ghost img { flex: none; margin: 0; }
+.login-box .forgot { margin: -4px 0 12px; text-align: right; font-size: var(--fs-small); }
 .icon-btn { background: #fff; border: 1px solid var(--line); border-radius: 4px; width: 30px; height: 30px; cursor: pointer; display: inline-grid; place-items: center; padding: 0; }
 .icon-btn .icon { margin: 0; }
 .icon-btn:disabled { opacity: .3; cursor: default; }

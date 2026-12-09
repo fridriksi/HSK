@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE=process.env.BASE||'http://localhost:8787', START=process.argv[2]||'/', MAX=+process.argv[3]||150;
 const b=await chromium.launch(); const ctx=await b.newContext({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:1 }); const p=await ctx.newPage();
 const admin=START.startsWith('/stjorn');
-if (admin) { await p.goto(BASE+'/stjorn/innskraning'); await p.fill('#email','stjornandi@hsk.is'); await p.click('button:has-text("Senda innskráningartengil")'); await p.locator('.dev-box a').click(); await p.waitForURL(BASE+'/stjorn'); }
+if (admin) { await p.goto(BASE+'/stjorn/innskraning/gleymt'); await p.fill('#email','stjornandi@hsk.is'); await p.click('button:has-text("Senda tengil")'); await p.locator('.dev-box a').click(); await p.waitForURL(/adgangur/); await p.goto(BASE+'/stjorn'); }
 const seen=new Set(), q=[START], pat=new Map(), res=[];
 const pattern=u=>u.replace(/\/\d+/g,'/:id').replace(/\?.*$/,'')+(u.match(/flipi=[^&]*/)?.[0]??'');
 const skip=/utskra|eyda|csv|\.json|\/media\/|innskra|listi$|saga\/|\.(pdf|jpg|png|xlsx|docx?)$/i;

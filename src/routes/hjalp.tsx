@@ -31,19 +31,17 @@ const GROUPS: Group[] = [
     id: 'byrja', title: 'Að byrja', intro: 'Innskráning, valmyndin og hvernig vistun og birting virka.',
     articles: [
       {
-        id: 'innskraning', title: 'Skrá sig inn og út', summary: 'Innskráningartengill í tölvupósti, lykilorð, Microsoft eða Google.', who: 'all',
-        keywords: 'login innskráning lykilorð tengill tölvupóstur útskrá google microsoft outlook office 365 gleymt',
+        id: 'innskraning', title: 'Skrá sig inn og út', summary: 'Lykilorð, Google eða Microsoft, og gleymt lykilorð.', who: 'all',
+        keywords: 'login innskráning lykilorð gleymt nýtt tengill tölvupóstur útskrá google gmail microsoft outlook office 365',
         body: () => <>
           <ol>
             <li>Farðu á <a href="/stjorn/innskraning">innskráningarsíðuna</a>.</li>
-            <li>Skrifaðu netfangið þitt í reitinn <B>Fá innskráningartengil í tölvupósti</B> og smelltu á <B>Senda innskráningartengil</B>.</li>
-            <li>Opnaðu póstinn „Innskráning á vef HSK“ og smelltu á tengilinn. Hann gildir í 20 mínútur og aðeins einu sinni.</li>
+            <li>Skrifaðu <B>Netfang</B> og <B>Lykilorð</B> og smelltu á <B>Skrá inn</B>.</li>
+            <li>Eða smelltu á <B>Skrá inn með Google</B> (Gmail og aðrir Google-reikningar) eða <B>Skrá inn með Microsoft</B> (@hsk.is-reikningurinn, Outlook og Teams, eða outlook.com og hotmail.com). Netfang reikningsins verður að vera það sama og þér var boðið með.</li>
           </ol>
-          <p>Ef þú hefur sett lykilorð getur þú í staðinn skrifað <B>Netfang</B> og <B>Lykilorð</B> og smellt á <B>Skrá inn</B>.</p>
-          <p><B>Skrá inn með Microsoft</B> hentar starfsfólki HSK: þá er skráð inn með sama @hsk.is-reikningi og í Outlook og Teams. Hann virkar líka fyrir persónulega Microsoft-reikninga (t.d. outlook.com og hotmail.com). <B>Skrá inn með Google</B> virkar fyrir Gmail og aðra Google-reikninga. Netfang reikningsins verður að vera það sama og þér var boðið með.</p>
-          <p>Lykilorð setur þú undir <B>Lykilorð</B> í valmyndinni sem opnast þegar þú smellir á nafnið þitt efst til hægri (minnst 10 stafir).</p>
-          <p>Starfsfólk HSK notar @hsk.is-netfangið sitt. Formenn aðildarfélaga nota netfangið sem þeim var boðið með. Innskráning gildir í 30 daga. Til að skrá þig út smellir þú á nafnið þitt efst til hægri og velur <B>Skrá út</B>.</p>
-          <Tip>Fékkstu „Innskráningartengillinn er útrunninn eða hefur þegar verið notaður“? Biddu bara um nýjan tengil. Ef netfangið hefur ekki aðgang þarf stjórnandi að bjóða þér inn (sjá „Notendur og aðgangur“).</Tip>
+          <p><B>Gleymt lykilorð?</B> Smelltu á tengilinn undir lykilorðsreitnum, skrifaðu netfangið og smelltu á <B>Senda tengil</B>. Opnaðu póstinn „Nýtt lykilorð á vef HSK“ og smelltu á tengilinn (gildir í 20 mínútur og aðeins einu sinni). Þá ertu skráð/ur inn og velur nýtt lykilorð undir <B>Minn aðgangur</B>. Sama leið gildir ef þú hefur aldrei sett lykilorð.</p>
+          <p>Nýir notendur fá boðspóst með tengli sem gildir í 7 daga og velja lykilorð um leið og þeir skrá sig inn. Innskráning gildir í 30 daga. Til að skrá þig út smellir þú á nafnið þitt efst til hægri og velur <B>Skrá út</B>.</p>
+          <Tip>Fékkstu „Innskráningartengillinn er útrunninn eða hefur þegar verið notaður“? Smelltu aftur á <B>Gleymt lykilorð?</B> og fáðu nýjan tengil. Ef netfangið hefur ekki aðgang þarf stjórnandi að bjóða þér inn (sjá „Notendur og aðgangur“).</Tip>
         </>,
       },
       {

@@ -16,11 +16,12 @@ const admin = START.startsWith('/stjorn');
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
 if (admin) {
-  await p.goto(`${BASE}/stjorn/innskraning`);
+  await p.goto(`${BASE}/stjorn/innskraning/gleymt`);
   await p.fill('#email', 'stjornandi@hsk.is');
-  await p.click('button:has-text("Senda innskráningartengil")');
+  await p.click('button:has-text("Senda tengil")');
   await p.locator('.dev-box a').click();
-  await p.waitForURL(`${BASE}/stjorn`);
+  await p.waitForURL(/adgangur/);
+  await p.goto(`${BASE}/stjorn`);
 }
 
 const seen = new Set(), queue = [START], patSeen = new Map();

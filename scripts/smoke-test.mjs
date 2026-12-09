@@ -11,14 +11,15 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) failures++; };
 
 async function login(page, email) {
-  await page.goto(`${BASE}/stjorn/innskraning`);
+  await page.goto(`${BASE}/stjorn/innskraning/gleymt`);
   await page.fill('#email', email);
-  await page.click('button:has-text("Senda innskráningartengil")');
+  await page.click('button:has-text("Senda tengil")');
   const link = page.locator('.dev-box a');
   await link.waitFor({ timeout: 10000 }).catch(() => {});
   if (!(await link.count())) return false;
   await link.click();
-  await page.waitForURL(`${BASE}/stjorn`);
+  await page.waitForURL(/adgangur\?nytt=1/);
+  await page.goto(`${BASE}/stjorn`);
   return true;
 }
 
@@ -43,7 +44,19 @@ try {
   // 1. Stjórnandi
   const admin = await newPage();
   admin.on('dialog', (d) => d.accept());
-  ok(await login(admin, 'stjornandi@hsk.is'), 'Stjórnandi skráir sig inn með tengli');
+  ok(await login(admin, 'stjornandi@hsk.is'), 'Stjórnandi skráir sig inn með „Gleymt lykilorð?“ tengli');
+  {
+    const lp = await newPage();
+    await lp.goto(`${BASE}/stjorn/innskraning`);
+    ok(await lp.locator('a:has-text("Gleymt lykilorð?")').count() === 1 && await lp.locator('button:has-text("Senda innskráningartengil")').count() === 0, 'Innskráning: „Gleymt lykilorð?“ í stað innskráningartengils');
+    await lp.click('a:has-text("Gleymt lykilorð?")');
+    await lp.fill('#email', 'stjornandi@hsk.is');
+    await lp.click('button:has-text("Senda tengil")');
+    await lp.locator('.dev-box a').click();
+    await lp.waitForURL(/adgangur\?nytt=1/);
+    ok(await lp.locator('.flash.ok:has-text("Veldu lykilorð")').count() === 1 && await lp.locator('#current').count() === 0, 'Gleymt lykilorð: tengill opnar „Minn aðgangur“ til að velja nýtt lykilorð');
+    await lp.close();
+  }
   ok(await admin.locator('a:has-text("Notendur")').count() > 0, 'Stjórnandi sér notendastjórnun');
 
   // 1b. Lykilorð: stjórnandi setur lykilorð og skráir sig inn með því
@@ -846,10 +859,12 @@ try {
   ok(await admin.locator('a[href="tel:8991234"]').count() >= 1, 'Símanúmer notanda sést í notendalista');
   const photo = await newPage();
   photo.on('dialog', (d) => d.accept());
-  await photo.goto(`${BASE}/stjorn/innskraning`);
+  await photo.goto(`${BASE}/stjorn/innskraning/gleymt`);
   await photo.fill('#email', photoEmail);
-  await photo.click('button:has-text("Senda innskráningartengil")');
+  await photo.click('button:has-text("Senda tengil")');
   await photo.locator('.dev-box a').click();
+  await photo.waitForURL(/adgangur/);
+  await photo.goto(`${BASE}/stjorn`);
   await photo.waitForURL(/\/stjorn\/myndasofn/);
   ok(await photo.locator('.side nav a:not([href="/stjorn/hjalp"])').count() === 1 && await photo.locator('.side nav a:has-text("Myndasöfn")').count() === 1, 'Notandi með hlutverk sér aðeins Myndasöfn og lendir þar við innskráningu');
   ok((await photo.goto(`${BASE}/stjorn/frettir`)).status() === 403 && (await photo.goto(`${BASE}/stjorn/sidur`)).status() === 403, 'Notandi með hlutverk kemst ekki í önnur svæði');

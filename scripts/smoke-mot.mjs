@@ -14,11 +14,12 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
 async function login(p, email) {
-  await p.goto(`${BASE}/stjorn/innskraning`);
+  await p.goto(`${BASE}/stjorn/innskraning/gleymt`);
   await p.fill('#email', email);
-  await p.click('button:has-text("Senda innskráningartengil")');
+  await p.click('button:has-text("Senda tengil")');
   await p.locator('.dev-box a').click();
-  await p.waitForURL(`${BASE}/stjorn`);
+  await p.waitForURL(/adgangur/);
+  await p.goto(`${BASE}/stjorn`);
 }
 const openDet = async (p, sel) => { const d = p.locator(`details:has(${sel})`).first(); if (!(await d.evaluate((e) => e.open))) await d.locator('summary').first().click(); };
 await login(page, 'stjornandi@hsk.is');
