@@ -242,11 +242,6 @@ html.side-compact .side-mini .i-open { display: block; }
   html:has(.admin) body { height: 100%; overflow: hidden; background: transparent; }
   .admin { height: 100dvh; min-height: 0; }
   .main-wrap { height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
-  /* Mjóar rendur við efstu og neðstu brún, eins á litinn og það sem er undir: Safari litar svæðið
-     undir klukkunni og slóðarstikunni eftir hlutum sem liggja fastir við brúnina */
-  .admin::before, .admin::after { content: ""; position: fixed; left: 0; right: 0; height: 2px; z-index: 70; pointer-events: none; background: linear-gradient(to right, var(--side-bg) 64px, #fff 64px); }
-  .admin::before { top: 0; }
-  .admin::after { bottom: 0; }
   .top-search { flex: 1 1 auto; }
   .top-search kbd, .user-name, .top-link span, .view-as label, .user-menu summary > .icon { display: none; }
   .top-right { gap: 12px; }
