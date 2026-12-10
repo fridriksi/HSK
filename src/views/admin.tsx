@@ -39,7 +39,6 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#ffffff" />
         <meta name="robots" content="noindex" />
         <title>{title} – Vefumsjón HSK</title>
         <link rel="icon" href="/img/hsk-merki.svg" type="image/svg+xml" />
