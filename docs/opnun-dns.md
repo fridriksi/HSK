@@ -78,6 +78,9 @@ Til að vefurinn geti sent boðspósta, kvittanir og fréttabréf frá til dæmi
 2. Athuga í pósthausum að SPF, DKIM og DMARC séu enn „pass“ (bæði fyrir Microsoft og Resend).
 3. `https://hsk.is` og `https://www.hsk.is` opna nýja vefinn með gildu SSL.
 4. Hækka TTL aftur (til dæmis 3600) þegar allt er stöðugt.
+4b. Kveikja á **Bot Fight Mode** (ókeypis) fyrir hsk.is: Cloudflare → hsk.is → Security → Bots → Bot Fight Mode. Það stöðvar mikið af skönnunum áður en þær ná á vefinn. Leyfð vélmenni (Googlebot, Bing, Facebook-deiling) komast áfram. Strax á eftir:
+   - senda prufupóst úr Samskiptum og athuga að staða hans uppfærist (vefkrókar Resend á `/resend/webhook` og Postmark á `/postmark/webhook/…`). Á ókeypis áskrift er ekki hægt að undanskilja slóðir frá Bot Fight Mode; ef vefkrókarnir stöðvast þarf að slökkva á því aftur;
+   - deila frétt í Facebook Sharing Debugger og athuga að mynd og texti komi fram.
 5. Segja gamla hýsingaraðilanum upp **aðeins** eftir nokkrar vikur, og aðeins eftir að efni og skrár hafa verið staðfest flutt.
 
 ## Ef eitthvað fer úrskeiðis

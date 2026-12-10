@@ -40,6 +40,23 @@ export function deviceOf(ua: string): { device: string; browser: string; os: str
   return { device, browser, os };
 }
 
+/** Netkerfi gestsins (AS-heiti frá Cloudflare) á læsilegu formi: „Síminn“, „Nova“ o.s.frv. */
+export function networkOf(org: string): string {
+  const s = org.trim();
+  if (!s) return '';
+  if (/s[ií]minn|siminn/i.test(s)) return 'Síminn';
+  if (/\bnova\b/i.test(s)) return 'Nova';
+  if (/vodafone|\bs[ýy]n\b/i.test(s)) return 'Vodafone (Sýn)';
+  if (/hringi[ðd]an|vortex/i.test(s)) return 'Hringiðan';
+  if (/rannsokna|rannsókna|rhnet|haskolanet|háskólanet/i.test(s)) return 'RHnet (háskólar og rannsóknastofnanir)';
+  if (/ljosleidarinn|ljósleiðarinn|gagnaveita/i.test(s)) return 'Ljósleiðarinn';
+  if (/^google/i.test(s)) return 'Google';
+  if (/microsoft/i.test(s)) return 'Microsoft';
+  if (/amazon/i.test(s)) return 'Amazon';
+  if (/apple/i.test(s)) return 'Apple (iCloud Private Relay)';
+  return s.slice(0, 80);
+}
+
 /** Er beiðnin frá manneskju (ekki vélmenni eða forsókn)? */
 function human(c: Context<AppEnv>): string | null {
   const ua = c.req.header('user-agent') ?? '';
@@ -95,7 +112,10 @@ export function trackView(c: Context<AppEnv>): void {
   const ip = c.req.header('cf-connecting-ip') ?? '';
   const { device, browser, os } = deviceOf(ua);
   const mobile = device === 'Sími' ? 1 : 0;
-  const country = String((c.req.raw as { cf?: { country?: string } }).cf?.country ?? c.req.header('cf-ipcountry') ?? '').slice(0, 2).toUpperCase();
+  const cf = (c.req.raw as { cf?: { country?: string; city?: string; asOrganization?: string } }).cf;
+  const country = String(cf?.country ?? c.req.header('cf-ipcountry') ?? '').slice(0, 2).toUpperCase();
+  const city = String(cf?.city ?? '').normalize('NFC').slice(0, 60);
+  const network = networkOf(String(cf?.asOrganization ?? ''));
   const db = c.env.DB;
   later(c, 'umferð', async () => {
     const day = today();
@@ -103,7 +123,7 @@ export function trackView(c: Context<AppEnv>): void {
     const hash = await sha(`${await daySalt(db, day)}|${ip}|${ua}`);
     const stmts = [
       db.prepare('INSERT INTO stats_pages (day, path, views) VALUES (?, ?, 1) ON CONFLICT(day, path) DO UPDATE SET views = views + 1').bind(day, path),
-      db.prepare('INSERT OR IGNORE INTO stats_visitors (day, hash, mobile, device, browser, os, country) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(day, hash, mobile, device, browser, os, country),
+      db.prepare('INSERT OR IGNORE INTO stats_visitors (day, hash, mobile, device, browser, os, country, city, network) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(day, hash, mobile, device, browser, os, country, city, network),
       db.prepare('INSERT INTO stats_hours (day, hour, views) VALUES (?, ?, 1) ON CONFLICT(day, hour) DO UPDATE SET views = views + 1').bind(day, hour),
     ];
     if (source) {

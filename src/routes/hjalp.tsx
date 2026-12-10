@@ -589,7 +589,7 @@ const GROUPS: Group[] = [
       },
       {
         id: 'umferd', title: 'Umferð um vefinn', summary: 'Flettingar, gestir, síður, uppruni, leit, brotnir tenglar og niðurhal.', who: 'staff',
-        keywords: 'umferð tölfræði flettingar gestir analytics heimsóknir leit 404 brotnir tenglar tilvísun niðurhal skjöl tæki vafrar lönd fréttabréf csv',
+        keywords: 'umferð tölfræði flettingar gestir analytics heimsóknir bæjarfélög netkerfi leit 404 brotnir tenglar tilvísun niðurhal skjöl tæki vafrar lönd fréttabréf csv',
         open: { href: '/stjorn/umferd', label: 'Opna Umferð' },
         body: () => <>
           <p><B>Umferð</B> sýnir hvernig opni vefurinn er notaður. Talningin notar engar vafrakökur og geymir engar IP-tölur; hver gestur er talinn einu sinni á dag.</p>
@@ -598,7 +598,7 @@ const GROUPS: Group[] = [
             <li><B>Yfirlit</B>: flettingar, gestir, flettingar á dag, tími dags, vikudagar, vinsælustu síður og uppruni.</li>
             <li><B>Síður</B>: allar síður með titli, efnisflokki og breytingu frá fyrra tímabili. Smelltu á síðu til að sjá umferð hennar dag frá degi og hvaðan gestir komu á hana.</li>
             <li><B>Uppruni</B>: Google, Facebook, beint o.fl., á hvaða síðu gestir lenda og heimsóknir úr fréttabréfum Samskipta.</li>
-            <li><B>Gestir og tæki</B>: sími, spjaldtölva eða tölva, vafrar, stýrikerfi og lönd.</li>
+            <li><B>Gestir og tæki</B>: sími, spjaldtölva eða tölva, vafrar, stýrikerfi, lönd, bæjarfélög og netkerfi (t.d. Síminn, Nova eða skóli). Allt eru samtölur; einstakir gestir eru aldrei raktir.</li>
             <li><B>Leit</B>: hvað fólk leitar að á vefnum, og leitir sem skiluðu engu. Þær sýna efni sem vantar eða er kallað öðru nafni.</li>
             <li><B>Brotnir tenglar og skjöl</B>: slóðir sem fundust ekki (404) og hve oft skjöl voru sótt. Stjórnandi getur skrifað nýja slóð við brotinn tengil og smellt á <B>Vista</B>; þá er gestum vísað þangað.</li>
           </ol>

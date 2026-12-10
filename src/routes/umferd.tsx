@@ -99,9 +99,17 @@ async function titlesFor(db: D1Database, paths: string[]): Promise<Map<string, s
   return out;
 }
 
+// Algengustu lönd á íslensku (Workers hefur ekki alltaf íslensk landaheiti í Intl)
+const COUNTRIES: Record<string, string> = {
+  IS: 'Ísland', US: 'Bandaríkin', GB: 'Bretland', DK: 'Danmörk', NO: 'Noregur', SE: 'Svíþjóð', FI: 'Finnland', FO: 'Færeyjar', GL: 'Grænland',
+  DE: 'Þýskaland', NL: 'Holland', BE: 'Belgía', FR: 'Frakkland', ES: 'Spánn', PT: 'Portúgal', IT: 'Ítalía', IE: 'Írland', PL: 'Pólland',
+  LT: 'Litháen', LV: 'Lettland', EE: 'Eistland', CZ: 'Tékkland', AT: 'Austurríki', CH: 'Sviss', CA: 'Kanada', AU: 'Ástralía', UA: 'Úkraína',
+  RU: 'Rússland', CN: 'Kína', IN: 'Indland', JP: 'Japan', BR: 'Brasilía', SG: 'Singapúr', TH: 'Taíland', PH: 'Filippseyjar', HU: 'Ungverjaland', RO: 'Rúmenía',
+};
 let regionNames: Intl.DisplayNames | null | undefined;
 function countryName(code: string): string {
   if (!code || code === 'XX' || code === 'T1') return 'Óþekkt';
+  if (COUNTRIES[code]) return COUNTRIES[code];
   if (regionNames === undefined) { try { regionNames = new Intl.DisplayNames(['is'], { type: 'region' }); } catch { regionNames = null; } }
   try { return regionNames?.of(code) ?? code; } catch { return code; }
 }
@@ -160,8 +168,11 @@ export function registerUmferd(app: Hono<AppEnv>, page: PageFn) {
     downloads: (db: D1Database, a: string, b: string) => all<{ path: string; n: number; title: string | null }>(db,
       `SELECT d.path, sum(d.n) AS n, (SELECT nullif(x.title, '') FROM documents x WHERE x.file = d.path LIMIT 1) AS title
        FROM stats_downloads d WHERE d.day BETWEEN ? AND ? GROUP BY d.path ORDER BY n DESC LIMIT 100`, a, b),
-    visitorsBy: (db: D1Database, col: 'device' | 'browser' | 'os' | 'country', a: string, b: string) => all<{ k: string; n: number }>(db,
+    visitorsBy: (db: D1Database, col: 'device' | 'browser' | 'os' | 'country' | 'network', a: string, b: string) => all<{ k: string; n: number }>(db,
       `SELECT ${col} AS k, count(*) AS n FROM stats_visitors WHERE day BETWEEN ? AND ? AND ${col} <> '' GROUP BY ${col} ORDER BY n DESC LIMIT 30`, a, b),
+    // Bæjarfélag með landi, svo „London“ og „Selfoss“ ruglist ekki saman
+    cities: (db: D1Database, a: string, b: string) => all<{ city: string; country: string; n: number }>(db,
+      "SELECT city, country, count(*) AS n FROM stats_visitors WHERE day BETWEEN ? AND ? AND city <> '' GROUP BY city, country ORDER BY n DESC LIMIT 40", a, b),
     campaigns: (db: D1Database, a: string, b: string) => all<{ id: number; subject: string | null; sent_at: string | null; views: number }>(db,
       `SELECT s.campaign_id AS id, k.subject, k.sent_at, sum(s.views) AS views FROM stats_campaigns s LEFT JOIN campaigns k ON k.id = s.campaign_id
        WHERE s.day BETWEEN ? AND ? GROUP BY s.campaign_id ORDER BY views DESC LIMIT 50`, a, b),
@@ -425,7 +436,9 @@ export function registerUmferd(app: Hono<AppEnv>, page: PageFn) {
 
     // ---------- Gestir og tæki ----------
     if (tab === 'gestir') {
-      const [dev, br, os, co] = await Promise.all((['device', 'browser', 'os', 'country'] as const).map((k) => q.visitorsBy(db, k, r.from, r.to)));
+      const [dev, br, os, co, net] = await Promise.all((['device', 'browser', 'os', 'country', 'network'] as const).map((k) => q.visitorsBy(db, k, r.from, r.to)));
+      const cities = await q.cities(db, r.from, r.to);
+      const cityLabel = (x: { city: string; country: string }) => (x.country === 'IS' || !x.country ? x.city : `${x.city} (${countryName(x.country)})`);
       const sum = (rows: { n: number }[]) => rows.reduce((s, x) => s + x.n, 0);
       const note = <p class="help">Hver gestur talinn einu sinni á dag. Gestir frá því fyrir 10. desember 2026 eru ekki flokkaðir.</p>;
       return shell(
@@ -435,6 +448,8 @@ export function registerUmferd(app: Hono<AppEnv>, page: PageFn) {
             <section class="panel"><h2>Vafrar</h2><ShareTable head={['Vafri', 'Gestir']} rows={br.map((x) => ({ label: x.k, n: x.n }))} total={sum(br)} empty="Engin gögn enn." /><p class="help">„Facebook-forrit“: síðan opnuð úr Facebook eða Messenger í símanum.</p></section>
             <section class="panel"><h2>Stýrikerfi</h2><ShareTable head={['Stýrikerfi', 'Gestir']} rows={os.map((x) => ({ label: x.k, n: x.n }))} total={sum(os)} empty="Engin gögn enn." /></section>
             <section class="panel"><h2>Lönd</h2><ShareTable head={['Land', 'Gestir']} rows={co.map((x) => ({ label: countryName(x.k), n: x.n }))} total={sum(co)} empty="Engin gögn enn." /><p class="help">Land eftir netþjónustu gestsins, eins og Cloudflare gefur það upp.</p></section>
+            <section class="panel"><PanelHead title="Bæjarfélög"><CsvLink r={r} table="svaedi" /></PanelHead><ShareTable head={['Staður', 'Gestir']} rows={cities.map((x) => ({ label: cityLabel(x), n: x.n }))} total={sum(cities)} empty="Engin gögn enn. Talning bæjarfélaga hófst 10. desember 2026." /><p class="help">Áætlað út frá nettengingu. Í farsímaneti birtist oft Reykjavík, hvar sem gesturinn er staddur.</p></section>
+            <section class="panel"><h2>Netkerfi og stofnanir</h2><ShareTable head={['Netkerfi', 'Gestir']} rows={net.map((x) => ({ label: x.k, n: x.n }))} total={sum(net)} empty="Engin gögn enn. Talning netkerfa hófst 10. desember 2026." /><p class="help">Netþjónusta eða stofnun sem gesturinn tengist um, t.d. Síminn, Nova eða skóli. Heimilistengingar sýna aðeins netþjónustuna.</p></section>
           </div>
         </>,
       );
@@ -564,8 +579,9 @@ export function registerUmferd(app: Hono<AppEnv>, page: PageFn) {
     else if (t === 'frettabref') { head = ['Útsending', 'Send', 'Heimsóknir']; rows = (await q.campaigns(db, r.from, r.to)).map((x) => [x.subject ?? `Útsending ${x.id}`, x.sent_at?.slice(0, 10) ?? '', x.views]); }
     else if (t === 'taeki') {
       head = ['Flokkur', 'Gildi', 'Gestir'];
-      for (const [k, l] of [['device', 'Tæki'], ['browser', 'Vafri'], ['os', 'Stýrikerfi'], ['country', 'Land']] as const) rows.push(...(await q.visitorsBy(db, k, r.from, r.to)).map((x) => [l, k === 'country' ? countryName(x.k) : x.k, x.n]));
-    } else if (t === 'leit' || t === 'leit-tom') { head = ['Leitarorð', 'Skipti', 'Niðurstöður', 'Síðast']; rows = (await q.searches(db, r.from, r.to, t === 'leit-tom')).map((x) => [x.term, x.n, x.results, x.last]); }
+      for (const [k, l] of [['device', 'Tæki'], ['browser', 'Vafri'], ['os', 'Stýrikerfi'], ['country', 'Land'], ['network', 'Netkerfi']] as const) rows.push(...(await q.visitorsBy(db, k, r.from, r.to)).map((x) => [l, k === 'country' ? countryName(x.k) : x.k, x.n]));
+    } else if (t === 'svaedi') { head = ['Staður', 'Land', 'Gestir']; rows = (await q.cities(db, r.from, r.to)).map((x) => [x.city, countryName(x.country), x.n]); }
+    else if (t === 'leit' || t === 'leit-tom') { head = ['Leitarorð', 'Skipti', 'Niðurstöður', 'Síðast']; rows = (await q.searches(db, r.from, r.to, t === 'leit-tom')).map((x) => [x.term, x.n, x.results, x.last]); }
     else if (t === '404') { head = ['Slóð', 'Skipti', 'Síðast', 'Vísað frá', 'Tilvísun']; rows = (await q.notfound(db, r.from, r.to)).map((x) => [x.path, x.hits, x.last, x.refs ?? '', x.redirect ?? '']); }
     else if (t === 'skjol') { head = ['Skjal', 'Slóð', 'Sótt']; rows = (await q.downloads(db, r.from, r.to)).map((x) => [x.title ?? '', x.path, x.n]); }
     else return c.text('Óþekkt tafla', 404);
