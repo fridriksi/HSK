@@ -7,7 +7,7 @@ import postur from './routes/postur';
 import { processQueue } from './campaigns';
 import { staticFile } from './static';
 import { registerMotOfficials } from './routes/mot';
-import { trackView } from './stats';
+import { trackView, trackNotFound } from './stats';
 
 const app = new Hono<AppEnv>();
 
@@ -43,6 +43,7 @@ app.use('*', async (c, next) => {
     const path = new URL(c.req.url).pathname.replace(/^\/+|\/+$/g, '');
     const hit = path ? await one<{ new_path: string }>(c.env.DB, 'SELECT new_path FROM redirects WHERE old_key = ?', 'path:' + path) : null;
     if (hit) c.res = c.redirect(hit.new_path + new URL(c.req.url).search, 301);
+    else trackNotFound(c);
   }
 });
 

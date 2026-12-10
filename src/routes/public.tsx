@@ -31,6 +31,7 @@ import { asset } from '../static';
 import { registerMotPublic } from './mot-public';
 import { type FormField, type PageForm, formState, getPageForm, saveEntry } from '../page-forms';
 import { parseBoard, RECORD_CATEGORIES, AREAS, type BoardMember } from '../content-types';
+import { trackSearch, trackDownload } from '../stats';
 
 const app = new Hono<AppEnv>();
 const DEFAULT_DESCRIPTION = 'Héraðssambandið Skarphéðinn (HSK) er héraðssamband íþrótta- og ungmennafélaga á Suðurlandi, stofnað 1910.';
@@ -977,6 +978,8 @@ app.get('/leit', async (c) => {
       ...r.map((x) => ({ type: 'Úrslit', title: x.title, url: '/urslit/' + x.id, date: x.date, snippet: '' })),
       ...d.map((x) => ({ type: 'Skjal', title: x.title, url: x.content ? '/skjal/' + x.id : x.file || '/um-hsk/fundargerdir', date: x.date, snippet: plainText(x.body || x.content, 120) })),
     ];
+    // Leit talin einu sinni (ekki aftur þegar flokkur er valinn)
+    if (!chosen.length) trackSearch(c, q, hits.length);
   }
   return render(c, 'Leit', (
     <>
@@ -1099,6 +1102,7 @@ app.get('/media/*', async (c) => {
   if (key.startsWith('private/')) return c.text('Skrá fannst ekki', 404);
   const obj = await c.env.MEDIA.get(key);
   if (!obj) return c.text('Skrá fannst ekki', 404);
+  trackDownload(c, key);
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set('etag', obj.httpEtag);

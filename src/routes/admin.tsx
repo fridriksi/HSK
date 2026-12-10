@@ -56,6 +56,7 @@ const MESSAGES: Record<string, string> = {
   vistad: 'Vistað.', birt: 'Birt á vefnum.', eytt: 'Eytt.', sent: 'Sent til samþykktar. Starfsfólk HSK fær tilkynningu.',
   lesin: 'Öll úrslit hafa verið lesin upp á nýtt.', samthykkt: 'Samþykkt og birt.', hafnad: 'Hafnað. Sendandi fær athugasemdina.', endurheimt: 'Eldri útgáfa endurheimt.',
   bodid: 'Notandi stofnaður og boð sent.', stofnadur: 'Notandi stofnaður. Láttu hann fá netfangið og lykilorðið til að skrá sig inn á /stjorn.', myndir: 'Myndir uppfærðar.',
+  tilvisun: 'Tilvísun vistuð. Gestir sem fara á gömlu slóðina lenda nú á nýju síðunni.',
   'bodid-ekki': 'Notandinn var stofnaður en ekki tókst að senda boðspóst. Hann getur samt skráð sig inn á /stjorn með netfanginu sínu.',
 };
 

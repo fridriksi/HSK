@@ -2,6 +2,8 @@
 // Hver opin síða (HTML, svar 200) bætir einum við flettingar dagsins. Gestur dagsins er SHA-256 af
 // dagssalti + IP + vafra; saltið er búið til á hverjum degi og eytt daginn eftir, svo hakkið verður
 // ekki rakið til IP-tölu né borið saman milli daga. Vélmenni, forsækjur og vefumsjón eru ekki talin.
+// Auk þess: tæki, vafri, stýrikerfi og land dagsgestsins, flettingar eftir klukkustund, inngangssíður
+// eftir uppruna, síður sem fundust ekki (404), leit á vefnum, niðurhal skjala og smellir úr fréttabréfum.
 import type { Context } from 'hono';
 import type { AppEnv } from './lib';
 import { one } from './lib';
@@ -20,9 +22,38 @@ async function daySalt(db: D1Database, day: string): Promise<string> {
   await db.batch([
     db.prepare('DELETE FROM stats_salt WHERE day <> ?').bind(day),
     db.prepare("DELETE FROM stats_visitors WHERE day < date(?, '-400 days')").bind(day),
+    db.prepare("DELETE FROM stats_searches WHERE day < date(?, '-400 days')").bind(day),
+    db.prepare("DELETE FROM stats_notfound WHERE day < date(?, '-400 days')").bind(day),
   ]);
   saltCache = { day, salt: row?.salt ?? fresh };
   return saltCache.salt;
+}
+
+/** Tegund tækis, vafri og stýrikerfi úr User-Agent (aðeins flokkar, ekki strengurinn sjálfur) */
+export function deviceOf(ua: string): { device: string; browser: string; os: string } {
+  const device = /iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ? 'Spjaldtölva' : /Mobi|iPhone|iPod|Android/i.test(ua) ? 'Sími' : 'Tölva';
+  const browser = /FBAN|FBAV|FB_IAB/.test(ua) ? 'Facebook-forrit' : /Instagram/.test(ua) ? 'Instagram-forrit' : /Edg(e|A|iOS)?\//.test(ua) ? 'Edge'
+    : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+    : /Chrome|CriOS|Chromium/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Annað';
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS'
+    : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Annað';
+  return { device, browser, os };
+}
+
+/** Er beiðnin frá manneskju (ekki vélmenni eða forsókn)? */
+function human(c: Context<AppEnv>): string | null {
+  const ua = c.req.header('user-agent') ?? '';
+  if (!ua || BOT.test(ua)) return null;
+  const purpose = c.req.header('sec-purpose') ?? c.req.header('purpose') ?? '';
+  if (/prefetch|prerender/i.test(purpose)) return null;
+  return ua;
+}
+
+const today = () => new Date().toISOString().slice(0, 10); // Ísland er á UTC
+
+function later(c: Context<AppEnv>, label: string, fn: () => Promise<unknown>) {
+  const work = fn().catch((e) => console.error(label, e));
+  try { c.executionCtx.waitUntil(work); } catch { /* utan Workers (próf) */ }
 }
 
 /** Hvaðan kom gesturinn: leitarvél, samfélagsmiðill, annar vefur eða beint */
@@ -53,26 +84,88 @@ export function trackView(c: Context<AppEnv>): void {
   if (!(c.res.headers.get('content-type') ?? '').includes('text/html')) return;
   const url = new URL(c.req.url);
   if (SKIP.test(url.pathname)) return;
-  const ua = c.req.header('user-agent') ?? '';
-  if (!ua || BOT.test(ua)) return;
-  const purpose = c.req.header('sec-purpose') ?? c.req.header('purpose') ?? '';
-  if (/prefetch|prerender/i.test(purpose)) return;
+  const ua = human(c);
+  if (!ua) return;
   let path = url.pathname.replace(/\/+$/, '') || '/';
   try { path = decodeURIComponent(path); } catch { /* óbreytt */ }
   path = path.slice(0, 200);
-  const source = sourceOf(c.req.header('referer'), url.hostname);
+  // Tenglar í fréttabréfum bera ?utm_source=postur&utm_campaign=<númer útsendingar>
+  const campaign = url.searchParams.get('utm_source') === 'postur' ? Number(url.searchParams.get('utm_campaign')) || 0 : 0;
+  const source = campaign || url.searchParams.get('utm_source') === 'postur' ? 'Fréttabréf' : sourceOf(c.req.header('referer'), url.hostname);
   const ip = c.req.header('cf-connecting-ip') ?? '';
-  const mobile = /Mobi|Android|iPhone|iPad/i.test(ua) ? 1 : 0;
+  const { device, browser, os } = deviceOf(ua);
+  const mobile = device === 'Sími' ? 1 : 0;
+  const country = String((c.req.raw as { cf?: { country?: string } }).cf?.country ?? c.req.header('cf-ipcountry') ?? '').slice(0, 2).toUpperCase();
   const db = c.env.DB;
-  const work = (async () => {
-    const day = new Date().toISOString().slice(0, 10);
+  later(c, 'umferð', async () => {
+    const day = today();
+    const hour = new Date().getUTCHours();
     const hash = await sha(`${await daySalt(db, day)}|${ip}|${ua}`);
     const stmts = [
       db.prepare('INSERT INTO stats_pages (day, path, views) VALUES (?, ?, 1) ON CONFLICT(day, path) DO UPDATE SET views = views + 1').bind(day, path),
-      db.prepare('INSERT OR IGNORE INTO stats_visitors (day, hash, mobile) VALUES (?, ?, ?)').bind(day, hash, mobile),
+      db.prepare('INSERT OR IGNORE INTO stats_visitors (day, hash, mobile, device, browser, os, country) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(day, hash, mobile, device, browser, os, country),
+      db.prepare('INSERT INTO stats_hours (day, hour, views) VALUES (?, ?, 1) ON CONFLICT(day, hour) DO UPDATE SET views = views + 1').bind(day, hour),
     ];
-    if (source) stmts.push(db.prepare('INSERT INTO stats_sources (day, source, views) VALUES (?, ?, 1) ON CONFLICT(day, source) DO UPDATE SET views = views + 1').bind(day, source));
+    if (source) {
+      stmts.push(db.prepare('INSERT INTO stats_sources (day, source, views) VALUES (?, ?, 1) ON CONFLICT(day, source) DO UPDATE SET views = views + 1').bind(day, source));
+      stmts.push(db.prepare('INSERT INTO stats_entries (day, source, path, views) VALUES (?, ?, ?, 1) ON CONFLICT(day, source, path) DO UPDATE SET views = views + 1').bind(day, source, path));
+    }
+    if (campaign) stmts.push(db.prepare('INSERT INTO stats_campaigns (day, campaign_id, views) VALUES (?, ?, 1) ON CONFLICT(day, campaign_id) DO UPDATE SET views = views + 1').bind(day, campaign));
     await db.batch(stmts);
-  })().catch((e) => console.error('umferð', e));
-  try { c.executionCtx.waitUntil(work); } catch { /* utan Workers (próf) */ }
+  });
+}
+
+// Algengar slóðir sem vélmenni prófa (WordPress, PHP, leynilegar skrár): ekki taldar sem brotnir tenglar
+const JUNK = /\.(php\d?|aspx?|cgi|env|ini|bak|sql|ya?ml|git)(\/|$)|wp-|xmlrpc|\/\.|cgi-bin|phpmyadmin|\/vendor\//i;
+
+/** Skráir síðu sem fannst ekki (404), með því hvaðan var vísað á hana */
+export function trackNotFound(c: Context<AppEnv>): void {
+  if (c.req.method !== 'GET' || c.res.status !== 404) return;
+  const url = new URL(c.req.url);
+  if (/^\/(stjorn|css|js)(\/|$)/.test(url.pathname) || JUNK.test(url.pathname)) return;
+  if (!human(c)) return;
+  let path = url.pathname + url.search;
+  try { path = decodeURIComponent(path); } catch { /* óbreytt */ }
+  path = path.slice(0, 200);
+  let referer = '';
+  const ref = c.req.header('referer');
+  if (ref) {
+    try {
+      const r = new URL(ref);
+      referer = (r.hostname === url.hostname ? r.pathname : r.hostname.replace(/^www\./, '')).slice(0, 120);
+    } catch { /* óþekkt */ }
+  }
+  const db = c.env.DB;
+  later(c, 'umferð 404', () => db.prepare('INSERT INTO stats_notfound (day, path, referer, hits) VALUES (?, ?, ?, 1) ON CONFLICT(day, path, referer) DO UPDATE SET hits = hits + 1').bind(today(), path, referer).run());
+}
+
+/** Skráir leit á vefnum og hve margar niðurstöður hún gaf */
+export function trackSearch(c: Context<AppEnv>, q: string, results: number): void {
+  if (!human(c)) return;
+  const term = q.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (term.length < 2) return;
+  const db = c.env.DB;
+  later(c, 'umferð leit', () => db.prepare('INSERT INTO stats_searches (day, term, results, n) VALUES (?, ?, ?, 1) ON CONFLICT(day, term) DO UPDATE SET n = n + 1, results = excluded.results').bind(today(), term, results).run());
+}
+
+const DOCS = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|rtf|txt|csv|zip)$/i;
+
+/** Skráir niðurhal skjals úr /media (myndir eru ekki taldar) */
+export function trackDownload(c: Context<AppEnv>, key: string): void {
+  if (!DOCS.test(key) || !human(c)) return;
+  const db = c.env.DB;
+  later(c, 'umferð niðurhal', () => db.prepare('INSERT INTO stats_downloads (day, path, n) VALUES (?, ?, 1) ON CONFLICT(day, path) DO UPDATE SET n = n + 1').bind(today(), ('/media/' + key).slice(0, 300)).run());
+}
+
+/** Merkir tengla á eigin vef í fréttabréfi svo smellir sjáist í Umferð */
+export function tagCampaignLinks(html: string, site: string, campaignId: number): string {
+  const base = site.replace(/\/$/, '');
+  return html.replace(/href="([^"]+)"/g, (m, href: string) => {
+    const plain = href.replace(/&amp;/g, '&');
+    if (!(plain === base || plain.startsWith(base + '/') || plain.startsWith(base + '?') || plain.startsWith(base + '#')) || plain.includes('/afskra')) return m;
+    const [beforeHash, hash = ''] = plain.split('#');
+    const sep = beforeHash.includes('?') ? '&' : '?';
+    const out = `${beforeHash}${sep}utm_source=postur&utm_campaign=${campaignId}${hash ? '#' + hash : ''}`;
+    return `href="${out.replace(/&/g, '&amp;')}"`;
+  });
 }

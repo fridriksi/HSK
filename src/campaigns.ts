@@ -1,5 +1,6 @@
 // Samskipti: val á viðtakendum, biðröð, sending í gegnum Postmark og vinnsla á stöðutilkynningum (webhooks)
 import { logMail } from './mail';
+import { tagCampaignLinks } from './stats';
 import { type Env, all, one, run, getSetting } from './lib';
 import { type EmailContent, type FooterInfo, parseContent, legacyContent, emptyContent, renderEmail, contentText } from './email-blocks';
 
@@ -271,7 +272,9 @@ function reasonFromPostmark(code: number): string {
 async function buildMessage(env: Env, c: Campaign, unit: string, to: { name: string; email: string }, opts: { test?: boolean; recipientId?: number } = {}): Promise<PostmarkMessage> {
   const token = await unsubscribeToken(env, to.email, opts.test ? 0 : c.id);
   const unsubUrl = `${env.SITE_URL.replace(/\/$/, '')}/afskra?t=${token}`;
-  const html = await emailHtml(env, c, unit, unsubUrl);
+  const html0 = await emailHtml(env, c, unit, unsubUrl);
+  // Tenglar á vefinn merktir útsendingunni svo smellir sjáist í Umferð (ekki í prufupóstum)
+  const html = opts.test ? html0 : tagCampaignLinks(html0, env.SITE_URL, c.id);
   const footer = `\n\n—\nÞú færð þennan póst því þú ert skráð/ur á póstlista ${unit === 'HSK' ? 'HSK' : unit + ' innan HSK'}.\nAfskrá af póstlista: ${unsubUrl}`;
   return {
     From: `${unit} <${env.EMAIL_FROM}>`,

@@ -961,10 +961,10 @@ form.inline { display: inline; }
 .ai-fill textarea, .fb-field input, .fb-field select, .board-row input, .board-row select, .del-row input {
   width: 100%; padding: 8px 12px; border: 1px solid var(--field); border-radius: 4px; font: inherit; font-size: var(--fs-body); font-weight: 400; background: #fff; color: var(--ink, var(--ink)); box-sizing: border-box; }
 .ai-fill textarea { display: block; margin: 8px 0; resize: vertical; }
-.toolbar input, .toolbar select, .filter-bar input, .filter-bar select, .record-catalogue-form input, .record-catalogue-form select {
+.toolbar input, .toolbar select, .filter-bar input, .filter-bar select, .record-catalogue-form input, .record-catalogue-form select, .redirect-form input {
   min-height: 40px; padding: 8px 12px; border: 1px solid var(--field); border-radius: 4px; background: #fff; font: inherit; font-size: var(--fs-body); }
 .photo-caption, .photo-order input { border-color: var(--field); }
-:is(.ai-fill textarea, .fb-field input, .fb-field select, .board-row input, .board-row select, .del-row input, .toolbar input, .toolbar select, .record-catalogue-form input, .record-catalogue-form select):focus {
+:is(.ai-fill textarea, .fb-field input, .fb-field select, .board-row input, .board-row select, .del-row input, .toolbar input, .toolbar select, .record-catalogue-form input, .record-catalogue-form select, .redirect-form input):focus {
   border-color: var(--blue); outline: 2px solid rgba(0, 51, 160, .15); }
 /* Fyrirsagnir reita í endurteknum línum (stjórn, þingfulltrúar) eins og í öðrum formum */
 .board-row label, .del-row label { font-size: var(--fs-label); font-weight: 700; color: var(--ink, var(--ink)); gap: 4px; }
@@ -1007,6 +1007,20 @@ form.inline { display: inline; }
 .traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .traffic-grid .panel { margin: 0; }
 .traffic-grid td a { overflow-wrap: anywhere; }
+.traffic-grid + .traffic-grid, .traffic-grid + .panel, .panel + .traffic-grid { margin-top: 16px; }
+.col-bars { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; margin: 8px 0; }
+.col-bars .cb { display: grid; grid-template-rows: 140px auto; gap: 4px; min-width: 0; }
+.col-bars .cb-bar { display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.col-bars .cb-bar i { display: block; width: 100%; background: var(--blue); border-radius: 2px 2px 0 0; }
+.col-bars .cb-bar i:hover { opacity: .7; }
+.col-bars span { font-size: var(--fs-xs); color: var(--muted); text-align: center; white-space: nowrap; }
+.share-bar { display: block; height: 4px; margin-top: 4px; background: var(--tint); border-radius: 2px; overflow: hidden; }
+.share-bar i { display: block; height: 100%; background: var(--blue); }
+.path-sub { display: block; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.path-cell { overflow-wrap: anywhere; font-size: var(--fs-small); }
+.redirect-form { margin: 0; gap: 8px; flex-wrap: nowrap; }
+.redirect-form input[type=text] { width: 160px; min-width: 0; }
+@media (max-width: 720px) { .col-bars { gap: 2px; } .col-bars .cb { grid-template-rows: 100px auto; } .redirect-form input[type=text] { width: 100%; } .redirect-form { flex-wrap: wrap; } }
 @media (max-width: 980px) { .traffic-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* Einstaklingaskrá: síða einstaklings (tengiliðaupplýsingar og hlutverk hlið við hlið) */
