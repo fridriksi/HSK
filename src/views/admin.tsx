@@ -22,7 +22,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
     yfirferd: 'Yfirlit', frettir: 'Fréttir', myndasofn: 'Fréttir', vidburdir: 'Mót og úrslit', urslit: 'Mót og úrslit', 'ny-met': 'Mót og úrslit', met: 'Mót og úrslit',
     keppendur: 'Mót og úrslit', mot: 'Mót og úrslit', felog: 'Aðildarfélög', einstaklingar: 'Aðildarfélög', samskipti: 'Aðildarfélög', nefndir: 'Um HSK', skjol: 'Um HSK', heradsthing: 'Um HSK',
     sidur: 'Vefurinn', stillingar: 'Vefurinn', styrktaradilar: 'Vefurinn', auglysingar: 'Vefurinn', skrar: 'Vefurinn', umferd: 'Vefurinn', notendur: 'Vefurinn',
-    skil: 'Umsóknir og skil', umsoknir: 'Umsóknir og skil', hjalp: 'Hjálp', master: 'Vefurinn',
+    skil: 'Um HSK', umsoknir: 'Um HSK', hjalp: 'Hjálp', master: 'Vefurinn',
   };
   const kicker = staff && !user?.areas ? GROUP[active ?? ''] : undefined;
   const who = user ? (user.name || user.email) : '';
@@ -95,6 +95,8 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/nefndir', 'Stjórn, nefndir og ráð', 'nefndir')}
                       {link('/stjorn/skjol', 'Fundargerðir og skjöl', 'skjol')}
                       {features.heradsthing !== false && link('/stjorn/heradsthing', 'Héraðsþing', 'heradsthing')}
+                      {features.skil !== false && link('/stjorn/skil', 'Skil félaga', 'skil')}
+                      {features.umsoknir !== false && link('/stjorn/umsoknir', 'Umsóknir í Verkefnasjóð', 'umsoknir', applications)}
                     </ul>
                     <h3 class="side-h">Vefurinn</h3>
                     <ul>
@@ -105,13 +107,6 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/umferd', 'Umferð', 'umferd')}
                       {user.role === 'admin' && link('/stjorn/notendur', 'Notendur', 'notendur')}
                     </ul>
-                    {(features.skil !== false || features.umsoknir !== false) && <>
-                      <h3 class="side-h">Umsóknir og skil</h3>
-                      <ul>
-                        {features.skil !== false && link('/stjorn/skil', 'Skil félaga', 'skil')}
-                        {features.umsoknir !== false && link('/stjorn/umsoknir', 'Umsóknir í Verkefnasjóð', 'umsoknir', applications)}
-                      </ul>
-                    </>}
                     {master && <ul class="side-master">{link('/stjorn/master', 'Master', 'master')}</ul>}
                   </>
                 ) : (
