@@ -1022,6 +1022,18 @@ app.get('/leit', async (c) => {
   ));
 });
 
+// ---------- robots.txt ----------
+// Prufuvefurinn (*.workers.dev) er lokaður leitarvélum svo hann skráist ekki sem afrit af hsk.is.
+
+app.get('/robots.txt', (c) => {
+  const host = new URL(c.req.url).hostname;
+  const test = host.endsWith('.workers.dev') || host === 'localhost' || host === '127.0.0.1';
+  const body = test
+    ? 'User-agent: *\nDisallow: /\n'
+    : `User-agent: *\nDisallow: /stjorn/\n\nSitemap: ${c.env.SITE_URL}/sitemap.xml\n`;
+  return c.body(body, 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' });
+});
+
 // ---------- Vefkort fyrir leitarvélar ----------
 
 app.get('/sitemap.xml', async (c) => {

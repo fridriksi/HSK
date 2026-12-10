@@ -69,6 +69,7 @@ Til að vefurinn geti sent boðspósta, kvittanir og fréttabréf frá til dæmi
 - Tilvísanir af gömlum slóðum (`redirects`-taflan) eru þegar til. Prófa nokkrar gamlar slóðir eftir skiptin.
 - Deilimyndir (og:image) nota fulla slóð: athuga að þær vísi á `https://hsk.is/…` og svari 200 (sjá CLAUDE.md).
 - Facebook Sharing Debugger: „Scrape Again“ á forsíðuna.
+- `https://hsk.is/robots.txt` á að leyfa allt nema `/stjorn/` og vísa á `https://hsk.is/sitemap.xml` (prufuvefurinn á workers.dev svarar `Disallow: /`). Senda vefkortið inn í Google Search Console.
 - Hreinsun prufugagna: `/stjorn/hreinsun` keyrð **fyrir** opnun.
 
 ## Skref 5: Eftir skiptin
