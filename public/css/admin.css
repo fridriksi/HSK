@@ -59,7 +59,7 @@ html.side-compact .side-mini .i-open { display: block; }
 
 /* Efsta stika: leit, sýn, skoða vef og notandi */
 .main-wrap { min-width: 0; display: flex; flex-direction: column; }
-.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 12px 32px; background: #fff; border-bottom: 1px solid var(--line); }
+.topbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 12px 32px; background: #fff; border-bottom: 1px solid var(--line); }
 .top-brand { font: 800 var(--fs-xs) var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--blue); }
 .top-search { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 0; height: 40px; padding: 0 8px 0 12px; border: 1px solid var(--field); border-radius: 4px; background: #fff; }
 .top-search:focus-within { border-color: var(--blue); outline: 2px solid var(--blue-tint); }
@@ -210,7 +210,7 @@ html.side-compact .side-mini .i-open { display: block; }
 /* Sími og spjaldtölva: mjó táknastika vinstra megin sem opnast með heitum */
 @media (max-width: 860px) {
   .admin { grid-template-columns: 64px minmax(0, 1fr); }
-  .side { position: fixed; inset: env(safe-area-inset-top, 0px) auto 0 0; z-index: 60; width: 64px; height: calc(100dvh - env(safe-area-inset-top, 0px)); overflow: hidden; transition: width .2s ease, box-shadow .2s; }
+  .side { position: fixed; inset: 0 auto 0 0; z-index: 60; width: 64px; height: 100dvh; overflow: hidden; transition: width .2s ease, box-shadow .2s; }
   .side.open { width: min(290px, 86vw); box-shadow: var(--shadow-pop); }
   .side-top { display: grid; gap: 12px; justify-items: center; padding: 12px 12px 12px; border-bottom: 1px solid var(--side-line); }
   .side-brand { min-height: 0; padding: 0; border: 0; gap: 12px; }
@@ -236,11 +236,12 @@ html.side-compact .side-mini .i-open { display: block; }
   .side-help { margin-top: 8px !important; }
   .main-wrap { grid-column: 2; }
   .topbar { padding: 12px 16px; min-height: 60px; }
-  /* iPhone (Safari): síðan nær undir stöðustikuna efst og slóðarstikuna neðst, en fastir hlutir ekki.
-     Blái borðinn teygir sig því langt upp og niður (skuggar í sama lit) og fyrir ofan leitarstikuna er móða. */
-  .side { box-shadow: 0 -400px 0 var(--side-bg), 0 400px 0 var(--side-bg); }
-  .side.open { box-shadow: 0 -400px 0 var(--side-bg), 0 400px 0 var(--side-bg), var(--shadow-pop); }
-  .topbar::before { content: ""; position: absolute; inset: auto 0 100% 0; height: 400px; background: rgb(255 255 255 / .72); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); pointer-events: none; }
+  /* iPhone (Safari): síðan sjálf flettist ekki, aðeins efnissvæðið. Safari sýnir annars efni síðunnar undir klukkunni
+     og slóðarstikunni. Þar sést nú bakgrunnur síðunnar: blár borði vinstra megin og hvítt hægra megin. */
+  html:has(.admin) { height: 100%; overflow: hidden; background: linear-gradient(to right, var(--side-bg) 64px, #fff 64px); }
+  html:has(.admin) body { height: 100%; overflow: hidden; background: transparent; }
+  .admin { height: 100dvh; min-height: 0; }
+  .main-wrap { height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
   .top-search { flex: 1 1 auto; }
   .top-search kbd, .user-name, .top-link span, .view-as label, .user-menu summary > .icon { display: none; }
   .top-right { gap: 12px; }
