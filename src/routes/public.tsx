@@ -287,13 +287,16 @@ function recordResult(event: string, result: string): string {
 }
 
 /** Fimm nýjustu metin (eftir dagsetningu) úr töflunni HSK met; geymd í minni í 5 mínútur svo forsíðan sé hröð */
-let recentCache: { at: number; rows: RecordResult[] } | null = null;
+// Minnið gildir aðeins meðan metin eru óbreytt: nýtt, breytt eða eytt met sést strax
+let recentCache: { at: number; ver: string; rows: RecordResult[] } | null = null;
 async function recentRecords(env: AppEnv['Bindings']): Promise<RecordResult[]> {
-  if (recentCache && Date.now() - recentCache.at < 5 * 60 * 1000) return recentCache.rows;
+  const ver = (await one<{ v: string }>(env.DB, `SELECT (SELECT count(*) || ':' || coalesce(max(updated_at), '') || ':' || coalesce(max(id), 0) FROM record_entries)
+    || '|' || (SELECT count(*) || ':' || coalesce(max(updated_at), '') || ':' || coalesce(max(id), 0) FROM records) AS v`))?.v ?? '';
+  if (recentCache && recentCache.ver === ver && Date.now() - recentCache.at < 5 * 60 * 1000) return recentCache.rows;
   const today = Number(new Date().toISOString().slice(0, 10).replace(/-/g, ''));
   const rows = (await catalogueRows(env)).filter((r) => r.dateKey > 0 && r.dateKey <= today)
     .sort((a, b) => b.dateKey - a.dateKey).slice(0, 5);
-  recentCache = { at: Date.now(), rows };
+  recentCache = { at: Date.now(), ver, rows };
   return rows;
 }
 
@@ -353,6 +356,14 @@ app.get('/frett/:slug', async (c) => {
     </article>
   ), { description: n.excerpt || plainText(n.body, 160), image: n.image || undefined });
 });
+
+/** Leitarskilyrði: hvert orð þarf að koma fyrir í einhverjum reitanna, óháð há- og lágstöfum (líka íslenskum) */
+function wordsMatch(fields: string[], term: string): [string, string[]] {
+  const text = [...'ÁÐÉÍÓÚÝÞÆÖ'].reduce((sql, letter) =>
+    `replace(${sql}, '${letter}', '${letter.toLowerCase()}')`, fields.map((f) => `coalesce(${f}, '')`).join(" || ' ' || "));
+  const words = term.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  return [words.map(() => `instr(lower(${text}), ?) > 0`).join(' AND ') || '1', words];
+}
 
 function sectionSearch(c: Context<AppEnv>, fields: string[], where: string[], params: unknown[]) {
   const term = (c.req.query('q') ?? '').trim().slice(0, 100);
@@ -939,17 +950,20 @@ app.get('/leit', async (c) => {
   const chosen = c.req.queries('flokkur')?.filter((f) => TYPES.some(([k]) => k === f)) ?? [];
   let hits: Hit[] = [];
   if (q.length >= 2) {
-    const like = `%${q.replace(/[%_]/g, '')}%`;
     const db = c.env.DB;
+    // Hvert orð þarf að finnast (ekki endilega hlið við hlið)
+    const m = (fields: string[]) => wordsMatch(fields, q);
+    const [nw, nwP] = m(['title', 'body']), [pg, pgP] = m(['title', 'body']), [evw, evP] = m(['title', 'description']);
+    const [rw, rP] = m(['title', 'body']), [fw, fP] = m(['name', 'sports']), [dw, dP] = m(['title', 'body', 'content']);
     // Valinn flokkur fær fleiri niðurstöður
     const lim = (k: string, base: number) => chosen.includes(k) ? base * 5 : base;
     const [n, p, e, r, f, d] = await Promise.all([
-      all<{ slug: string; title: string; published_at: string; body: string }>(db, `SELECT slug, title, published_at, body FROM news WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) ORDER BY published_at DESC LIMIT ${lim('frett', 40)}`, like, like),
-      all<{ path: string; title: string; body: string }>(db, `SELECT path, title, body FROM pages WHERE status = 'published' AND (title LIKE ? OR body LIKE ?) LIMIT ${lim('sida', 20)}`, like, like),
-      all<{ id: number; title: string; starts_at: string; description: string }>(db, `SELECT id, title, starts_at, description FROM events WHERE status = 'published' AND (title LIKE ? OR description LIKE ?) ORDER BY starts_at DESC LIMIT ${lim('vidburdur', 20)}`, like, like),
-      all<{ id: number; title: string; date: string; body: string }>(db, `SELECT id, title, date, body FROM results WHERE status = 'published' AND ${RESULT_OK('results')} AND (title LIKE ? OR body LIKE ?) ORDER BY date DESC LIMIT ${lim('urslit', 20)}`, like, like),
-      all<{ slug: string; name: string; sports: string }>(db, `SELECT slug, name, sports FROM clubs WHERE name LIKE ? OR sports LIKE ? LIMIT ${lim('felag', 20)}`, like, like),
-      all<{ id: number; title: string; date: string; file: string; body: string; content: string }>(db, `SELECT id, title, date, file, body, content FROM documents WHERE ${DOC_OK('documents')} AND (title LIKE ? OR body LIKE ? OR content LIKE ?) ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, like, like, like),
+      all<{ slug: string; title: string; published_at: string; body: string }>(db, `SELECT slug, title, published_at, body FROM news WHERE status = 'published' AND ${nw} ORDER BY published_at DESC LIMIT ${lim('frett', 40)}`, ...nwP),
+      all<{ path: string; title: string; body: string }>(db, `SELECT path, title, body FROM pages WHERE status = 'published' AND ${pg} LIMIT ${lim('sida', 20)}`, ...pgP),
+      all<{ id: number; title: string; starts_at: string; description: string }>(db, `SELECT id, title, starts_at, description FROM events WHERE status = 'published' AND ${evw} ORDER BY starts_at DESC LIMIT ${lim('vidburdur', 20)}`, ...evP),
+      all<{ id: number; title: string; date: string; body: string }>(db, `SELECT id, title, date, body FROM results WHERE status = 'published' AND ${RESULT_OK('results')} AND ${rw} ORDER BY date DESC LIMIT ${lim('urslit', 20)}`, ...rP),
+      all<{ slug: string; name: string; sports: string }>(db, `SELECT slug, name, sports FROM clubs WHERE ${fw} LIMIT ${lim('felag', 20)}`, ...fP),
+      all<{ id: number; title: string; date: string; file: string; body: string; content: string }>(db, `SELECT id, title, date, file, body, content FROM documents WHERE ${DOC_OK('documents')} AND ${dw} ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, ...dP),
     ]);
     const athletes = await all<{ name: string; name_key: string; n: number; sports: string }>(db,
       `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, group_concat(DISTINCT r.sport) AS sports FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published'
