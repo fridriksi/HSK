@@ -60,6 +60,12 @@ const MESSAGES: Record<string, string> = {
 };
 
 function isStaff(u: User) { return u.role === 'admin' || u.role === 'editor'; }
+// Myndasöfn og allar skrár eru ein síða í vefumsjón, með flipum
+function MediaTabs({ user, on }: { user: User; on: 'myndasofn' | 'skrar' }) {
+  const both = user.areas ? ['myndasofn', 'skrar'].every((k) => user.areas!.includes(k)) : isStaff(user);
+  if (!both) return null;
+  return <nav class="subtabs"><a href="/stjorn/myndasofn" class={on === 'myndasofn' ? 'on' : undefined} aria-current={on === 'myndasofn' ? 'page' : undefined}>Myndasöfn</a><a href="/stjorn/skrar" class={on === 'skrar' ? 'on' : undefined} aria-current={on === 'skrar' ? 'page' : undefined}>Allar myndir og skjöl</a></nav>;
+}
 
 async function page(c: Context<AppEnv>, title: string, active: string, body: Child, opts: { error?: string; status?: number } = {}) {
   const user = c.get('user');
@@ -809,6 +815,7 @@ app.get('/skrar', async (c) => {
   return page(c, 'Myndir og skjöl', 'skrar', (
     <>
       <h1>Myndir og skjöl</h1>
+      <MediaTabs user={user} on="skrar" />
       {deletedN !== undefined && (
         <div class={kept.length ? 'flash err' : 'flash ok'} role="status">
           {Number(deletedN) === 1 ? '1 skrá eytt.' : `${fmtNum(Number(deletedN))} skrám eytt.`}
@@ -3656,6 +3663,11 @@ app.get('/:type', async (c) => {
           <p class="lead">{t.key === 'styrktaradilar'
             ? 'Merki birtast neðst á öllum síðum vefsins, í þeirri röð sem hér er: styrktaraðilar stærri efst og samstarfsaðilar minni fyrir neðan.'
             : 'Auglýsingar birtast í auglýsingaplássum á forsíðunni. Veldu pláss og hladdu upp mynd í stærðinni sem plássið gefur upp.'}</p>
+        </>
+      ) : t.key === 'myndasofn' ? (
+        <>
+          <div class="title-row"><h1>Myndir og skjöl</h1><a class="btn" href="/stjorn/myndasofn/nytt">Skrá albúm</a></div>
+          <MediaTabs user={user} on="myndasofn" />
         </>
       ) : (
         <div class="title-row"><h1>{t.label}</h1><a class="btn" href={`/stjorn/${t.key}/nytt`}>{isStaff(user) ? `Skrá ${t.singular}` : `Senda inn ${t.singular}`}</a></div>

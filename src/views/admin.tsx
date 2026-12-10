@@ -21,7 +21,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
   const GROUP: Record<string, string> = {
     yfirferd: 'Yfirlit', frettir: 'Fréttir', myndasofn: 'Fréttir', vidburdir: 'Mót og úrslit', urslit: 'Mót og úrslit', 'ny-met': 'Mót og úrslit', met: 'Mót og úrslit',
     keppendur: 'Mót og úrslit', mot: 'Mót og úrslit', felog: 'Aðildarfélög', einstaklingar: 'Aðildarfélög', samskipti: 'Aðildarfélög', nefndir: 'Um HSK', skjol: 'Um HSK', heradsthing: 'Um HSK',
-    sidur: 'Vefurinn', stillingar: 'Vefurinn', styrktaradilar: 'Vefurinn', auglysingar: 'Vefurinn', skrar: 'Vefurinn', umferd: 'Vefurinn', notendur: 'Vefurinn',
+    sidur: 'Vefurinn', stillingar: 'Vefurinn', styrktaradilar: 'Vefurinn', auglysingar: 'Vefurinn', skrar: 'Fréttir', umferd: 'Vefurinn', notendur: 'Vefurinn',
     skil: 'Um HSK', umsoknir: 'Um HSK', hjalp: 'Hjálp', master: 'Vefurinn',
   };
   const kicker = staff && !user?.areas ? GROUP[active ?? ''] : undefined;
@@ -74,7 +74,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                     <h3 class="side-h">Fréttir</h3>
                     <ul>
                       {link('/stjorn/frettir', 'Fréttir og greinar', 'frettir')}
-                      {link('/stjorn/myndasofn', 'Myndasöfn', 'myndasofn')}
+                      {link('/stjorn/myndasofn', 'Myndir og skjöl', ['myndasofn', 'skrar'])}
                     </ul>
                     <h3 class="side-h">Mót og úrslit</h3>
                     <ul>
@@ -103,7 +103,6 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/sidur', 'Síður og valmynd', 'sidur')}
                       {link('/stjorn/stillingar', 'Forsíða og stillingar', 'stillingar')}
                       {link('/stjorn/styrktaradilar', features.auglysingar !== false ? 'Styrktaraðilar og auglýsingar' : 'Styrktaraðilar', ['styrktaradilar', 'auglysingar'])}
-                      {link('/stjorn/skrar', 'Myndir og skjöl', 'skrar')}
                       {link('/stjorn/umferd', 'Umferð', 'umferd')}
                       {user.role === 'admin' && link('/stjorn/notendur', 'Notendur', 'notendur')}
                     </ul>
