@@ -40,8 +40,8 @@ async function serradIds(db: D1Database, a: Assembly): Promise<number[]> {
 
 /** Næsta (eða nýjasta) þing: það sem er fram undan, annars það síðasta */
 async function upcoming(db: D1Database): Promise<Assembly | null> {
-  return (await one<Assembly>(db, "SELECT * FROM assemblies WHERE date >= ? ORDER BY date LIMIT 1", today()))
-    ?? one<Assembly>(db, 'SELECT * FROM assemblies WHERE date IS NOT NULL ORDER BY date DESC LIMIT 1');
+  return (await one<Assembly>(db, "SELECT * FROM assemblies WHERE date >= ? ORDER BY date, id DESC LIMIT 1", today()))
+    ?? one<Assembly>(db, 'SELECT * FROM assemblies WHERE date IS NOT NULL ORDER BY date DESC, id DESC LIMIT 1');
 }
 
 /** Staða allra félaga gagnvart þinginu */

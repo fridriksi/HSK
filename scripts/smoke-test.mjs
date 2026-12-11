@@ -723,11 +723,17 @@ try {
 
   // 3u3b. Kennitala á spjaldi: fæðingardagur reiknast og sama kennitala á öðrum býður sameiningu
   const ktOf = (ddmm, yyyy) => { for (let i = 20 + Math.floor(Math.random() * 60); i < 99; i++) { const x = ddmm + yyyy.slice(2) + String(i); const sum = [3, 2, 7, 6, 5, 4, 3, 2].reduce((t, w, j) => t + w * Number(x[j]), 0); let k = 11 - (sum % 11); if (k === 11) k = 0; if (k < 10) return x + k + '9'; } };
-  const dd = String(1 + Math.floor(Math.random() * 28)).padStart(2, '0');
-  const testKt = ktOf(dd + '03', '1970');
-  await admin.goto(personUrl);
-  await admin.fill('#e-kt', testKt);
-  await Promise.all([admin.waitForURL(/m=vistad/), admin.click('button:has-text("Vista kennitölu")')]);
+  // Prófgagnagrunnurinn geymir kennitölur eldri keyrslna: reyna nýja ef sú valda er þegar skráð
+  let dd = '', testKt = '';
+  for (let tries = 0; tries < 20; tries++) {
+    dd = String(1 + Math.floor(Math.random() * 28)).padStart(2, '0');
+    testKt = ktOf(dd + '03', '1970');
+    if (!testKt) continue;
+    await admin.goto(personUrl);
+    await admin.fill('#e-kt', testKt);
+    await Promise.all([admin.waitForURL(/m=vistad|villa=/), admin.click('button:has-text("Vista kennitölu")')]);
+    if (admin.url().includes('m=vistad')) break;
+  }
   ok((await admin.locator('main').innerText()).includes(`Fæðingardagur ${dd}.03.1970`), 'Spjald einstaklings: kennitala skráð og fæðingardagur reiknaður úr henni');
   await admin.goto(`${BASE}/stjorn/einstaklingar`);
   await admin.fill('#n-name', `Kt Tvífari ${stamp}`);
