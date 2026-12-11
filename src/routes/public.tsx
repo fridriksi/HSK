@@ -948,7 +948,7 @@ app.get('/felag/:slug', async (c) => {
           <dl class="facts-list">
             {/* Skráð gildi úr vefumsjón, annars sjálfvirk (sjá club-profile.ts) */}
             {prof.sports && <div><dt>{prof.sportsAuto ? 'Keppir í' : 'Íþróttagreinar'}</dt><dd>{prof.sports}</dd></div>}
-            {prof.area && <div><dt>Sveitarfélag</dt><dd>{prof.area}</dd></div>}
+            {prof.area && <div><dt>{prof.area.includes(', ') ? 'Sveitarfélög' : 'Sveitarfélag'}</dt><dd>{prof.area}</dd></div>}
             {f.email && <div><dt>Netfang</dt><dd><Email value={f.email} plain /></dd></div>}
             {f.phone && <div><dt>Sími</dt><dd class="contact-lines"><Phone value={f.phone} plain /></dd></div>}
             {f.website && <div><dt>Vefur</dt><dd><a href={f.website} rel="noopener">{f.website.replace(/^https?:\/\//, '')}</a></dd></div>}

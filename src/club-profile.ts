@@ -1,7 +1,7 @@
 // Íþróttagreinar og sveitarfélag félags eins og vefurinn sýnir þær.
 // Skráð gildi úr vefumsjón ráða. Ef ekkert er skráð er fyllt í sjálfkrafa:
 //   - íþróttagreinar: greinar sem félagið hefur keppt í samkvæmt úrslitum
-//   - sveitarfélag: úr heiti félagsins eða heimilisföngum stjórnar (formaður fyrst)
+//   - sveitarfélög: úr heiti félagsins (svæðisheiti ná yfir fleiri) eða heimilisföngum allra stjórnarmanna á svæðinu
 // Sjálfvirku gildin eru merkt (auto) svo vefumsjón og Yfirferð gagna geti sýnt að þau séu óstaðfest.
 // Allir staðir sem sýna eða leita í greinum og sveitarfélagi nota þetta: félagssíða, félagalisti, leit, vefumsjón og Yfirferð gagna.
 import { all } from './lib';
@@ -27,23 +27,36 @@ const PLACES: [string, RegExp][] = [
   ['Skeiða- og Gnúpverjahreppur', /skeiða|gnúpverja|brautarholt|\bárnes/],
 ];
 
+// Heimilisföng utan HSK-svæðisins (götuheiti þar geta líkst staðarheitum á svæðinu, t.d. „Rauðalæk, Reykjavík“)
+const OUTSIDE = /reykjavík|kópav|hafnarfj|garðab|mosfellsb|seltjarnarn|akureyr|reykjanesb|keflav|\bvík\b/;
+
 function placeOf(text: string): string {
   const t = fold(text);
+  if (OUTSIDE.test(t)) return '';
   return PLACES.find(([, re]) => re.test(t))?.[0] ?? '';
 }
 
-/** Sveitarfélag fundið úr heiti félagsins, annars heimilisfangi formanns, annars algengasta sveitarfélagi stjórnar */
-export function guessArea(name: string, boardJson: string): string {
+// Svæðisheiti í nafni félags sem ná yfir fleiri sveitarfélög
+const REGIONS: [RegExp, string[]][] = [
+  [/rangæing|rangárþing(?!\w* (eystra|ytra))/, ['Rangárþing ytra', 'Rangárþing eystra']],
+  [/uppsveit/, ['Bláskógabyggð', 'Hrunamannahreppur', 'Skeiða- og Gnúpverjahreppur', 'Grímsnes- og Grafningshreppur']],
+];
+
+/**
+ * Sveitarfélög félags: úr heiti þess (svæðisheiti eins og „Rangæinga“ ná yfir fleiri), annars úr heimilisföngum
+ * stjórnar: öll sveitarfélög stjórnarmanna innan HSK-svæðisins, formaður fyrst. Stjórnarmenn utan svæðisins teljast ekki.
+ */
+export function guessAreas(name: string, boardJson: string): string[] {
+  const n = fold(name);
+  const region = REGIONS.find(([re]) => re.test(n));
+  if (region) return region[1];
   const fromName = placeOf(name);
-  if (fromName) return fromName;
+  if (fromName) return [fromName];
   let board: { role?: string; address?: string }[] = [];
   try { board = JSON.parse(boardJson || '[]'); } catch { board = []; }
-  const chair = board.find((m) => /formaður/i.test(m.role ?? '') && !/vara/i.test(m.role ?? ''));
-  const fromChair = chair?.address ? placeOf(chair.address) : '';
-  if (fromChair) return fromChair;
-  const counts = new Map<string, number>();
-  for (const m of board) { const a = m.address ? placeOf(m.address) : ''; if (a) counts.set(a, (counts.get(a) ?? 0) + 1); }
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  const isChair = (m: { role?: string }) => /formaður/i.test(m.role ?? '') && !/vara/i.test(m.role ?? '');
+  const ordered = [...board.filter(isChair), ...board.filter((m) => !isChair(m))];
+  return [...new Set(ordered.map((m) => (m.address ? placeOf(m.address) : '')).filter(Boolean))];
 }
 
 type ClubRow = { id: number; name: string; sports: string; area: string; board: string };
@@ -52,7 +65,7 @@ function profileOf(c: ClubRow, resultSports: string[]): ClubProfile {
   const sports = (c.sports ?? '').trim();
   const area = (c.area ?? '').trim();
   const autoSports = sports ? '' : resultSports.join(', ');
-  const autoArea = area ? '' : guessArea(c.name, c.board ?? '');
+  const autoArea = area ? '' : guessAreas(c.name, c.board ?? '').join(', ');
   return { sports: sports || autoSports, sportsAuto: !sports && !!autoSports, area: area || autoArea, areaAuto: !area && !!autoArea };
 }
 
@@ -74,5 +87,5 @@ export async function clubProfiles(db: D1Database): Promise<Map<number, ClubProf
 /** Gildi sem forvelja má í vefumsjón: aðeins þau sem eru á valmöguleikalistanum */
 export const pickable = {
   sports: (p: ClubProfile) => p.sportsAuto ? p.sports.split(', ').filter((s) => SPORTS.includes(s)) : [],
-  area: (p: ClubProfile) => p.areaAuto && AREAS.includes(p.area) ? [p.area] : [],
+  area: (p: ClubProfile) => p.areaAuto ? p.area.split(', ').filter((a) => AREAS.includes(a)) : [],
 };
