@@ -93,6 +93,26 @@ export function clubMatcher(clubs: (ClubRef & { slug?: string })[], sport = '') 
   };
 }
 
+// ---------- Félagsdálkur ----------
+// Orð sem lenda í félagsdálki en eru ekki félag: einingar, dálkaheiti og athugasemdir
+const NOT_CLUB = /^(m[ií]n|sek|sec|s|kennitala|kt|inn|út|nafn|félag|tími|stig|gestur|guest)$/i;
+const PERSON = /^\p{Lu}[\p{Ll}-]+(\s+(\p{Lu}[\p{Ll}-]*\.?))*\s+\p{Lu}[\p{Ll}-]+(s?son|s?dóttir)$/u;
+// Tvö orð eða fleiri, hvert með stórum upphafsstaf og lágstöfum (ekki „POL Hekla“ eða „Grunnsk. Hellu“)
+const NAME_LIKE = /^\p{Lu}\p{Ll}+(\s+\p{Lu}\p{Ll}*)+$/u;
+
+/** Hreinsar félagstexta: tómt ef hann er nafn keppanda, mannsnafn, eining eða athugasemd; „FH Gestur“ → „FH“ */
+export function cleanClub(text: string, names: string[] = []): string {
+  let t = text.replace(/\s*\*+$/, '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  if (/[:;][)(dpD]|afmæli/i.test(t)) return '';
+  t = t.replace(/\s+gestur$/i, '').trim();
+  if (NOT_CLUB.test(t.replace(/[\s.]+/g, ''))) return '';
+  const f = fold(t);
+  if (NAME_LIKE.test(t) && names.some((n) => fold(n) === f)) return '';
+  if (PERSON.test(t)) return '';
+  return t;
+}
+
 // ---------- Nöfn ----------
 function cleanName(s: string): { name: string; born: number | null } {
   let born: number | null = null;
@@ -288,7 +308,8 @@ export function extractEntries(html: string, sport: string, clubs: (ClubRef & { 
     const trimmed = trimName(cleaned.name, club);
     cleaned.name = trimmed.name;
     const clubText2 = clubText || trimmed.tail;
-    const clubOk = clubText2 && /[A-Za-zÁÐÉÍÓÚÝÞÆÖáðéíóúýþæö]{2}/.test(clubText2) && !/\d.*\d/.test(clubText2) && clubText2 !== perf ? clubText2 : '';
+    const clubOk0 = clubText2 && /[A-Za-zÁÐÉÍÓÚÝÞÆÖáðéíóúýþæö]{2}/.test(clubText2) && !/\d.*\d/.test(clubText2) && clubText2 !== perf ? clubText2 : '';
+    const clubOk = clubOk0 ? cleanClub(clubOk0, [cleaned.name, rawName]) : '';
     const c = clubOk ? club(clubOk) : null;
     // Sæti og þekkt félag með nafninu: þá má nafnið vera án föðurnafns (t.d. erlend nöfn)
     const people = splitNames(cleaned.name, loose || (place !== null && place >= 1 && !!c));
