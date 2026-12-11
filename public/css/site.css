@@ -418,7 +418,9 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .h2-dates a { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 16px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--ink); }
 .h2-dates a:hover { border-color: var(--blue); }
 .h2-dates a:hover strong { color: var(--blue); }
-.h2-dates strong { font: 700 1rem/1.3 var(--display); }
+.h2-dates strong { font: 700 1rem/1.3 var(--display); overflow-wrap: break-word; hyphens: auto; }
+/* Löng heiti mega ekki þrýsta merki eða dagsetningu saman eða skarast við þau */
+.h2-dates a > * { flex-shrink: 0; min-width: 0; }
 .h2-dates small { color: var(--muted); font-size: var(--fs-small); margin-top: auto; }
 .h2-band { background: var(--tint); margin-top: 48px; padding-block: 8px 48px; }
 .h2-band .h2-head { border-bottom-color: #d6ddec; }
