@@ -25,7 +25,8 @@ function withRecordLink(html: string) {
 }
 import { athleteParts, fold, linkNames, nameKey } from '../result-entries';
 import { HIDDEN_KEYS, getOverride, hiddenKeys, mergedFrom } from '../athletes';
-import { allClubResultSports, clubAthleteCount, clubAthletes, clubRecords, clubResultSports, spreadPodium } from '../club-stats';
+import { clubProfile, clubProfiles } from '../club-profile';
+import { clubAthleteCount, clubAthletes, clubRecords, clubResultSports, spreadPodium } from '../club-stats';
 import { type GrantField, type GrantRound, grantForm, openRounds, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
@@ -934,8 +935,8 @@ app.get('/felag/:slug', async (c) => {
   // Nýjustu verðlaunasætin, í mesta lagi tvö úr hverju móti svo fleiri mót sjáist
   const podium = spreadPodium(await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE e.club_id = ? AND e.place BETWEEN 1 AND 3 AND e.kind <> 'match' ORDER BY r.date DESC, e.result_id, e.place LIMIT 200`, f.id), 8, 2);
   const tally = await one<{ n: number; gold: number; meets: number }>(c.env.DB, "SELECT count(*) AS n, sum(e.place = 1) AS gold, count(DISTINCT e.result_id) AS meets FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' WHERE e.club_id = ? OR e.opp_club_id = ?", f.id, f.id);
-  const [athletes, athleteN, records, resultSports] = await Promise.all([
-    clubAthletes(c.env.DB, f.id, 10), clubAthleteCount(c.env.DB, f.id), clubRecords(c.env, f.id), f.sports ? Promise.resolve([]) : clubResultSports(c.env.DB, f.id),
+  const [athletes, athleteN, records, prof] = await Promise.all([
+    clubAthletes(c.env.DB, f.id, 10), clubAthleteCount(c.env.DB, f.id), clubRecords(c.env, f.id), clubProfile(c.env.DB, f),
   ]);
   const short = f.name.replace(/^(Ungmennafélag(ið)?|Íþróttafélag(ið)?)\s+/, '');
   return render(c, f.name, (
@@ -945,10 +946,9 @@ app.get('/felag/:slug', async (c) => {
         <aside class="club-card">
           {f.logo && <img src={f.logo} alt={'Merki ' + f.name} />}
           <dl class="facts-list">
-            {f.sports
-              ? <div><dt>Íþróttagreinar</dt><dd>{f.sports}</dd></div>
-              : resultSports.length > 0 && <div><dt>Keppir í</dt><dd>{resultSports.slice(0, 6).map((s) => s.sport).join(', ')}</dd></div>}
-            {f.area && <div><dt>Sveitarfélag</dt><dd>{f.area}</dd></div>}
+            {/* Skráð gildi úr vefumsjón, annars sjálfvirk (sjá club-profile.ts) */}
+            {prof.sports && <div><dt>{prof.sportsAuto ? 'Keppir í' : 'Íþróttagreinar'}</dt><dd>{prof.sports}</dd></div>}
+            {prof.area && <div><dt>Sveitarfélag</dt><dd>{prof.area}</dd></div>}
             {f.email && <div><dt>Netfang</dt><dd><Email value={f.email} plain /></dd></div>}
             {f.phone && <div><dt>Sími</dt><dd class="contact-lines"><Phone value={f.phone} plain /></dd></div>}
             {f.website && <div><dt>Vefur</dt><dd><a href={f.website} rel="noopener">{f.website.replace(/^https?:\/\//, '')}</a></dd></div>}
@@ -1040,7 +1040,7 @@ app.get('/leit', async (c) => {
     // Hvert orð þarf að finnast (ekki endilega hlið við hlið)
     const m = (fields: string[]) => wordsMatch(fields, q);
     const [nw, nwP] = m(['title', 'body']), [pg, pgP] = m(['title', 'body']), [evw, evP] = m(['title', 'description']);
-    const [rw, rP] = m(['title', 'body']), [fw, fP] = m(['name', 'sports']), [dw, dP] = m(['title', 'body', 'content']);
+    const [rw, rP] = m(['title', 'body']), [dw, dP] = m(['title', 'body', 'content']);
     // Valinn flokkur fær fleiri niðurstöður
     const lim = (k: string, base: number) => chosen.includes(k) ? base * 5 : base;
     const [n, p, e, r, f, d] = await Promise.all([
@@ -1048,7 +1048,14 @@ app.get('/leit', async (c) => {
       all<{ path: string; title: string; body: string }>(db, `SELECT path, title, body FROM pages WHERE status = 'published' AND ${pg} LIMIT ${lim('sida', 20)}`, ...pgP),
       all<{ id: number; title: string; starts_at: string; description: string }>(db, `SELECT id, title, starts_at, description FROM events WHERE status = 'published' AND ${evw} ORDER BY starts_at DESC LIMIT ${lim('vidburdur', 20)}`, ...evP),
       all<{ id: number; title: string; date: string; body: string }>(db, `SELECT id, title, date, body FROM results WHERE status = 'published' AND ${RESULT_OK('results')} AND ${rw} ORDER BY date DESC LIMIT ${lim('urslit', 20)}`, ...rP),
-      all<{ slug: string; name: string; sports: string }>(db, `SELECT slug, name, sports FROM clubs WHERE ${fw} LIMIT ${lim('felag', 20)}`, ...fP),
+      // Félög: leitað í heiti, greinum og sveitarfélagi eins og vefurinn sýnir þau (skráð eða sjálfvirk, club-profile.ts)
+      (async () => {
+        const [clubs, profs] = await Promise.all([all<{ id: number; slug: string; name: string }>(db, 'SELECT id, slug, name FROM clubs ORDER BY name'), clubProfiles(db)]);
+        const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+        return clubs.map((x) => ({ ...x, sports: profs.get(x.id)?.sports ?? '', area: profs.get(x.id)?.area ?? '' }))
+          .filter((x) => { const t = `${x.name} ${x.sports} ${x.area}`.toLowerCase(); return words.every((w) => t.includes(w)); })
+          .slice(0, lim('felag', 20));
+      })(),
       all<{ id: number; title: string; date: string; file: string; body: string; content: string }>(db, `SELECT id, title, date, file, body, content FROM documents WHERE ${DOC_OK('documents')} AND ${dw} ORDER BY date DESC LIMIT ${lim('skjal', 20)}`, ...dP),
     ]);
     const athletes = await all<{ name: string; name_key: string; n: number; sports: string }>(db,
@@ -1056,7 +1063,7 @@ app.get('/leit', async (c) => {
        WHERE e.kind = 'person' AND e.name_key LIKE ? AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key ORDER BY n DESC LIMIT ${lim('keppandi', 10)}`, `%${nameKey(q).replace(/-/g, '%')}%`);
     hits = [
       ...p.map((x) => ({ type: 'Síða', title: x.title, url: '/' + x.path, date: '', snippet: plainText(x.body, 160) })),
-      ...f.map((x) => ({ type: 'Félag', title: x.name, url: '/felag/' + x.slug, date: '', snippet: x.sports })),
+      ...f.map((x) => ({ type: 'Félag', title: x.name, url: '/felag/' + x.slug, date: '', snippet: [x.sports, x.area].filter(Boolean).join(' · ') })),
       ...athletes.map((x) => ({ type: 'Keppandi', title: x.name, url: '/mot/keppendur/' + x.name_key, date: '', snippet: `${x.n} úrslit · ${(x.sports ?? '').split(',').join(', ')}` })),
       ...n.map((x) => ({ type: 'Frétt', title: x.title, url: '/frett/' + x.slug, date: x.published_at, snippet: plainText(x.body, 160) })),
       ...e.map((x) => ({ type: 'Viðburður', title: x.title, url: '/vidburdur/' + x.id, date: x.starts_at, snippet: plainText(x.description, 160) })),
@@ -1614,9 +1621,9 @@ app.get('/*', async (c) => {
     }
     case 'clubs': {
       const rows0 = await all<{ id: number; slug: string; name: string; logo: string; sports: string; area: string }>(c.env.DB, 'SELECT id, slug, name, logo, sports, area FROM clubs ORDER BY name');
-      // Félög án skráðra íþróttagreina fá greinarnar sem þau hafa keppt í samkvæmt úrslitum
-      const fromResults = rows0.some((f) => !f.sports) ? await allClubResultSports(c.env.DB) : new Map<number, string[]>();
-      const rows = rows0.map((f) => ({ ...f, sports: f.sports || (fromResults.get(f.id) ?? []).slice(0, 4).join(', ') }));
+      // Greinar og sveitarfélag eins og á félagssíðunni: skráð gildi, annars sjálfvirk (club-profile.ts)
+      const profs = await clubProfiles(c.env.DB);
+      const rows = rows0.map((f) => ({ ...f, sports: profs.get(f.id)?.sports ?? f.sports, area: profs.get(f.id)?.area ?? f.area }));
       moduleView = (
         <>
           <div class="filter-row" role="search" aria-label="Leita að félagi">

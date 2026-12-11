@@ -6,6 +6,7 @@ import type { Child } from 'hono/jsx';
 import { type AppEnv, type User, all, one, run, getSetting, setSetting, dateLong } from '../lib';
 import { createNamedPerson, linkDelegatesByName, personLog, uncertainLinks } from '../persons';
 import { hreinsunView } from './hreinsun';
+import { clubProfiles } from '../club-profile';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 type Views = {
@@ -52,20 +53,39 @@ const CLUB_GAPS: [string, string, string][] = [
   ['merki', 'Merki', "trim(coalesce(logo, '')) = ''"],
 ];
 
-/** Félög þar sem upplýsingar vantar á félagssíðuna; hver reitur sem vantar er merktur */
+/** Félög þar sem upplýsingar vantar á félagssíðuna; hver reitur sem vantar er merktur.
+ * Íþróttagreinar og sveitarfélag sem vefurinn fyllir í sjálfkrafa (club-profile.ts) eru merkt „sjálfvirkt“: þau birtast á vefnum en eru óstaðfest. */
 async function felogView(db: D1Database): Promise<Child> {
-  const rows = await all<Record<string, string | number>>(db,
-    `SELECT id, name, slug, ${CLUB_GAPS.map(([k, , w]) => `(${w}) AS ${k}`).join(', ')} FROM clubs ORDER BY name COLLATE NOCASE`);
-  const missing = rows.filter((r) => CLUB_GAPS.some(([k]) => r[k]));
+  const [rows, profs] = await Promise.all([
+    all<Record<string, string | number>>(db,
+      `SELECT id, name, slug, ${CLUB_GAPS.map(([k, , w]) => `(${w}) AS ${k}`).join(', ')} FROM clubs ORDER BY name COLLATE NOCASE`),
+    clubProfiles(db),
+  ]);
+  // Staða hvers reits: '' skráð, 'auto' sjálfvirkt (birtist á vefnum), 'missing' vantar
+  const state = (r: Record<string, string | number>, k: string): '' | 'auto' | 'missing' => {
+    if (!r[k]) return '';
+    const p = profs.get(Number(r.id));
+    if (k === 'greinar' && p?.sportsAuto) return 'auto';
+    if (k === 'svaedi' && p?.areaAuto) return 'auto';
+    return 'missing';
+  };
+  const autoText = (r: Record<string, string | number>, k: string) => k === 'greinar' ? profs.get(Number(r.id))?.sports : profs.get(Number(r.id))?.area;
+  const flagged = rows.filter((r) => CLUB_GAPS.some(([k]) => state(r, k)));
   return <>
-    <p class="muted">Upplýsingar sem birtast á félagssíðum á vefnum og vantar hjá sumum félögum. Formenn félaga geta fyllt þær inn sjálfir undir „Uppfæra upplýsingar um félagið“; starfsmenn HSK í <a href="/stjorn/felog">Aðildarfélögum</a>. Þar sem íþróttagreinar vantar sýnir vefurinn greinarnar sem félagið hefur keppt í samkvæmt úrslitum.</p>
-    <div class="kpi-row">{CLUB_GAPS.map(([k, label]) => <div class="kpi"><span>{label} vantar</span><strong>{rows.filter((r) => r[k]).length}</strong><small>af {rows.length} félögum</small></div>)}</div>
-    {missing.length === 0 ? <p class="muted">Allar upplýsingar eru skráðar hjá öllum félögum.</p> : (
+    <p class="muted">Upplýsingar sem birtast á félagssíðum á vefnum og vantar hjá sumum félögum. Formenn félaga geta fyllt þær inn sjálfir undir „Uppfæra upplýsingar um félagið“; starfsmenn HSK í <a href="/stjorn/felog">Aðildarfélögum</a>.
+      Þar sem íþróttagreinar eða sveitarfélag vantar fyllir vefurinn í sjálfkrafa: greinar úr úrslitum og sveitarfélag úr heiti félagsins eða heimilisföngum stjórnar. Það er merkt <strong>sjálfvirkt</strong> hér að neðan og er forvalið á síðu félagsins í vefumsjón; þegar félagið er vistað telst það staðfest.</p>
+    <div class="kpi-row">{CLUB_GAPS.map(([k, label]) => {
+      const miss = rows.filter((r) => state(r, k) === 'missing').length, auto = rows.filter((r) => state(r, k) === 'auto').length;
+      return <div class="kpi"><span>{label} vantar</span><strong>{miss}</strong><small>af {rows.length} félögum{auto > 0 && ` · ${auto} sjálfvirkt`}</small></div>;
+    })}</div>
+    {flagged.length === 0 ? <p class="muted">Allar upplýsingar eru skráðar hjá öllum félögum.</p> : (
       <table class="tbl" data-no-sort>
-        <thead><tr><th>Félag</th><th>Vantar</th><th></th></tr></thead>
-        <tbody>{missing.map((r) => (
+        <thead><tr><th>Félag</th><th>Vantar eða óstaðfest</th><th></th></tr></thead>
+        <tbody>{flagged.map((r) => (
           <tr><td><a href={`/felag/${r.slug}`}>{r.name}</a></td>
-            <td data-label="Vantar">{CLUB_GAPS.filter(([k]) => r[k]).map(([, label]) => <span class="pill off">{label}</span>)}</td>
+            <td data-label="Vantar">{CLUB_GAPS.filter(([k]) => state(r, k)).map(([k, label]) => state(r, k) === 'auto'
+              ? <><span class="pill pending" title={`Birtist á vefnum: ${autoText(r, k)}`}>{label}: sjálfvirkt</span>{' '}</>
+              : <><span class="pill off">{label}</span>{' '}</>)}</td>
             <td><a class="btn small ghost" href={`/stjorn/felog/${r.id}`}>Breyta</a></td></tr>
         ))}</tbody>
       </table>
