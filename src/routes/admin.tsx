@@ -16,7 +16,6 @@ import { catalogueRows } from '../record-rows';
 import { AGE_GROUPS, canonicalEvent, currentRecords, EVENT_GROUP_ORDER, eventGroup, groupLabel, isSwimEvent, SWIM_CATEGORY } from '../record-catalogue';
 import { RECORD_CATEGORIES } from '../content-types';
 import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
-import { clubProfile, pickable } from '../club-profile';
 import { RecordCatalogue } from '../views/record-catalogue';
 import { DEFAULT_TILES, samskiptiAccess, samskiptiOwner, motAccess } from '../lib';
 import { contentTypes, getType, STATUS_LABELS, type ContentType, type Field } from '../content-types';
@@ -3770,11 +3769,6 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
   const readyFile = recordKey && await c.env.MEDIA.head(recordKey) ? recordSource : undefined;
   // Fyrri stjórnar- og nefndarmenn (hlutverk sem urðu óvirk þegar stjórnin eða nefndin var vistuð)
   const boardCol = t.key === 'felog' ? 'club_id' : t.key === 'nefndir' ? 'committee_id' : '';
-  // Félag án skráðra íþróttagreina eða sveitarfélags: vefurinn sýnir sjálfvirk gildi (club-profile.ts); þau eru forvalin hér til staðfestingar
-  const prof = t.table === 'clubs' && row?.id ? await clubProfile(c.env.DB, row as unknown as Parameters<typeof clubProfile>[1]) : null;
-  const autoPick: Record<string, { value: string[]; help: string }> = {};
-  if (prof && pickable.sports(prof).length) autoPick.sports = { value: pickable.sports(prof), help: 'Engin grein hefur verið skráð. Forvalið úr úrslitum: þessar greinar birtast nú á vefnum sem „Keppir í“. Bættu við eða taktu út og vistaðu; þá birtast þær sem íþróttagreinar félagsins.' };
-  if (prof && pickable.area(prof).length) autoPick.area = { value: pickable.area(prof), help: 'Ekkert sveitarfélag hefur verið skráð. Forvalið út frá heiti félagsins eða heimilisföngum stjórnar, og birtist nú á vefnum. Leiðréttu ef þarf og vistaðu til að staðfesta.' };
   const formerBoard = boardCol && row?.id && isStaff(user) ? await all<PersonRole & { name: string }>(c.env.DB,
     `SELECT ${ROLE_COLS.split(', ').map((x) => 'r.' + x).join(', ')}, p.name FROM person_roles r JOIN persons p ON p.id = r.person_id
      WHERE r.${boardCol} = ? AND r.current = 0 AND r.ended_at IS NOT NULL ORDER BY r.ended_at DESC LIMIT 50`, row.id) : [];
@@ -3819,9 +3813,7 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               const head = pending; pending = null;
               return <>
                 {head && <div class="form-section" id={`hluti-${f.name}`}><h2>{head.title}</h2>{head.help && <p class="help">{head.help}</p>}</div>}
-                <FieldInput {...(autoPick[f.name]
-                  ? { f: { ...f, help: autoPick[f.name].help }, value: autoPick[f.name].value.join(', ') }
-                  : { f, ...clubValue(f, row) })} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string; group?: string }[]>)[f.suggest] : opts[f.type as 'club' | 'clubname' | 'event' | 'album']} />
+                <FieldInput f={f} {...clubValue(f, row)} options={f.type === 'suggest' && f.suggest ? (opts as Record<string, { id: number; label: string; group?: string }[]>)[f.suggest] : opts[f.type as 'club' | 'clubname' | 'event' | 'album']} />
                 {/* Tengiliður af gamla vefnum: aðeins til samanburðar við stjórnina, birtist ekki á vefnum */}
                 {t.table === 'clubs' && f.type === 'board' && isStaff(user) && row?.contact_name && (
                   <div class="field wide"><span class="field-label">Tengiliður af gamla vefnum</span><p class="muted">{String(row.contact_name)}</p><small class="help">Til samanburðar við stjórnina hér fyrir ofan. Birtist ekki á vefnum og er ekki uppfærður lengur.</small></div>

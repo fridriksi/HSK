@@ -54,16 +54,6 @@ export async function clubResultSports(db: D1Database, clubId: number): Promise<
      WHERE (e.club_id = ? OR e.opp_club_id = ?) AND r.sport <> '' GROUP BY r.sport ORDER BY n DESC`, clubId, clubId);
 }
 
-/** Íþróttagreinar allra félaga úr úrslitum (fyrir félagalistann), algengustu fyrst */
-export async function allClubResultSports(db: D1Database): Promise<Map<number, string[]>> {
-  const rows = await all<{ club_id: number; sport: string; n: number }>(db,
-    `SELECT e.club_id, r.sport, count(*) AS n FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published'
-     WHERE e.club_id IS NOT NULL AND r.sport <> '' GROUP BY e.club_id, r.sport ORDER BY e.club_id, n DESC`);
-  const out = new Map<number, string[]>();
-  for (const r of rows) out.set(r.club_id, [...(out.get(r.club_id) ?? []), r.sport]);
-  return out;
-}
-
 /** Verðlaunasæti úr fleiri mótum: í mesta lagi `perMeet` úr hverju móti, `limit` alls */
 export function spreadPodium<T extends { result_id: number }>(rows: T[], limit = 8, perMeet = 2): T[] {
   const used = new Map<number, number>();
