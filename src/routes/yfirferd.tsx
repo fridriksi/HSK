@@ -39,8 +39,39 @@ const unlinkedCount = async (db: D1Database) =>
 
 const TABS: [string, string][] = [
   ['misraemi', 'Misræmi í gögnum'], ['tviskraning', 'Mögulegar tvískráningar'], ['leidrettingar', 'Leiðréttingar'],
-  ['tengingar', 'Óvissar tengingar'], ['hreinsun', 'Hreinsun prufugagna'],
+  ['tengingar', 'Óvissar tengingar'], ['felog', 'Upplýsingar félaga'], ['hreinsun', 'Hreinsun prufugagna'],
 ];
+
+// Upplýsingar sem félagssíðan sýnir og vantar oft: [lykill, heiti, SQL-skilyrði um að það vanti]
+const CLUB_GAPS: [string, string, string][] = [
+  ['lysing', 'Lýsing', "trim(coalesce(description, '')) = ''"],
+  ['greinar', 'Íþróttagreinar', "trim(coalesce(sports, '')) = ''"],
+  ['svaedi', 'Sveitarfélag', "trim(coalesce(area, '')) = ''"],
+  ['netfang', 'Netfang', "trim(coalesce(email, '')) = ''"],
+  ['vefur', 'Vefur eða Facebook', "trim(coalesce(website, '')) = '' AND trim(coalesce(facebook, '')) = ''"],
+  ['merki', 'Merki', "trim(coalesce(logo, '')) = ''"],
+];
+
+/** Félög þar sem upplýsingar vantar á félagssíðuna; hver reitur sem vantar er merktur */
+async function felogView(db: D1Database): Promise<Child> {
+  const rows = await all<Record<string, string | number>>(db,
+    `SELECT id, name, slug, ${CLUB_GAPS.map(([k, , w]) => `(${w}) AS ${k}`).join(', ')} FROM clubs ORDER BY name COLLATE NOCASE`);
+  const missing = rows.filter((r) => CLUB_GAPS.some(([k]) => r[k]));
+  return <>
+    <p class="muted">Upplýsingar sem birtast á félagssíðum á vefnum og vantar hjá sumum félögum. Formenn félaga geta fyllt þær inn sjálfir undir „Uppfæra upplýsingar um félagið“; starfsmenn HSK í <a href="/stjorn/felog">Aðildarfélögum</a>. Þar sem íþróttagreinar vantar sýnir vefurinn greinarnar sem félagið hefur keppt í samkvæmt úrslitum.</p>
+    <div class="kpi-row">{CLUB_GAPS.map(([k, label]) => <div class="kpi"><span>{label} vantar</span><strong>{rows.filter((r) => r[k]).length}</strong><small>af {rows.length} félögum</small></div>)}</div>
+    {missing.length === 0 ? <p class="muted">Allar upplýsingar eru skráðar hjá öllum félögum.</p> : (
+      <table class="tbl" data-no-sort>
+        <thead><tr><th>Félag</th><th>Vantar</th><th></th></tr></thead>
+        <tbody>{missing.map((r) => (
+          <tr><td><a href={`/felag/${r.slug}`}>{r.name}</a></td>
+            <td data-label="Vantar">{CLUB_GAPS.filter(([k]) => r[k]).map(([, label]) => <span class="pill off">{label}</span>)}</td>
+            <td><a class="btn small ghost" href={`/stjorn/felog/${r.id}`}>Breyta</a></td></tr>
+        ))}</tbody>
+      </table>
+    )}
+  </>;
+}
 
 const FILTERS: [string, string][] = [['', 'Óafgreitt'], ['opid', 'Opið'], ['leidretta', 'Þarf að leiðrétta'], ['stadfest', 'Staðfest'], ['lokid', 'Lokið'], ['allt', 'Allt']];
 
@@ -60,6 +91,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
       misraemi: (await one<{ n: number }>(db, `SELECT count(*) AS n FROM misraemi WHERE ${OPEN}`))?.n ?? 0,
       leidrettingar: (await one<{ n: number }>(db, 'SELECT count(*) AS n FROM athlete_overrides'))?.n ?? 0,
       tengingar: await unlinkedCount(db),
+      felog: (await one<{ n: number }>(db, `SELECT count(*) AS n FROM clubs WHERE ${CLUB_GAPS.map(([, , w]) => w).join(' OR ')}`))?.n ?? 0,
     };
     const nav = (
       <nav class="subtabs">{tabs.map(([k, label]) => (
@@ -72,6 +104,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
       <p class="muted">Leiðréttingar sem hafa verið gerðar á keppandasíðum (sameiningar, falin nöfn, rétt félag). Til yfirlits; þeim er breytt á síðu hvers keppanda.</p>
       {await views.fixes(db)}</>;
     else if (tab === 'tengingar') body = await tengingarView(c);
+    else if (tab === 'felog') body = await felogView(db);
     else if (tab === 'hreinsun') body = await hreinsunView(c, views.mediaUses);
     else body = await misraemiView(c);
     return page(c, 'Yfirferð gagna', 'yfirferd', (

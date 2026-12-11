@@ -713,6 +713,12 @@ dd.contact-lines { margin-top: 2px; }
 .podium-list { list-style: none; padding: 0; margin: 12px 0 16px; }
 .podium-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .podium-list small { grid-column: 2; color: var(--muted); }
+.club-athletes, .club-records { margin-top: 32px; }
+.athlete-chips { list-style: none; padding: 0; margin: 12px 0 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.athlete-chips li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: var(--fs-small); }
+.athlete-chips a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.athlete-chips a:hover, .athlete-chips a:focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.athlete-chips small { color: var(--muted); margin-left: 4px; }
 .grant + .grant-awards { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
 
 /* Töflur í efni úr gamla vefnum fá eigið skrunsvæði í síma. Gagnatöflur (.tbl) eru í tables.css. */

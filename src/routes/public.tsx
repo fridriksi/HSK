@@ -25,6 +25,7 @@ function withRecordLink(html: string) {
 }
 import { athleteParts, fold, linkNames, nameKey } from '../result-entries';
 import { HIDDEN_KEYS, getOverride, hiddenKeys, mergedFrom } from '../athletes';
+import { allClubResultSports, clubAthleteCount, clubAthletes, clubRecords, clubResultSports, spreadPodium } from '../club-stats';
 import { type GrantField, type GrantRound, grantForm, openRounds, saveGrant } from '../grant';
 import { GrantAwards, grantPageIntro, type ExtraAward } from '../views/grant-awards';
 import { asset } from '../static';
@@ -777,12 +778,72 @@ app.get('/mot/keppendur/:key', async (c) => {
   ), { description: meets ? `Úrslit ${name} á mótum HSK: ${meets} mót${sports.length ? ' í ' + sports.join(', ') : ''}.` : `HSK met ${name}: ${records.length} met.` });
 });
 
+/** HSK met í töflu; nöfn keppenda tengjast keppandasíðum */
+const RecordTable = ({ rows }: { rows: RecordResult[] }) => (
+  <div class="table-scroll"><table class="tbl" data-no-sort>
+    <thead><tr><th>Grein</th><th>Árangur</th><th>Keppandi</th><th>Flokkur</th><th>Dagsetning</th></tr></thead>
+    <tbody>{rows.map((r) => (
+      <tr><td>{r.event}</td><td data-label="Árangur"><strong>{r.result}</strong></td>
+        <td data-label="Keppandi">{athleteParts(r.athlete).map((p) => typeof p === 'string' ? p : <a href={`/mot/keppendur/${p.key}`}>{p.name}</a>)}</td>
+        <td data-label="Flokkur">{[...r.categories, ...r.groups].join(', ')}</td><td data-label="Dagsetning">{r.date}</td></tr>
+    ))}</tbody>
+  </table></div>
+);
+
+type ClubHead = { id: number; name: string; slug: string; logo: string };
+const clubBySlug = (c: Context<AppEnv>) => one<ClubHead>(c.env.DB, 'SELECT id, name, slug, logo FROM clubs WHERE slug = ?', c.req.param('slug'));
+
+app.get('/felag/:slug/keppendur', async (c) => {
+  const f = await clubBySlug(c);
+  if (!f) return notFound(c);
+  const rows = await clubAthletes(c.env.DB, f.id);
+  return render(c, `Keppendur – ${f.name}`, (
+    <>
+      <PageHead title={`Keppendur: ${f.name}`} crumbs={[{ title: 'Aðildarfélög', path: '/adildarfelog' }, { title: f.name, path: `/felag/${f.slug}` }]}
+        lead={`${fmtNum(rows.length)} ${rows.length % 10 === 1 && rows.length % 100 !== 11 ? 'keppandi' : 'keppendur'} sem hafa keppt fyrir félagið á mótum HSK, flest mót fyrst.`} />
+      <div class="wrap block">
+        {rows.length === 0 ? <p class="muted">Engir keppendur fundust fyrir félagið.</p> : <>
+          <div class="filter-row" role="search" aria-label="Leita að keppanda">
+            <FilterField id="kepp-leit" label="Leit"><input id="kepp-leit" type="search" placeholder="Nafn keppanda" data-filter=".club-athlete-table tbody tr" data-empty="#kepp-tomt" /></FilterField>
+          </div>
+          <p id="kepp-tomt" class="filter-empty" hidden>Enginn keppandi fannst.</p>
+          <div class="table-scroll"><table class="tbl club-athlete-table">
+            <thead><tr><th>Nafn</th><th class="num">Mót</th><th class="num">1. sæti</th><th>Greinar</th><th>Ár</th></tr></thead>
+            <tbody>{rows.map((a) => (
+              <tr data-text={a.name.toLowerCase()}><td><a href={`/mot/keppendur/${a.key}`}>{a.name}</a></td><td class="num" data-label="Mót">{a.meets}</td>
+                <td class="num" data-label="1. sæti">{a.gold || ''}</td><td data-label="Greinar">{(a.sports ?? '').split(',').join(', ')}</td>
+                <td data-label="Ár">{a.first.slice(0, 4) === a.last.slice(0, 4) ? a.first.slice(0, 4) : `${a.first.slice(0, 4)}–${a.last.slice(0, 4)}`}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </>}
+        <p class="help-line">Keppendur eru lesnir úr úrslitum mótanna. Keppandi sem hefur keppt fyrir fleiri en eitt félag birtist hjá þeim öllum.</p>
+      </div>
+    </>
+  ), { description: `Keppendur ${f.name} á mótum HSK.`, image: f.logo ? new URL(f.logo, c.req.url).href : undefined });
+});
+
+app.get('/felag/:slug/met', async (c) => {
+  const f = await clubBySlug(c);
+  if (!f) return notFound(c);
+  const rows = await clubRecords(c.env, f.id);
+  return render(c, `HSK met – ${f.name}`, (
+    <>
+      <PageHead title={`HSK met: ${f.name}`} crumbs={[{ title: 'Aðildarfélög', path: '/adildarfelog' }, { title: f.name, path: `/felag/${f.slug}` }]}
+        lead={`${fmtNum(rows.length)} HSK met sem keppendur félagsins eiga, nýjustu fyrst.`} />
+      <div class="wrap block">
+        {rows.length === 0 ? <p class="muted">Keppendur félagsins eiga engin HSK met.</p> : <RecordTable rows={rows} />}
+        <p class="help-line">Met eru tengd félagi í gegnum keppandann: keppandi sem hefur keppt fyrir félagið á mótum HSK. <a href="/mot/hsk-met">Öll HSK met</a></p>
+      </div>
+    </>
+  ), { description: `HSK met sem keppendur ${f.name} eiga.`, image: f.logo ? new URL(f.logo, c.req.url).href : undefined });
+});
+
 app.get('/felag/:slug/urslit', async (c) => {
   const f = await one<{ id: number; name: string; slug: string; logo: string }>(c.env.DB, 'SELECT id, name, slug, logo FROM clubs WHERE slug = ?', c.req.param('slug'));
   if (!f) return notFound(c);
   const sport = c.req.query('grein') || '';
   const rows = await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE (e.club_id = ? OR e.opp_club_id = ?)${sport ? ' AND r.sport = ?' : ''} ORDER BY r.date DESC, e.result_id, e.sort LIMIT 1500`, ...(sport ? [f.id, f.id, sport] : [f.id, f.id]));
-  const sports = await all<{ sport: string; n: number }>(c.env.DB, "SELECT r.sport, count(*) AS n FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' WHERE (e.club_id = ? OR e.opp_club_id = ?) AND r.sport <> '' GROUP BY r.sport ORDER BY n DESC", f.id, f.id);
+  const sports = await clubResultSports(c.env.DB, f.id);
   const hidden = await hiddenKeys(c.env.DB);
   const byResult = new Map<number, EntryRow[]>();
   for (const r of rows) byResult.set(r.result_id, [...(byResult.get(r.result_id) ?? []), r]);
@@ -869,8 +930,13 @@ app.get('/felag/:slug', async (c) => {
   const news = await all<NewsRow>(c.env.DB, "SELECT slug, title, excerpt, body, image, published_at, kind, author FROM news WHERE club_id = ? AND status = 'published' ORDER BY published_at DESC LIMIT 6", f.id);
   const events = await all<EventRow>(c.env.DB, "SELECT id, kind, title, starts_at, ends_at, location, sport, image FROM events WHERE club_id = ? AND status = 'published' AND starts_at >= date('now') ORDER BY starts_at LIMIT 6", f.id);
   const hidden = await hiddenKeys(c.env.DB);
-  const podium = await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE e.club_id = ? AND e.place BETWEEN 1 AND 3 AND e.kind <> 'match' ORDER BY r.date DESC, e.result_id, e.place LIMIT 8`, f.id);
+  // Nýjustu verðlaunasætin, í mesta lagi tvö úr hverju móti svo fleiri mót sjáist
+  const podium = spreadPodium(await all<EntryRow>(c.env.DB, `${ENTRY_SQL} WHERE e.club_id = ? AND e.place BETWEEN 1 AND 3 AND e.kind <> 'match' ORDER BY r.date DESC, e.result_id, e.place LIMIT 200`, f.id), 8, 2);
   const tally = await one<{ n: number; gold: number; meets: number }>(c.env.DB, "SELECT count(*) AS n, sum(e.place = 1) AS gold, count(DISTINCT e.result_id) AS meets FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' WHERE e.club_id = ? OR e.opp_club_id = ?", f.id, f.id);
+  const [athletes, athleteN, records, resultSports] = await Promise.all([
+    clubAthletes(c.env.DB, f.id, 10), clubAthleteCount(c.env.DB, f.id), clubRecords(c.env, f.id), f.sports ? Promise.resolve([]) : clubResultSports(c.env.DB, f.id),
+  ]);
+  const short = f.name.replace(/^(Ungmennafélag(ið)?|Íþróttafélag(ið)?)\s+/, '');
   return render(c, f.name, (
     <article class="article">
       <PageHead title={f.name} crumbs={[{ title: 'Aðildarfélög', path: '/adildarfelog' }]} kicker="Aðildarfélag" />
@@ -878,7 +944,9 @@ app.get('/felag/:slug', async (c) => {
         <aside class="club-card">
           {f.logo && <img src={f.logo} alt={'Merki ' + f.name} />}
           <dl class="facts-list">
-            {f.sports && <div><dt>Íþróttagreinar</dt><dd>{f.sports}</dd></div>}
+            {f.sports
+              ? <div><dt>Íþróttagreinar</dt><dd>{f.sports}</dd></div>
+              : resultSports.length > 0 && <div><dt>Keppir í</dt><dd>{resultSports.slice(0, 6).map((s) => s.sport).join(', ')}</dd></div>}
             {f.area && <div><dt>Sveitarfélag</dt><dd>{f.area}</dd></div>}
             {f.email && <div><dt>Netfang</dt><dd><Email value={f.email} plain /></dd></div>}
             {f.phone && <div><dt>Sími</dt><dd class="contact-lines"><Phone value={f.phone} plain /></dd></div>}
@@ -903,12 +971,28 @@ app.get('/felag/:slug', async (c) => {
           {(tally?.n ?? 0) > 0 && (
             <section class="club-results" aria-labelledby="urslit-h">
               <h2 id="urslit-h">Árangur á mótum HSK</h2>
-              <p>{f.name.replace(/^(Ungmennafélag(ið)?|Íþróttafélag(ið)?)\s+/, '')} kemur fyrir í úrslitum <strong>{tally!.meets}</strong> móta, þar af <strong>{tally!.gold ?? 0}</strong> sinnum í 1. sæti.</p>
+              <p>{short} kemur fyrir í úrslitum <strong>{fmtNum(tally!.meets)}</strong> {tally!.meets % 10 === 1 && tally!.meets % 100 !== 11 ? 'móts' : 'móta'}{(tally!.gold ?? 0) > 0 && <>. Keppendur félagsins hafa <strong>{fmtNum(tally!.gold)}</strong> sinnum lent í 1. sæti</>}.</p>
               {podium.length > 0 && <ul class="podium-list">{podium.map((r) => (
                 <li><Place p={r.place} /> <span>{r.kind === 'person' && !hidden.has(r.name_key) ? <a href={`/mot/keppendur/${r.name_key}`}>{r.name}</a> : r.name}{r.heading && <> · {r.heading}</>}{r.perf && <> · {r.perf}</>}</span>
                   <small><a href={`/urslit/${r.result_id}`}>{r.title}</a></small></li>
               ))}</ul>}
               <p><a class="btn ghost" href={`/felag/${c.req.param('slug')}/urslit`}>Öll úrslit félagsins</a></p>
+            </section>
+          )}
+          {athletes.length > 0 && (
+            <section class="club-athletes" aria-labelledby="keppendur-h">
+              <h2 id="keppendur-h">Keppendur</h2>
+              <p>{fmtNum(athleteN)} {athleteN % 10 === 1 && athleteN % 100 !== 11 ? 'keppandi' : 'keppendur'} {athleteN % 10 === 1 && athleteN % 100 !== 11 ? 'hefur' : 'hafa'} keppt fyrir {short} á mótum HSK. Þessir hafa keppt á flestum mótum:</p>
+              <ul class="athlete-chips">{athletes.map((a) => <li><a href={`/mot/keppendur/${a.key}`}>{a.name}</a> <small>{a.meets} mót</small></li>)}</ul>
+              {athleteN > athletes.length && <p><a class="btn ghost" href={`/felag/${c.req.param('slug')}/keppendur`}>Allir keppendur félagsins</a></p>}
+            </section>
+          )}
+          {records.length > 0 && (
+            <section class="club-records" aria-labelledby="met-h">
+              <h2 id="met-h">HSK met</h2>
+              <p>Keppendur félagsins eiga <strong>{fmtNum(records.length)}</strong> HSK met. Nýjustu metin:</p>
+              <RecordTable rows={records.slice(0, 6)} />
+              {records.length > 6 && <p><a class="btn ghost" href={`/felag/${c.req.param('slug')}/met`}>Öll met félagsins</a></p>}
             </section>
           )}
           {news.length > 0 && <><h2>Fréttir frá félaginu</h2><div class="news-grid">{news.map((n) => <NewsCard n={n} />)}</div></>}
@@ -1528,7 +1612,10 @@ app.get('/*', async (c) => {
       break;
     }
     case 'clubs': {
-      const rows = await all<{ slug: string; name: string; logo: string; sports: string; area: string }>(c.env.DB, 'SELECT slug, name, logo, sports, area FROM clubs ORDER BY name');
+      const rows0 = await all<{ id: number; slug: string; name: string; logo: string; sports: string; area: string }>(c.env.DB, 'SELECT id, slug, name, logo, sports, area FROM clubs ORDER BY name');
+      // Félög án skráðra íþróttagreina fá greinarnar sem þau hafa keppt í samkvæmt úrslitum
+      const fromResults = rows0.some((f) => !f.sports) ? await allClubResultSports(c.env.DB) : new Map<number, string[]>();
+      const rows = rows0.map((f) => ({ ...f, sports: f.sports || (fromResults.get(f.id) ?? []).slice(0, 4).join(', ') }));
       moduleView = (
         <>
           <div class="filter-row" role="search" aria-label="Leita að félagi">
