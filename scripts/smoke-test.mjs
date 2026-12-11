@@ -47,9 +47,13 @@ async function newPage() {
   });
   return ctx.newPage();
 }
+// Prufuþing sem prófið stofnar; þeim sem standa eftir er eytt í lokin, líka þegar próf fellur
+const testThings = new Set();
+let adminPage = null;
 try {
   // 1. Stjórnandi
   const admin = await newPage();
+  adminPage = admin;
   admin.on('dialog', (d) => d.accept());
   ok(await login(admin, 'stjornandi@hsk.is'), 'Stjórnandi skráir sig inn með „Gleymt lykilorð?“ tengli');
   {
@@ -351,11 +355,14 @@ try {
   await admin.fill('[data-doc-rows] .doc-row input[name=doc_title]', 'Dagskrá héraðsþings');
   await admin.click('button:has-text("Vista")');
   await admin.waitForURL(/m=vistad/);
+  const thing1 = admin.url().match(/heradsthing\/(\d+)/)?.[1];
+  if (thing1) testThings.add(thing1);
   const thingHtml = await (await fetch(`${BASE}/um-hsk/heradsthing`)).text();
   const firstThing = thingHtml.split('class="merged"')[1]?.split('</section>')[0] ?? '';
   ok(firstThing.includes(`Héraðsþing prufa ${stamp}`) && firstThing.includes('Dagskrá héraðsþings'), 'Nýtt héraðsþing með þinggögnum birtist efst');
   await admin.click('button:has-text("Eyða þingi")');
   await admin.waitForURL(/m=eytt/);
+  testThings.delete(thing1);
 
   // 3g. Íþróttagreinar félags: hakað við margar greinar í fellilista
   await admin.goto(`${BASE}/stjorn/felog/1`);
@@ -1005,6 +1012,7 @@ try {
   await admin.fill('#date', '2027-03-18');
   await Promise.all([admin.waitForURL(/heradsthing\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
   const thingId = admin.url().match(/heradsthing\/(\d+)/)[1];
+  testThings.add(thingId);
   await club.goto(`${BASE}/stjorn/felog/${clubId}/thing`);
   const delRows = await club.locator('input[name=main_name]').count();
   await club.locator('input[name=main_name]').nth(0).fill(`Fulltrúi Eitt ${stamp}`);
@@ -1093,6 +1101,7 @@ try {
   ok(noConfirm.status() === 302 && (noConfirm.headers().location ?? '').includes('villa='), 'Hreinsun án staðfestingar er hafnað');
   await admin.goto(`${BASE}/stjorn/heradsthing/${thingId}`);
   await Promise.all([admin.waitForURL(/m=eytt/), admin.click('form.danger-zone button')]);
+  testThings.delete(thingId);
 
   // 9. Stjórnandi samþykkir
   await admin.goto(`${BASE}/stjorn`);
@@ -1109,6 +1118,10 @@ try {
   console.error(e);
   failures++;
 } finally {
+  for (const id of testThings) {
+    const r = await adminPage?.request.post(`${BASE}/stjorn/heradsthing/${id}/eyda`, { maxRedirects: 0 }).catch(() => null);
+    console.log(r && r.status() < 400 ? `Prufuþingi ${id} eytt` : `Gat ekki eytt prufuþingi ${id}`);
+  }
   await browser.close();
 }
 console.log(failures ? `\n${failures} próf mistókust` : '\nÖll próf stóðust');
