@@ -1879,8 +1879,8 @@ async function keppandiPage(c: Context<AppEnv, '/keppendur/:key'>) {
   const db = c.env.DB;
   const key = c.req.param('key');
   const over = await getOverride(db, key);
-  const entries = await all<{ result_id: number; title: string; date: string; heading: string; place: number | null; perf: string; club: string; name: string; status: string }>(db,
-    `SELECT e.result_id, r.title, r.date, r.status, e.heading, e.place, e.perf, e.club, e.name FROM result_entries e JOIN results r ON r.id = e.result_id
+  const entries = await all<{ result_id: number; title: string; date: string; heading: string; place: number | null; perf: string; club: string; club_id: number | null; name: string; status: string }>(db,
+    `SELECT e.result_id, r.title, r.date, r.status, e.heading, e.place, e.perf, e.club, e.club_id, e.name FROM result_entries e JOIN results r ON r.id = e.result_id
      WHERE e.name_key = ? AND e.kind = 'person' ORDER BY r.date DESC, e.result_id, e.sort`, key);
   const merged = await mergedFrom(db, key);
   const records = (await catalogueRows(c.env)).filter((r) => r.athlete && athleteParts(r.athlete).some((p) => typeof p !== 'string' && (p.key === key || merged.includes(p.key))));
@@ -1892,7 +1892,16 @@ async function keppandiPage(c: Context<AppEnv, '/keppendur/:key'>) {
   const variants = [...new Map(entries.map((e) => [e.name, entries.filter((x) => x.name === e.name).length])).entries()];
   const name = over?.display_name || entries[0]?.name || person?.name || (records.length ? (athleteParts(records[0].athlete!).find((p) => typeof p !== 'string' && p.key === key) as { name: string } | undefined)?.name : '') || key;
   const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
-  const readClubs = [...new Set(entries.map((e) => e.club).filter(Boolean))];
+  // Rithættir sem tengjast sama aðildarfélagi birtast sem eitt félag (opinbert heiti); ótengdir eins og þeir eru ritaðir
+  const clubName = new Map(clubs.map((cl) => [cl.id, cl.name]));
+  const clubSpellings = new Map<string, Set<string>>();
+  for (const e of entries) {
+    if (!e.club) continue;
+    const label = (e.club_id && clubName.get(e.club_id)) || e.club;
+    if (!clubSpellings.has(label)) clubSpellings.set(label, new Set());
+    clubSpellings.get(label)!.add(e.club);
+  }
+  const readClubs = [...clubSpellings.keys()];
   const mergedNames = await all<{ key: string; name: string | null }>(db,
     `SELECT o.name_key AS key, (SELECT max(name) FROM result_entries e WHERE e.name_key = ? AND e.kind = 'person' AND lower(e.name) <> lower(?)) AS name FROM athlete_overrides o WHERE o.merge_into = ?`, key, name, key);
   const msg = KEPP_MSG[c.req.query('m') ?? ''];
@@ -1915,7 +1924,10 @@ async function keppandiPage(c: Context<AppEnv, '/keppendur/:key'>) {
           <dl class="athlete-facts-admin">
             <div><dt>Mót</dt><dd>{meets}</dd></div>
             {records.length > 0 && <div><dt>HSK met</dt><dd>{records.length}</dd></div>}
-            <div><dt>Félag í úrslitum</dt><dd>{readClubs.join(', ') || '—'}</dd></div>
+            <div><dt>Félag í úrslitum</dt><dd>{readClubs.length ? readClubs.map((l, i) => {
+              const sp = [...clubSpellings.get(l)!].filter((s) => s !== l);
+              return <>{i > 0 && ', '}<span title={sp.length ? `Ritað í úrslitum: ${sp.join(', ')}` : undefined}>{l}</span></>;
+            }) : '—'}</dd></div>
             {variants.length > 1 && <div><dt>Nafnamyndir</dt><dd>{variants.map(([n, k]) => `${n} (${k})`).join(', ')}</dd></div>}
             <div><dt>Á vefnum</dt><dd>{over?.hidden ? <span class="pill off">Falinn</span> : <span class="pill published">Birtur</span>}</dd></div>
           </dl>
