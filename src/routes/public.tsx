@@ -284,6 +284,7 @@ function recordResult(event: string, result: string): string {
   if (!r || /[a-záðéíóúýþæö]/i.test(r)) return r;          // eining þegar í árangri
   if (/þraut/i.test(event)) return `${r} stig`;
   if (/kast|varp|stökk/i.test(event)) return `${r} m`;
+  if (/:\d\d:/.test(r)) return r;                                 // klst:mín:sek
   if (/hlaup|grind|ganga|sund|skrið|bak|bringa|flug|fjór|boð/i.test(event)) return r.includes(':') ? `${r} mín.` : `${r} sek.`;
   return r;
 }

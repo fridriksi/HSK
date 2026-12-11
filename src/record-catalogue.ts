@@ -183,6 +183,38 @@ export function compareRecords(a: RecordResult, b: RecordResult, field: RecordSo
   return delta * direction || ICELANDIC.compare(a.event, b.event) || ICELANDIC.compare(a.athlete, b.athlete);
 }
 
+/**
+ * Samræmt snið á árangri: tímar „m:ss,hh“ (og „h:mm:ss“ í lengstu hlaupum), stökk og köst „x,xx“.
+ * Í metaskránum er oft semíkomma eða punktur í stað tvípunkts („2;08,21“, „2.08,21“), komma í stað tvípunkts
+ * í götuhlaupum („38,20“) og semíkomma í stað kommu í stökkum („4;50“). Stig í þrautum („5.432“) haldast óbreytt.
+ */
+export function formatResult(event: string, result: string): string {
+  const r = result.trim();
+  if (!r || /þraut|stig/i.test(event) || /[a-zþæöáéíóúýð]{2,}/i.test(r.replace(/m$/i, ''))) return r;
+  if (/stökk|kast|varp/i.test(event)) {
+    // Stökk og köst: metrar með kommu
+    const m = /^(\d{1,2})\s*[;:.,]\s*(\d{1,2})\s*m?$/i.exec(r);
+    return m ? `${m[1]},${m[2]}` : r;
+  }
+  // Grein sem þekkist ekki: semíkomma milli talna í tíma („3;28,28“) verður tvípunktur
+  if (!/hlaup|grind|ganga|göngu|sund|skrið|bringu|bak|flug|fjór|skokk|maraþon|laugaveg|míl|hindrun|km/i.test(event)) {
+    return /^\d{1,2};\d{2}(,\d{1,2})?$/.test(r) ? r.replace(';', ':') : r;
+  }
+  // Langhlaup þar sem fremsta talan er klukkustundir: „1;25,14“ = 1:25:14
+  const hours = /maraþon|laugaveg|100 km|10 míl/i.test(event);
+  let t = r.replace(/\s+/g, '').replace(/[;:][,.]/, ':');
+  const hms = /^(\d{1,2})[;:.](\d{2})[,.:;](\d{2})$/.exec(t);
+  if (hours && hms && Number(hms[1]) < (/100 km/i.test(event) ? 24 : 10)) return `${Number(hms[1])}:${hms[2]}:${hms[3]}`;
+  // Götuhlaup og skokk skráð „38,20“: mínútur og sekúndur
+  const ms = /^(\d{1,2}),(\d{2})$/.exec(t);
+  if (ms && /götu|km|skokk|míl|maraþon|laugaveg/i.test(event) && !/[;:]/.test(t)) return `${ms[1]}:${ms[2]}`;
+  // Mínútur;sekúndur,hundraðshlutar: fyrsta skiltákn verður tvípunktur, það næsta komma
+  const m = /^(\d{1,3})[;:.](\d{2})(?:[,.;](\d{1,2}))?$/.exec(t);
+  if (m && (/[;.]/.test(t.slice(0, m[1].length + 1)) || m[3] !== undefined)) return `${m[1]}:${m[2]}${m[3] !== undefined ? ',' + m[3] : ''}`;
+  t = t.replace(/;/g, ':');
+  return t;
+}
+
 /** Lægri tala er betri í hlaupum, göngu, sundi og boðhlaupum; annars (stökk, köst, stig) er hærri betri */
 export function lowerIsBetter(event: string, result = '') {
   if (/þraut|þr\.|stig/i.test(event)) return false;

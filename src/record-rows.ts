@@ -3,7 +3,7 @@ import { groupLabel } from './record-catalogue';
 import { type Env, all } from './lib';
 import { RECORD_CATEGORIES } from './content-types';
 import { uploadedRecordKey, type RecordSheet } from './record-books';
-import { buildCatalogue, canonicalCatalogue, mergeCatalogue, type RecordResult } from './record-catalogue';
+import { buildCatalogue, canonicalCatalogue, formatResult, mergeCatalogue, type RecordResult } from './record-catalogue';
 import { archivedRecords } from './record-catalogue-data';
 import { HISTORY_MARK, looseKeys, parseHistory } from './record-history';
 
@@ -32,7 +32,12 @@ export async function catalogueRows(env: Env): Promise<RecordResult[]> {
   });
   const base = available.length ? mergeCatalogue([...buildCatalogue(available).rows, ...archivedRecords]) : archivedRecords;
   const history = await historyRows(env, base);
-  return canonicalCatalogue(added.length || history.length ? mergeCatalogue([...added, ...base, ...history]) : base);
+  const merged = canonicalCatalogue(added.length || history.length ? mergeCatalogue([...added, ...base, ...history]) : base);
+  // Samræmt snið á árangri (tímar m:ss,hh, stökk x,xx); sjá formatResult
+  return merged.map((r) => {
+    const result = formatResult(r.event, r.result);
+    return result === r.result ? r : { ...r, result };
+  });
 }
 
 // Saga héraðsmeta (síða með töflum merktum „heradsmet“); lesin einu sinni á hverja útgáfu síðunnar
