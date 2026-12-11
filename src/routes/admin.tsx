@@ -1714,7 +1714,7 @@ app.get('/keppendur', async (c) => {
   if (state === 'faldir') where.push(`e.name_key IN ${HIDDEN_KEYS}`);
   if (state === 'leidrettir') where.push("e.name_key IN (SELECT name_key FROM athlete_overrides WHERE club_id IS NOT NULL OR display_name <> '' OR note <> '')");
   const having: string[] = []; const hargs: unknown[] = [];
-  if (clubId) { having.push('sum(e.club_id = ?) > 0'); hargs.push(clubId); }
+  if (clubId) { having.push('(sum(e.club_id = ?) > 0 OR e.name_key IN (SELECT name_key FROM athlete_overrides WHERE club_id = ?))'); hargs.push(clubId, clubId); }
   if (sport) { having.push('sum(r.sport = ?) > 0'); hargs.push(sport); }
   const base = `FROM result_entries e JOIN results r ON r.id = e.result_id LEFT JOIN clubs cl ON cl.id = e.club_id
     WHERE e.kind = 'person'${where.map((w) => ' AND ' + w).join('')} GROUP BY e.name_key${having.length ? ' HAVING ' + having.join(' AND ') : ''}`;
@@ -1724,7 +1724,7 @@ app.get('/keppendur', async (c) => {
   const pages = Math.max(1, Math.ceil(total / PER));
   const cur = Math.min(pageNo, pages);
   const rows = await all<AthleteSummary>(db,
-    `SELECT max(e.name) AS name, e.name_key AS key, count(*) AS n, count(DISTINCT e.result_id) AS meets, group_concat(DISTINCT cl.name) AS clubs, group_concat(DISTINCT r.sport) AS sports, max(r.date) AS last
+    `SELECT max(e.name) AS name, e.name_key AS key, count(*) AS n, count(DISTINCT e.result_id) AS meets, coalesce((SELECT oc.name FROM athlete_overrides o JOIN clubs oc ON oc.id = o.club_id WHERE o.name_key = e.name_key), group_concat(DISTINCT cl.name)) AS clubs, group_concat(DISTINCT r.sport) AS sports, max(r.date) AS last
      ${base} ORDER BY ${order} LIMIT ? OFFSET ?`, ...wargs, ...hargs, ...oargs, PER, (cur - 1) * PER);
   const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name COLLATE NOCASE');
   const sports = (await all<{ sport: string }>(db, "SELECT DISTINCT sport FROM results WHERE sport <> '' ORDER BY sport COLLATE NOCASE")).map((r) => r.sport);
@@ -2471,7 +2471,7 @@ app.get('/keppendur.json', async (c) => {
   if (key.length < 2) return c.json([]);
   const words = key.split('-').filter(Boolean);
   const rows = await all<{ name: string; key: string; clubs: string | null; sports: string | null; last: string }>(c.env.DB,
-    `SELECT max(e.name) AS name, e.name_key AS key, group_concat(DISTINCT cl.name) AS clubs, group_concat(DISTINCT r.sport) AS sports, max(r.date) AS last
+    `SELECT max(e.name) AS name, e.name_key AS key, coalesce((SELECT oc.name FROM athlete_overrides o JOIN clubs oc ON oc.id = o.club_id WHERE o.name_key = e.name_key), group_concat(DISTINCT cl.name)) AS clubs, group_concat(DISTINCT r.sport) AS sports, max(r.date) AS last
      FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' LEFT JOIN clubs cl ON cl.id = e.club_id
      WHERE e.kind = 'person' AND e.name_key LIKE ? ${c.req.query('allir') ? '' : `AND e.name_key NOT IN ${HIDDEN_KEYS}`} GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, count(*) DESC LIMIT 12`,
     `%${words.join('%')}%`, `${key}%`);

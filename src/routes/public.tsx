@@ -680,11 +680,11 @@ app.get('/mot/keppendur', async (c) => {
   const key = nameKey(q);
   const rows = q.length >= 2
     ? await all<{ name: string; name_key: string; n: number; first: string; last: string; sports: string; clubs: string }>(c.env.DB,
-      `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, group_concat(DISTINCT cl.name) AS clubs
+      `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, coalesce((SELECT oc.name FROM athlete_overrides o JOIN clubs oc ON oc.id = o.club_id WHERE o.name_key = e.name_key), group_concat(DISTINCT cl.name)) AS clubs
        FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' LEFT JOIN clubs cl ON cl.id = e.club_id
        WHERE e.kind = 'person' AND e.name_key LIKE ? AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key ORDER BY (e.name_key LIKE ?) DESC, n DESC LIMIT 60`, `%${key.replace(/-/g, '%')}%`, `${key}%`)
     : await all<{ name: string; name_key: string; n: number; first: string; last: string; sports: string; clubs: string }>(c.env.DB,
-      `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, group_concat(DISTINCT cl.name) AS clubs
+      `SELECT coalesce((SELECT nullif(o.display_name, '') FROM athlete_overrides o WHERE o.name_key = e.name_key), max(e.name)) AS name, e.name_key, count(*) AS n, min(r.date) AS first, max(r.date) AS last, group_concat(DISTINCT r.sport) AS sports, coalesce((SELECT oc.name FROM athlete_overrides o JOIN clubs oc ON oc.id = o.club_id WHERE o.name_key = e.name_key), group_concat(DISTINCT cl.name)) AS clubs
        FROM result_entries e JOIN results r ON r.id = e.result_id AND r.status = 'published' LEFT JOIN clubs cl ON cl.id = e.club_id
        WHERE e.kind = 'person' AND r.date >= date('now', '-1 year') AND e.name_key NOT IN ${HIDDEN_KEYS} GROUP BY e.name_key ORDER BY max(r.date) DESC, n DESC LIMIT 30`);
   const total = (await one<{ n: number }>(c.env.DB, `SELECT count(DISTINCT name_key) AS n FROM result_entries WHERE kind = 'person' AND name_key NOT IN ${HIDDEN_KEYS}`))?.n ?? 0;
