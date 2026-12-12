@@ -673,6 +673,35 @@
     camp.querySelector('[data-aud-csv]')?.addEventListener('click', async (e) => { e.preventDefault(); await save(); location.href = e.target.href; });
   }
 
+  // Athugasemdir: líma skjáskot inn (Ctrl+V / Cmd+V) og forskoða valdar myndir áður en sent er
+  document.querySelectorAll('form[data-ath-form]').forEach((form) => {
+    const input = form.querySelector('input[type=file]');
+    const list = form.querySelector('[data-ath-preview]');
+    if (!input || !list || typeof DataTransfer === 'undefined') return;
+    const show = () => {
+      list.replaceChildren(...[...input.files].map((f) => {
+        const li = document.createElement('li');
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(f); img.alt = '';
+        li.append(img, f.name);
+        return li;
+      }));
+      list.hidden = input.files.length === 0;
+    };
+    input.addEventListener('change', show);
+    document.addEventListener('paste', (e) => {
+      const imgs = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+      if (!imgs.length) return;
+      e.preventDefault();
+      const dt = new DataTransfer();
+      [...input.files].forEach((f) => dt.items.add(f));
+      const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+      imgs.forEach((f, i) => dt.items.add(new File([f], `skjaskot-${stamp}${imgs.length > 1 ? '-' + (i + 1) : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type })));
+      input.files = dt.files;
+      show();
+    });
+  });
+
   // Hnappar með data-confirm-btn biðja um staðfestingu áður en formið er sent (t.d. hafna umsókn)
   document.addEventListener('submit', (e) => {
     const msg = e.submitter?.dataset?.confirmBtn;

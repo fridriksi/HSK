@@ -6,6 +6,7 @@ import type { Child } from 'hono/jsx';
 import { type AppEnv, type User, all, one, run, getSetting, setSetting, dateLong } from '../lib';
 import { createNamedPerson, linkDelegatesByName, personLog, uncertainLinks } from '../persons';
 import { hreinsunView } from './hreinsun';
+import { athugasemdirView, openAthugasemdir, registerAthugasemdir } from './athugasemdir';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 type Views = {
@@ -30,7 +31,7 @@ const OPEN = "status IN ('opid', 'leidretta')";
 export async function yfirferdBadge(db: D1Database): Promise<number | null> {
   try {
     if ((await getSetting(db, 'yfirferd_falin', '0')) === '1') return null;
-    return (await one<{ n: number }>(db, `SELECT count(*) AS n FROM misraemi WHERE ${OPEN}`))?.n ?? 0;
+    return ((await one<{ n: number }>(db, `SELECT count(*) AS n FROM misraemi WHERE ${OPEN}`))?.n ?? 0) + await openAthugasemdir(db);
   } catch { return null; }
 }
 
@@ -38,7 +39,7 @@ const unlinkedCount = async (db: D1Database) =>
   (await one<{ n: number }>(db, "SELECT count(DISTINCT lower(trim(name)) || '|' || coalesce(club_id, '')) AS n FROM assembly_delegates WHERE person_id IS NULL AND trim(name) <> ''"))?.n ?? 0;
 
 const TABS: [string, string][] = [
-  ['misraemi', 'Misræmi í gögnum'], ['tviskraning', 'Mögulegar tvískráningar'], ['leidrettingar', 'Leiðréttingar'],
+  ['athugasemdir', 'Athugasemdir'], ['misraemi', 'Misræmi í gögnum'], ['tviskraning', 'Mögulegar tvískráningar'], ['leidrettingar', 'Leiðréttingar'],
   ['tengingar', 'Óvissar tengingar'], ['felog', 'Upplýsingar félaga'], ['hreinsun', 'Hreinsun prufugagna'],
 ];
 
@@ -80,16 +81,18 @@ const FILTERS: [string, string][] = [['', 'Óafgreitt'], ['opid', 'Opið'], ['le
 export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) {
   const deny = (c: Context<AppEnv>) => (isStaff(c.get('user')!) ? null : c.text('Þú hefur ekki aðgang að þessu.', 403));
   const who = (c: Context<AppEnv>) => { const u = c.get('user')!; return u.name || u.email; };
+  registerAthugasemdir(app);
 
   app.get('/yfirferd', async (c) => {
     const d = deny(c); if (d) return d;
     const db = c.env.DB;
     const admin = c.get('user')!.role === 'admin';
     const tabs = TABS.filter(([k]) => k !== 'hreinsun' || admin);
-    const flipi = c.req.query('flipi') || 'misraemi';
-    const tab = tabs.some(([k]) => k === flipi) ? flipi : 'misraemi';
+    const flipi = c.req.query('flipi') || 'athugasemdir';
+    const tab = tabs.some(([k]) => k === flipi) ? flipi : 'athugasemdir';
     const hidden = (await getSetting(db, 'yfirferd_falin', '0')) === '1';
     const counts: Record<string, number> = {
+      athugasemdir: await openAthugasemdir(db),
       misraemi: (await one<{ n: number }>(db, `SELECT count(*) AS n FROM misraemi WHERE ${OPEN}`))?.n ?? 0,
       leidrettingar: (await one<{ n: number }>(db, 'SELECT count(*) AS n FROM athlete_overrides'))?.n ?? 0,
       tengingar: await unlinkedCount(db),
@@ -107,6 +110,7 @@ export function registerYfirferd(app: Hono<AppEnv>, page: PageFn, views: Views) 
       {await views.fixes(db)}</>;
     else if (tab === 'tengingar') body = await tengingarView(c);
     else if (tab === 'felog') body = await felogView(db);
+    else if (tab === 'athugasemdir') body = await athugasemdirView(c);
     else if (tab === 'hreinsun') body = await hreinsunView(c, views.mediaUses);
     else body = await misraemiView(c);
     return page(c, 'Yfirferð gagna', 'yfirferd', (

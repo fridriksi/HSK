@@ -1038,7 +1038,28 @@ try {
   ok(sj2.some((p) => p.kind === 'person' && p.key === 'solveig-prufudottir'), 'Val á keppanda úr úrslitum býr til einstakling tengdan keppandasíðunni');
 
   // Yfirferð gagna: ein síða fyrir misræmi, tvískráningar, leiðréttingar, tengingar og hreinsun
+  // Athugasemdir (fyrsti flipinn): skrá með skjáskoti, mynd aðeins fyrir starfsmenn, merkja lagað, eyða
   await admin.goto(`${BASE}/stjorn/yfirferd`);
+  ok(await admin.locator('.subtabs a.on[href$="athugasemdir"]').count() === 1, 'Yfirferð gagna opnast á Athugasemdum');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await admin.fill('#ath-body', `Prufuathugasemd ${stamp}`);
+  await admin.setInputFiles('#ath-files', { name: 'skjaskot.png', mimeType: 'image/png', buffer: png });
+  await Promise.all([admin.waitForURL(/m=ath-skrad/), admin.click('button:has-text("Skrá athugasemd")')]);
+  const ath = admin.locator(`.ath-item:has-text("Prufuathugasemd ${stamp}")`);
+  const shot = await ath.locator('.ath-shots img').getAttribute('src');
+  ok(await ath.count() === 1 && /\d{4} kl\. \d\d:\d\d/.test(await ath.locator('h3').textContent()) && (await admin.request.get(BASE + shot)).status() === 200,
+    'Athugasemd skráð með dagsetningu, tíma og skjáskoti');
+  ok((await club.request.get(BASE + shot, { maxRedirects: 0 })).status() !== 200, 'Skjáskot athugasemda eru ekki opin öðrum en starfsmönnum');
+  await ath.locator('summary:has-text("Afgreiða")').click();
+  await ath.locator('input[name=status][value=lagad]').check();
+  await Promise.all([admin.waitForURL(/m=ath-vistad/), ath.locator('button:has-text("Vista")').click()]);
+  ok(await admin.locator(`.ath-item:has-text("Prufuathugasemd ${stamp}")`).count() === 0, 'Lagfærð athugasemd hverfur úr opnum');
+  await admin.goto(`${BASE}/stjorn/yfirferd?flipi=athugasemdir&stada=lagad`);
+  await ath.locator('summary:has-text("Afgreiða")').click();
+  await Promise.all([admin.waitForURL(/m=ath-eytt/), ath.locator('button:has-text("Eyða")').click()]);
+  ok((await admin.request.get(BASE + shot)).status() === 404, 'Eyðing athugasemdar eyðir skjáskotinu');
+
+  await admin.goto(`${BASE}/stjorn/yfirferd?flipi=misraemi`);
   ok(await admin.locator('.side a[href="/stjorn/yfirferd"]').count() === 1 && await admin.locator('.mis-item').count() > 0, 'Yfirferð gagna: í valmynd, misræmi úr skjalinu birtist');
   const mis = admin.locator('.mis-item').first();
   const misTitle = await mis.locator('h3').textContent();

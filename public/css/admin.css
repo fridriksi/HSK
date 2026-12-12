@@ -930,6 +930,18 @@ form.inline { display: inline; }
 .mis-status { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border: 0; padding: 0; margin: 0 0 .5rem; }
 .mis-status legend { font-weight: 600; font-size: var(--fs-label); margin-bottom: .25rem; }
 
+/* Athugasemdir í Yfirferð gagna: texti, skjáskot og forskoðun innlímdra mynda */
+.ath-item { margin: 12px 0; }
+.ath-item p { margin: 4px 0; }
+.ath-item .ath-body { white-space: pre-line; overflow-wrap: anywhere; }
+.ath-lagad, .ath-ekki { opacity: .8; }
+.ath-shots, .ath-preview { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 8px 0; }
+.ath-shots img, .ath-preview img { display: block; width: 160px; height: 110px; object-fit: cover; object-position: top left; border: 1px solid var(--line); border-radius: 4px; background: var(--tint); }
+.ath-preview li { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--muted); max-width: 160px; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .ath-shots img, .ath-preview img { width: 120px; height: 84px; }
+}
+
 /* Reitir í formum sem eru skrifaðir sem <label>Texti<input></label>: sama útlit og .field alls staðar
    (fyrirsögn fyrir ofan, fullbreiður reitur, sömu rammar). Nota þessa klasa á ný form í stað eigin stíla. */
 :is(.mot-new, .mot-settings, .mot-ev-settings, .mot-reg, .mot-add-events, .mot-inline, .mot-athlete-form, .mot-off-form, .mis-form, .kt-panel) label:not(.check) {

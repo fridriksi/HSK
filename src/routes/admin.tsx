@@ -549,7 +549,7 @@ app.get('/', async (c) => {
               {yf ? (
                 <li>
                   <span class="dash-big">{yf}</span>
-                  <div><strong>Yfirferð gagna</strong><small>Misræmi sem HSK þarf að staðfesta eða leiðrétta</small></div>
+                  <div><strong>Yfirferð gagna</strong><small>Opnar athugasemdir og misræmi sem HSK þarf að staðfesta eða leiðrétta</small></div>
                   <a class="dash-open" href="/stjorn/yfirferd">Opna<Icon name="arrowRight" /></a>
                 </li>
               ) : null}
@@ -1242,7 +1242,7 @@ app.get('/stillingar', async (c) => {
   return page(c, 'Forsíða og stillingar', 'stillingar', (
     <>
       <h1>Forsíða og stillingar</h1>
-      <p class="muted small"><a href="/stjorn/yfirferd">Yfirferð gagna fyrir opnun</a> (misræmi, tvískráningar, tengingar{c.get('user')?.role === 'admin' ? ' og hreinsun prufugagna' : ''})</p>
+      <p class="muted small"><a href="/stjorn/yfirferd">Yfirferð gagna fyrir opnun</a> (athugasemdir, misræmi, tvískráningar, tengingar{c.get('user')?.role === 'admin' ? ' og hreinsun prufugagna' : ''})</p>
       <form method="post" class="edit-form">
         <div class="form-grid">
           <div class="field wide"><h2 class="sub-h">Stóra myndin efst á forsíðu</h2><small class="help">Skildu fyrirsögn eftir tóma til að sýna nýjustu fréttina sjálfkrafa.</small></div>
