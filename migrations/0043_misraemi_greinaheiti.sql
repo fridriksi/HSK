@@ -1,0 +1,8 @@
+-- Greinaheiti í HSK metum sem ekki voru sameinuð sjálfkrafa vegna þess að HSK þarf að staðfesta hvað er rétt.
+-- Ritháttur og styttingar eru samræmd í canonicalEvent (src/record-catalogue.ts); þessi atriði eru utan þess.
+INSERT INTO misraemi (section, title, body, status, sort, updated_by) VALUES
+ ('HSK met', 'Grein skráð sem nafn: „Sigrún Sigurðardóttir“', 'Í metaskrá utanhúss 2013 (Konur) er grein skráð sem „Sigrún Sigurðardóttir“ með árangurinn 3;28,28 (??.5.2013). Í hvaða grein er metið (líklega hlaup, t.d. 1000 m)?', 'opid', 300, 'Greinaheiti'),
+ ('HSK met', 'Fimmtarþraut frá 2024: heiti vantar', 'Í metaskrá utanhúss 2026 (Piltar 15 ára) heitir greinin aðeins „Fimmtarþr frá 2024,“ (Magnús Tryggvi Birgisson, 3.044 stig, 23.08.2026). Hvaða greinar og áhöld eru í þrautinni, og á hún að vera sama grein og „Fimmtarþr. frá 2024 (80 gr, kr, langst, sp, 800)“ eða „… 100 gr. 84 cm, kringla 1 kg …“?', 'opid', 301, 'Greinaheiti'),
+ ('HSK met', 'Kúluvarp og sleggjukast (7,25 kg) hjá 13–15 ára piltum', 'Í metaskrá utanhúss 2026 eru met í „Kúluvarp (7,25 kg)“ (Piltar 13 ára) og „Sleggjukast (7,25 kg)“ (Piltar 13–15 ára). Karlaþyngdin er 7,26 kg og piltar á þessum aldri kasta léttari áhöldum. Hver er rétt þyngd?', 'opid', 302, 'Greinaheiti'),
+ ('HSK met', '110 m grindahlaup: 99 cm eða 100 cm?', 'Sama met (Magnús Aron Hallgrímsson, 16,2, 25.06.1994) er skráð sem „110 m grindahlaup (99 cm)“ í metaskrá 2019 en „(100 cm)“ í metaskrá 2026. Í öðrum metum er hæðin 99,1 cm. Hver er rétt hæð?', 'opid', 303, 'Greinaheiti'),
+ ('HSK met', 'Spjótkast (eldra) og Spjótkast (fyrir 1986)', 'Eldra spjót er skráð sem „Spjótkast (eldra)“ hjá konum og „Spjótkast (fyrir 1986)“ hjá körlum. Á að nota sama heiti fyrir bæði?', 'opid', 304, 'Greinaheiti');

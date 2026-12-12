@@ -1,0 +1,50 @@
+{
+  "base": "http://localhost:8787",
+  "login": [
+    { "goto": "/stjorn/innskraning/gleymt" },
+    { "fill": ["#email", "stjornandi@hsk.is"] },
+    { "click": "button:has-text(\"Senda tengil\")" },
+    { "click": ".dev-box a" },
+    { "waitForURL": "adgangur" }
+  ],
+  "form": "form.edit-form",
+  "save": ".form-actions button.btn",
+  "savedUrl": "/stjorn/[a-z-]+/\\d+\\?m=",
+  "idPattern": "/stjorn/[a-z-]+/(\\d+)",
+  "deletedUrl": "m=eytt",
+  "confirmOk": "dialog.confirm-dlg[open] [data-cd-ok]",
+  "errorSelector": ".flash.err",
+  "checkOgImage": true,
+  "image": "../../../../seed/media/sjalfbodalidar.png",
+  "routeLocal": { "cdn\\.jsdelivr\\.net/npm/tinymce@6\\.8\\.5/": "../../../../node_modules/tinymce" },
+  "blockHosts": ["fonts\\.(googleapis|gstatic)\\.com"],
+  "ignoreFields": ["status"],
+  "types": [
+    {
+      "name": "vidburdir", "new": "/stjorn/vidburdir/nytt", "public": "/vidburdur/{id}", "titleField": "title",
+      "values": { "kind": "mot", "starts_at": "{week}T14:30", "ends_at": "{week}T18:00", "club_id": "hsk" },
+      "publicFields": ["title", "location", "age_groups"],
+      "listedOn": ["/", "/mot/dagskra"], "delete": "form.danger-zone button"
+    },
+    {
+      "name": "frettir", "new": "/stjorn/frettir/nytt", "public": "/frett/{slug}", "slugField": "slug", "titleField": "title",
+      "values": { "kind": "frett", "published_at": "{today}T00:05" },
+      "publicFields": ["title", "author", "body"], "ignoreFields": ["slug"],
+      "listedOn": ["/", "/frettir"], "delete": "form.danger-zone button"
+    },
+    {
+      "name": "urslit", "new": "/stjorn/urslit/nytt", "public": "/urslit/{id}", "titleField": "title",
+      "values": { "event_id": "", "date": "{today}" },
+      "publicFields": ["title"], "listedOn": ["/mot/urslit"], "delete": "form.danger-zone button"
+    },
+    {
+      "name": "myndasofn", "new": "/stjorn/myndasofn/nytt", "public": "/album/{slug}", "slugField": "slug", "titleField": "title",
+      "values": { "date": "{today}" }, "ignoreFields": ["slug"],
+      "publicFields": ["title"], "listedOn": ["/frettir/myndir"], "delete": "form.danger-zone button"
+    },
+    {
+      "name": "skjol", "new": "/stjorn/skjol/nytt", "titleField": "title", "values": { "date": "{today}" },
+      "listedOn": ["/um-hsk/fundargerdir"], "delete": "form.danger-zone button"
+    }
+  ]
+}

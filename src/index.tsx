@@ -1,0 +1,79 @@
+import { Hono } from 'hono';
+import type { AppEnv } from './lib';
+import { one } from './lib';
+import admin from './routes/admin';
+import site, { notFound } from './routes/public';
+import postur from './routes/postur';
+import { processQueue } from './campaigns';
+import { staticFile } from './static';
+import { registerMotOfficials } from './routes/mot';
+import { trackView, trackNotFound } from './stats';
+
+const app = new Hono<AppEnv>();
+
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('X-Frame-Options', 'SAMEORIGIN');
+});
+
+// Leitarstrengir á sama Unicode-formi: sumir vafrar/lyklaborð senda „ö“ sem „o“ + tvípunkt (NFD)
+// eða ósýnilega stafi, og þá finnst ekkert. Vísað er á sömu slóð með hreinsuðum gildum.
+const INVISIBLE = /[\u00AD\u200B-\u200F\u2060\uFEFF]/g;
+app.use('*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (c.req.method === 'GET' && url.search) {
+    let changed = false;
+    const params = new URLSearchParams();
+    for (const [k, v] of url.searchParams) {
+      const clean = v.normalize('NFC').replace(INVISIBLE, '');
+      if (clean !== v) changed = true;
+      params.append(k, clean);
+    }
+    if (changed) return c.redirect(url.pathname + '?' + params.toString(), 302);
+  }
+  await next();
+});
+
+// Síður sem hafa verið færðar í veftré vísa á nýja slóð
+app.use('*', async (c, next) => {
+  await next();
+  if (c.res.status === 404 && c.req.method === 'GET') {
+    const path = new URL(c.req.url).pathname.replace(/^\/+|\/+$/g, '');
+    const hit = path ? await one<{ new_path: string }>(c.env.DB, 'SELECT new_path FROM redirects WHERE old_key = ?', 'path:' + path) : null;
+    if (hit) c.res = c.redirect(hit.new_path + new URL(c.req.url).search, 301);
+    else trackNotFound(c);
+  }
+});
+
+// Umferð: flettingar opinna síðna taldar án vafrakaka (sjá src/stats.ts)
+app.use('*', async (c, next) => {
+  await next();
+  trackView(c);
+});
+
+app.get('/css/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
+app.get('/js/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
+app.get('/img/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
+
+registerMotOfficials(app);
+app.route('/stjorn', admin);
+app.route('/', postur);
+app.route('/', site);
+app.notFound((c) => notFound(c));
+app.onError((err, c) => {
+  console.error(err);
+  return c.text('Villa kom upp. Reyndu aftur eftir smá stund.', 500);
+});
+
+export default {
+  fetch: app.fetch,
+  // Á mínútu fresti: sendir tímasettar útsendingar og næstu lotur úr biðröð
+  async scheduled(event: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
+    ctx.waitUntil(processQueue(env));
+    // Einu sinni á sólarhring (kl. 3:00): póstsaga eldri en eitt ár er hreinsuð
+    const t = new Date(event.scheduledTime);
+    if (t.getUTCHours() === 3 && t.getUTCMinutes() === 0) ctx.waitUntil(env.DB.prepare("DELETE FROM mail_log WHERE created_at < datetime('now', '-1 year')").run());
+  },
+} satisfies ExportedHandler<AppEnv['Bindings']>;
