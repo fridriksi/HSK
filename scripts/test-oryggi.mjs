@@ -31,8 +31,17 @@ ok(svg.status() === 400, 'SVG-skrá er hafnað í upphleðslu');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const up = await (await req.post(`${BASE}/stjorn/upload`, { multipart: { file: { name: `prof-${stamp}.png`, mimeType: 'image/png', buffer: png } } })).json();
 const media = await anon.get(BASE + up.location);
-ok(media.status() === 200 && /sandbox/.test(media.headers()['content-security-policy'] ?? '') && media.headers()['x-content-type-options'] === 'nosniff',
-  'Skrár á /media/ eru afhentar með CSP (sandbox) og nosniff');
+ok(media.status() === 200 && media.headers()['x-content-type-options'] === 'nosniff', 'Skrár á /media/ eru afhentar með nosniff');
+// Skrá af öðrum toga (t.d. SVG eða HTML sem kynni að vera í geymslunni) fær CSP sem bannar skriftur
+const html = await (await req.post(`${BASE}/stjorn/upload`, { multipart: { file: { name: `x-${stamp}.html`, mimeType: 'text/html', buffer: Buffer.from('<script>alert(1)</script>') } } }));
+ok(html.status() === 400, 'HTML-skrá er hafnað í upphleðslu');
+// SVG sem þegar er í geymslunni (t.d. úr eldri innflutningi) fær CSP sem bannar skriftur; PDF birtist án hennar
+const tmp = `${process.env.TMPDIR || '/tmp'}/prof-${stamp}.svg`;
+(await import('node:fs')).writeFileSync(tmp, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+execFileSync('npx', ['wrangler', 'r2', 'object', 'put', `hsk-media/prof/${stamp}.svg`, '--local', '--file', tmp, '--content-type', 'image/svg+xml'], { stdio: 'ignore' });
+const oldSvg = await anon.get(`${BASE}/media/prof/${stamp}.svg`);
+ok(oldSvg.status() === 200 && /sandbox/.test(oldSvg.headers()['content-security-policy'] ?? ''), 'SVG í geymslu er afhent með CSP sem bannar skriftur');
+execFileSync('npx', ['wrangler', 'r2', 'object', 'delete', `hsk-media/prof/${stamp}.svg`, '--local'], { stdio: 'ignore' });
 
 // 2. Ársreikningur fer í einkageymslu; aðeins innskráðir með aðgang að félaginu opna hann
 const club = sql('SELECT id FROM clubs ORDER BY id LIMIT 1')[0].id;
@@ -46,6 +55,9 @@ const pdf = await (await req.post(`${BASE}/stjorn/upload`, { multipart: { file: 
 await req.post(`${BASE}/stjorn/felog/${club}/skil?ar=${year}`, { form: { ...keep, accounts_file: pdf.location } });
 const file = sql(`SELECT accounts_file FROM club_reports WHERE club_id = ${club} AND year = ${year}`)[0]?.accounts_file ?? '';
 ok(file.startsWith('/stjorn/skjal/arsreikningar/'), 'Ársreikningur er færður í einkageymslu við vistun');
+const pdf2 = await (await req.post(`${BASE}/stjorn/upload`, { multipart: { file: { name: `skjal-${stamp}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') } } })).json();
+const pdfRes = await anon.get(BASE + pdf2.location);
+ok(pdfRes.status() === 200 && !pdfRes.headers()['content-security-policy'], 'PDF-skjöl á /media/ eru afhent án sandbox svo þau birtist í vafranum');
 ok((await req.get(BASE + file)).status() === 200, 'Starfsmaður opnar ársreikninginn');
 ok((await anon.get(BASE + file, { maxRedirects: 0 })).status() !== 200, 'Ársreikningur opnast ekki án innskráningar');
 ok((await anon.get(BASE + pdf.location)).status() === 404, 'Upphaflega opna slóðin á ársreikninginn virkar ekki lengur');

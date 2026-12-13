@@ -210,7 +210,7 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     obj.writeHttpMetadata(headers);
     headers.set('cache-control', 'private, no-store');
     headers.set('x-content-type-options', 'nosniff');
-    headers.set('content-security-policy', "default-src 'none'; sandbox");
+    if (!/^application\/(pdf|msword|vnd\.)/.test((headers.get('content-type') ?? '').toLowerCase())) headers.set('content-security-policy', "default-src 'none'; sandbox");
     headers.set('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(name)}`);
     return new Response(obj.body, { headers });
   });

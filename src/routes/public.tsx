@@ -1192,9 +1192,13 @@ app.get('/media/*', async (c) => {
   headers.set('cache-control', 'public, max-age=31536000, immutable');
   // Skrár notenda keyra aldrei kóða á léni vefsins: engin skriftur (líka í SVG eða HTML sem kynni að vera í geymslunni)
   headers.set('x-content-type-options', 'nosniff');
-  headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+  // Myndir (nema SVG), PDF og Office-skjöl geta ekki keyrt kóða og birtast óbreytt (Chrome sýnir ekki PDF með sandbox).
+  // Allt annað (SVG, HTML, XML …) fær CSP sem bannar skriftur og HTML/XML er sótt sem skrá í stað þess að opnast.
   const type = (headers.get('content-type') ?? '').toLowerCase();
-  if (/html|xml|javascript|svg/.test(type) && !type.startsWith('image/svg')) headers.set('content-disposition', 'attachment');
+  if (!/^(image\/(jpeg|png|gif|webp|avif)|application\/(pdf|msword|vnd\.))/.test(type)) {
+    headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+    if (!type.startsWith('image/')) headers.set('content-disposition', 'attachment');
+  }
   return new Response(obj.body, { headers });
 });
 
