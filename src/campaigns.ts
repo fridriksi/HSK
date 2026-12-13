@@ -119,8 +119,21 @@ function b64url(buf: ArrayBuffer | Uint8Array): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** Lykill afskráningartengla: aðeins UNSUBSCRIBE_SECRET. Fastur lykill er bara notaður í prófunarumhverfi. */
+function unsubscribeSecret(env: Env): string | null {
+  return env.UNSUBSCRIBE_SECRET || (env.DEV_LOGIN_LINKS === 'true' ? 'hsk-afskraning-prof' : null);
+}
+
+/** Má senda fjöldapóst? Póstþjónusta þarf að vera tengd og lykill afskráningartengla settur. */
+export function campaignBlocker(env: Env): string | null {
+  if (!mailReady(env)) return 'Póstþjónusta er ekki tengd. Ekki er hægt að senda.';
+  if (!unsubscribeSecret(env)) return 'Lykil afskráningartengla (UNSUBSCRIBE_SECRET) vantar á vefinn. Ekki er hægt að senda fjöldapóst fyrr en hann er settur.';
+  return null;
+}
+
 async function hmac(env: Env, msg: string): Promise<string> {
-  const secret = env.UNSUBSCRIBE_SECRET || env.LOGIN_KEY || env.POSTMARK_WEBHOOK_KEY || 'hsk-afskraning';
+  const secret = unsubscribeSecret(env);
+  if (!secret) throw new Error('UNSUBSCRIBE_SECRET vantar');
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg))).slice(0, 22);
 }
@@ -132,7 +145,7 @@ export async function unsubscribeToken(env: Env, email: string, campaignId: numb
 
 export async function readUnsubscribeToken(env: Env, token: string): Promise<{ email: string; campaignId: number } | null> {
   const [payload, sig] = token.split('.');
-  if (!payload || !sig || sig !== await hmac(env, payload)) return null;
+  if (!payload || !sig || !unsubscribeSecret(env) || sig !== await hmac(env, payload)) return null;
   try {
     const raw = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
     const text = new TextDecoder().decode(Uint8Array.from(raw, (ch) => ch.charCodeAt(0)));
@@ -297,7 +310,8 @@ async function buildMessage(env: Env, c: Campaign, unit: string, to: { name: str
 /** Prufupóstur á allt að 5 netföng */
 export async function sendTest(env: Env, c: Campaign, emails: string[]): Promise<{ ok: number; errors: string[] }> {
   const mode = mailReady(env);
-  if (!mode) return { ok: 0, errors: ['Póstþjónusta er ekki tengd.'] };
+  const blocked = campaignBlocker(env);
+  if (!mode || blocked) return { ok: 0, errors: [blocked || 'Póstþjónusta er ekki tengd.'] };
   const unit = await senderName(env.DB, c.sender_club_id);
   const valid = emails.map((e) => e.trim()).filter((e) => EMAIL_RE.test(e)).slice(0, 5);
   if (mode === 'dev') return { ok: valid.length, errors: [] };
@@ -329,7 +343,7 @@ export async function queueCampaign(env: Env, id: number) {
 /** Sendir næstu lotu úr biðröð (500 í Postmark-beiðni, 100 í Resend). Kallað strax og á mínútu fresti (cron). */
 export async function processQueue(env: Env, maxBatches = 4) {
   const mode = mailReady(env);
-  if (!mode) return;
+  if (!mode || campaignBlocker(env)) return;
   // Tímasettar útsendingar sem komið er að
   // Tímasettar útsendingar sem komið er að (viðtakendur fara aðeins einu sinni í biðröð, sjá queueCampaign)
   const due = await all<{ id: number }>(env.DB, "SELECT id FROM campaigns WHERE status = 'timasett' AND scheduled_at <= datetime('now') AND deleted_at IS NULL");
@@ -368,7 +382,15 @@ export async function processQueue(env: Env, maxBatches = 4) {
         console.error('Póstlota mistókst', e);
         // Þjónustan hafnaði beiðninni (villukóði) eða Resend (Idempotency-Key): lotunni sleppt og reynt aftur í næstu keyrslu.
         // Annars (t.d. samband rofnaði við Postmark) er óvíst hvort póstarnir fóru: lotan er áfram frátekin og tekin fyrir eftir 15 mínútur.
-        if (mode === 'resend' || /^Postmark \d+:/.test(String((e as Error)?.message ?? ''))) await run(env.DB, 'UPDATE campaign_recipients SET claim = NULL, claimed_at = NULL WHERE claim = ?', claim);
+        // Eftir þrjár hafnanir er lotan merkt mistókst með villuboðunum, og útsendingin fer aftast svo aðrar komist að.
+        if (mode === 'resend' || /^Postmark \d+:/.test(String((e as Error)?.message ?? ''))) {
+          const msg = String((e as Error)?.message ?? 'Óþekkt villa').slice(0, 500);
+          await env.DB.batch([
+            env.DB.prepare("UPDATE campaign_recipients SET status = 'failed', reason = 'villa', raw_error = ?, claim = NULL, claimed_at = NULL WHERE claim = ? AND attempts >= 2").bind(msg, claim),
+            env.DB.prepare('UPDATE campaign_recipients SET attempts = attempts + 1, claim = NULL, claimed_at = NULL WHERE claim = ?').bind(claim),
+            env.DB.prepare("UPDATE campaigns SET updated_at = datetime('now') WHERE id = ?").bind(c.id),
+          ]);
+        }
         return;
       }
       batch.forEach((r, i) => {

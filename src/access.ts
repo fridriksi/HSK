@@ -20,7 +20,7 @@ export const AREAS: Area[] = [
   { key: 'stillingar', label: 'Forsíða og stillingar', href: '/stjorn/stillingar', prefixes: ['/stillingar'], icon: 'sliders' },
   { key: 'styrktaradilar', label: 'Styrktaraðilar og auglýsingar', href: '/stjorn/styrktaradilar', prefixes: ['/styrktaradilar', '/auglysingar'], icon: 'star' },
   { key: 'skrar', label: 'Myndir og skjöl', href: '/stjorn/skrar', prefixes: ['/skrar'], icon: 'image' },
-  { key: 'skil', label: 'Skil félaga', href: '/stjorn/skil', prefixes: ['/skil', '/skattur'], icon: 'inbox' },
+  { key: 'skil', label: 'Skil félaga', href: '/stjorn/skil', prefixes: ['/skil', '/skattur', '/skjal/arsreikningar'], icon: 'inbox' },
   { key: 'umsoknir', label: 'Umsóknir í Verkefnasjóð', href: '/stjorn/umsoknir', prefixes: ['/umsoknir'], icon: 'clipboard' },
 ];
 
@@ -36,5 +36,7 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 /** Má notandi með þessi svæði opna slóðina (innan /stjorn)? */
 export function areaAllows(areas: string[], path: string): boolean {
   if (ALWAYS.some((p) => under(path, p))) return true;
+  // Skil hvers félags (/felog/:id/skil) heyra líka undir svæðið Skil félaga
+  if (areas.includes('skil') && /^\/felog\/\d+\/skil$/.test(path)) return true;
   return AREAS.some((a) => areas.includes(a.key) && a.prefixes.some((p) => under(path, p)));
 }

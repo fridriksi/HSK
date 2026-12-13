@@ -594,7 +594,7 @@ export function registerMot(app: Hono<AppEnv>, page: PageFn) {
     const manage = canManage(c);
     if (!manage && !regOpen(m)) return c.text('Skráning er lokuð.', 403);
     const a = await one<MeetAthlete>(c.env.DB, 'SELECT * FROM meet_athletes WHERE id = ? AND meet_id = ?', Number(c.req.param('aid')), m.id);
-    if (!a || (!manage && a.club_id !== c.get('user')!.club_id)) return c.notFound();
+    if (!a || (!manage && (c.get('user')!.club_id == null || a.club_id !== c.get('user')!.club_id))) return c.notFound();
     await run(c.env.DB, 'DELETE FROM meet_athletes WHERE id = ?', a.id);
     await logMeet(c.env.DB, m.id, null, userName(c), 'fjarlægði keppanda', a.name);
     return c.redirect(`/stjorn/mot/${m.id}/keppendur`);
@@ -825,9 +825,17 @@ export async function saveEvent(c: Context<AppEnv>, m: Meet, eventId: number, wh
   const f = await c.req.formData();
   const entries = await all<DbEntry>(db, 'SELECT * FROM meet_entries WHERE event_id = ?', ev.id);
   const conflicts: string[] = [];
-  const n = await saveEventForm(db, ev, entries, f, who, conflicts);
+  const invalid: string[] = [];
+  const n = await saveEventForm(db, ev, entries, f, who, conflicts, invalid);
   let problems: string[] = [];
-  if (conflicts.length) problems.push(`${conflicts.length} ${conflicts.length === 1 ? 'lína var' : 'línur voru'} ekki vistaðar því annar hefur breytt þeim síðan síðan var opnuð. Farðu yfir þær og skráðu aftur ef þarf.`);
+  const rows = conflicts.filter((x) => /^\d+$/.test(x)).length;
+  const fields = conflicts.length - rows;
+  if (rows) problems.push(`${rows} ${rows === 1 ? 'lína var' : 'línur voru'} ekki vistaðar því annar hefur breytt þeim síðan síðan var opnuð. Farðu yfir þær og skráðu aftur ef þarf.`);
+  if (fields) problems.push('Staða greinar, vindur eða hæðir voru ekki vistuð því annar hefur breytt þeim síðan síðan var opnuð. Farðu yfir og skráðu aftur ef þarf.');
+  if (invalid.length) {
+    const names = await all<{ name: string }>(db, `SELECT a.name FROM meet_entries e JOIN meet_athletes a ON a.id = e.athlete_id WHERE e.id IN (${invalid.map(() => '?').join(', ')})`, ...invalid);
+    problems.push(`Árangur ${names.map((x) => x.name).join(', ')} var ekki vistaður: tilraun var ólæsileg eða óraunhæf. Skráðu metra með tveimur aukastöfum, t.d. 6,45.`);
+  }
   if (f.get('do') === 'add') {
     const aid = Number(f.get('add_athlete'));
     const a = aid ? await one<MeetAthlete>(db, 'SELECT * FROM meet_athletes WHERE id = ? AND meet_id = ?', aid, m.id) : null;

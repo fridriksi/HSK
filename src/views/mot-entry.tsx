@@ -157,13 +157,21 @@ export const EntryForm: FC<{
 /** Les form greinar og vistar breytingar. Skilar fjölda lína sem breyttust. */
 /** Vistar skráningarform greinar. Aðeins reitir sem eru sendir breytast. Ef útgáfa línu (v_<id>) er send og línan hefur
  * breyst síðan (annar starfsmaður, eða eldri færsla úr síma sem sendist eftir netrof) er henni sleppt og hún talin í `conflicts`. */
-export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEntry[], f: FormData, who: string, conflicts: string[] = []): Promise<number> {
+export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEntry[], f: FormData, who: string, conflicts: string[] = [], invalid: string[] = []): Promise<number> {
   const get = (k: string) => { const v = f.get(k); return v == null ? null : String(v).trim(); };
+  // Reitir greinarinnar (staða, vindur, hæðir) eru sendir með upphaflegu gildi (o_<reitur>). Ef gildið í grunninum er
+  // annað en það sem síðan var opnuð með hefur annar breytt því: breytingunni er sleppt og hún talin í conflicts.
+  const stale = (name: string, current: string) => {
+    const o = get('o_' + name);
+    if (o == null || o === current) return false;
+    conflicts.push(name);
+    return true;
+  };
   const stmts: D1PreparedStatement[] = [];
   // Hæðir í hástökki og stöng
   let bars = ev.kind === 'har' ? eventBars(ev, entries) : [];
   const barsIn = get('bars');
-  if (ev.kind === 'har' && barsIn != null) {
+  if (ev.kind === 'har' && barsIn != null && !stale('bars', bars.join(' '))) {
     const list = barsIn.replace(/,(?=\d{2}\b)/g, '.').split(/[\s;,]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0 && x < 10).map((x) => x.toFixed(2));
     bars = [...new Set(list)].sort((a, b) => Number(a) - Number(b));
     stmts.push(db.prepare('UPDATE meet_events SET heights = ?, updated_at = datetime(\'now\') WHERE id = ?').bind(JSON.stringify(bars), ev.id));
@@ -173,11 +181,16 @@ export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEn
   let infoChanged = false;
   for (const [k, v] of f.entries()) {
     const m = k.match(/^hw_(\d+)$/);
-    if (m) { const w = formatWind(String(v)); if ((info[m[1]]?.wind ?? '') !== w) { info[m[1]] = { ...info[m[1]], wind: w }; infoChanged = true; } }
+    if (m) {
+      const w = formatWind(String(v));
+      if ((info[m[1]]?.wind ?? '') !== w && !stale(k, info[m[1]]?.wind ?? '')) { info[m[1]] = { ...info[m[1]], wind: w }; infoChanged = true; }
+    }
   }
   if (infoChanged) stmts.push(db.prepare('UPDATE meet_events SET heat_info = ? WHERE id = ?').bind(JSON.stringify(info), ev.id));
   const evStatus = get('ev_status');
-  if (evStatus && evStatus !== ev.status) stmts.push(db.prepare('UPDATE meet_events SET status = ? WHERE id = ?').bind(evStatus, ev.id));
+  if (evStatus && evStatus !== ev.status && !stale('ev_status', ev.status)) stmts.push(db.prepare('UPDATE meet_events SET status = ? WHERE id = ?').bind(evStatus, ev.id));
+  // Raunhæft hámark í metrum: hærra gildi er nær örugglega innsláttarvilla (t.d. „645“ fyrir 6,45)
+  const maxMark = ev.kind === 'stokk' ? 25 : 120;
 
   let changed = 0;
   for (const e of entries) {
@@ -197,16 +210,22 @@ export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEn
       if (r != null) { const m = parseMark(ev.kind, r); next.result = m != null ? formatMark(ev.kind, m) : r.slice(0, 20); }
     } else if (ev.kind === 'stokk' || ev.kind === 'kast') {
       const att: Attempt[] = [];
-      let any = false;
+      let any = false, bad = false;
       for (let n = 1; n <= Math.max(ev.attempts, 1); n++) {
         const raw = get(`a_${e.id}_${n}`);
         if (raw == null) continue;
         any = true;
-        let r = raw.replace(/[–—]/g, '-').toLowerCase();
-        if (r && r !== 'x' && r !== '-') { const m = parseMark('kast', r); r = m != null ? formatMark('kast', m) : ''; }
+        // „6,45m“ og „6,45 m“ ganga; ólæsilegt eða óraunhæft gildi er ekki vistað tómt heldur er línunni sleppt og sagt frá því
+        let r = raw.replace(/[–—]/g, '-').toLowerCase().replace(/\s*m$/, '');
+        if (r && r !== 'x' && r !== '-') {
+          const m = parseMark('kast', r);
+          if (m == null || m > maxMark) { bad = true; break; }
+          r = formatMark('kast', m);
+        }
         const w = get(`aw_${e.id}_${n}`);
         att.push(w ? { r, w: formatWind(w) } : { r });
       }
+      if (bad) { invalid.push(String(e.id)); continue; }
       if (any) {
         while (att.length && !att[att.length - 1].r) att.pop();
         next.attempts = JSON.stringify(att);
@@ -237,8 +256,8 @@ export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEn
       const v = get(`v_${e.id}`);
       if (v != null && v !== (e.updated_at ?? '')) { conflicts.push(String(e.id)); continue; }
       changed++;
-      stmts.push(db.prepare(`UPDATE meet_entries SET status = ?, flag = ?, lane = ?, heat = ?, place_override = ?, result = ?, attempts = ?, heights = ?, wind = ?, updated_at = datetime('now'), updated_by = ? WHERE id = ?`)
-        .bind(next.status, next.flag, next.lane, next.heat, next.place_override ?? null, next.result, next.attempts, next.heights, next.wind, who, e.id));
+      stmts.push(db.prepare(`UPDATE meet_entries SET status = ?, flag = ?, lane = ?, heat = ?, place_override = ?, result = ?, attempts = ?, heights = ?, wind = ?, updated_at = datetime('now'), updated_by = ? WHERE id = ? AND updated_at IS ?`)
+        .bind(next.status, next.flag, next.lane, next.heat, next.place_override ?? null, next.result, next.attempts, next.heights, next.wind, who, e.id, e.updated_at ?? null));
     }
   }
   if (stmts.length) await db.batch(stmts);

@@ -105,8 +105,9 @@ export async function saveEntry(env: Env, page: { id: number; title: string; pat
   else await notifyAdmins(env, subject, text);
   const mailField = f.fields.find((x) => x.type === 'email' && values[x.name]);
   if (f.confirm_email && mailField) {
+    // Fastur texti, ekki innsendir reitir: annars mætti nota formið til að senda hvaða texta sem er á hvaða netfang í nafni HSK
     await sendMail(env, values[mailField.name], `Skráning móttekin: ${page.title}`,
-      `${f.thanks || 'Takk fyrir. Skráningin hefur borist.'}\n\n${summary}\n\n${env.SITE_URL}/${page.path}\n\nHéraðssambandið Skarphéðinn`);
+      `${f.thanks || 'Takk fyrir. Skráningin hefur borist.'}\n\nSkráning: ${page.title}\n${env.SITE_URL}/${page.path}\n\nEf þú kannast ekki við þessa skráningu geturðu hunsað þennan póst.\n\nHéraðssambandið Skarphéðinn`);
   }
   return { values };
 }

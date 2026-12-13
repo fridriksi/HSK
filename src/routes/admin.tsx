@@ -8,6 +8,7 @@ import {
 import {
   loadUser, requireUser, VIEW_COOKIE, resolveLoginUser, createLoginToken, consumeLoginToken, loginTokenValid, startSession, endSession, can,
   googleEnabled, googleAuthUrl, googleEmailFromCode, msEnabled, msAuthUrl, msEmailFromCode, randomId, passwordLogin, hashPassword, verifyPassword,
+  endOtherSessions,
 } from '../auth';
 import { sendMail, notifyAdmins } from '../mail';
 import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap, todayIso } from '../grant';
@@ -17,7 +18,7 @@ import { AGE_GROUPS, canonicalEvent, currentRecords, EVENT_GROUP_ORDER, eventGro
 import { RECORD_CATEGORIES } from '../content-types';
 import { BOARD_ROLES, OFFICE_ROLES } from '../content-types';
 import { RecordCatalogue } from '../views/record-catalogue';
-import { DEFAULT_TILES, samskiptiAccess, samskiptiOwner, motAccess } from '../lib';
+import { DEFAULT_TILES, samskiptiAccess, samskiptiOwner, motAccess, safeHref } from '../lib';
 import { contentTypes, getType, STATUS_LABELS, type ContentType, type Field } from '../content-types';
 import { AdminLayout, FieldInput, StatusPill } from '../views/admin';
 import { Icon } from '../views/icons';
@@ -28,7 +29,8 @@ import { samskiptiRoutes } from './samskipti';
 import { athleteParts, nameKey, preToTables, refreshEntries, stripKennitolur } from '../result-entries';
 import { type DupeKey, type DupeReason, DUPE_REASONS, findDupes, groupDupes, isShortForm } from '../athlete-dupes';
 import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFrom, setDetails, setHidden, unmergeAthlete } from '../athletes';
-import { skilRoutes, registerClubSkil } from './skil';
+import { skilRoutes, registerClubSkil, dropPrivateReports } from './skil';
+import { mediaUses } from '../media-uses';
 import { registerThing } from './thing';
 import { registerHreinsun } from './hreinsun';
 import { registerYfirferd, yfirferdBadge } from './yfirferd';
@@ -727,33 +729,6 @@ app.post('/upload', async (c) => {
   return c.json({ location: '/media/' + key });
 });
 
-// Hvar skrá er notuð á vefnum: skrá sem er í notkun er ekki eytt svo myndir og tenglar brotni ekki
-const MEDIA_USES: [string, string, string, string[]][] = [
-  ['Síða', 'pages', 'title', ['body']],
-  ['Frétt', 'news', 'title', ['body', 'image']],
-  ['Mót/viðburður', 'events', 'title', ['description', 'image', 'attachment']],
-  ['Úrslit', 'results', 'title', ['body', 'attachment']],
-  ['Metaskrá', 'records', 'title', ['body', 'file']],
-  ['Aðildarfélag', 'clubs', 'name', ['logo', 'description']],
-  ['Stjórn/nefnd', 'committees', 'name', ['body']],
-  ['Skjal', 'documents', 'title', ['body', 'file']],
-  ['Styrktaraðili', 'sponsors', 'name', ['logo']],
-  ['Myndasafn', 'albums', 'title', ['description', 'cover']],
-  ['Héraðsþing', 'assembly_docs', 'title', ['file']],
-  ['Stilling', 'settings', 'key', ['value']],
-];
-async function mediaUses(db: D1Database, key: string): Promise<string[]> {
-  const url = '/media/' + key;
-  const out: string[] = [];
-  for (const [label, table, name, cols] of MEDIA_USES) {
-    const hits = await all<{ n: string }>(db, `SELECT ${name} AS n FROM ${table} WHERE ${cols.map((col) => `instr(${col}, ?) > 0`).join(' OR ')} LIMIT 3`, ...cols.map(() => url));
-    for (const h of hits) out.push(`${label} „${h.n}“`);
-  }
-  const photos = await all<{ n: string }>(db, 'SELECT a.title AS n FROM photos p JOIN albums a ON a.id = p.album_id WHERE instr(p.src, ?) > 0 LIMIT 3', url);
-  for (const h of photos) out.push(`Myndasafn „${h.n}“`);
-  return out;
-}
-
 // Félagsaðgangur sér skrár síns félags; aðgangur án félags aðeins eigin skrár. Stjórnendur og ritstjórar sjá allt.
 function ownMediaWhere(user: User): [string, number] {
   return user.role === 'club' && user.club_id ? ['club_id = ?', user.club_id] : ['uploaded_by = ?', user.id];
@@ -1381,6 +1356,7 @@ app.post('/adgangur', async (c) => {
   if (pw.length < 10) return c.redirect('/stjorn/adgangur?villa=stutt');
   if (pw !== String(f.get('again') || '')) return c.redirect('/stjorn/adgangur?villa=ekki-eins');
   await run(c.env.DB, 'UPDATE users SET password_hash = ?, pw_reset_until = NULL, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), user.id);
+  await endOtherSessions(c, user.id);
   return c.redirect('/stjorn/adgangur?m=vistad');
 });
 
@@ -1417,7 +1393,7 @@ async function assemblyForm(c: Context<AppEnv>, a: Partial<Assembly>, docs: { ti
   const docRow = (d: { title: string; file: string }) => (
     <div class="doc-row">
       <input name="doc_title" value={d.title} placeholder="Heiti skjals, t.d. Dagskrá héraðsþings" aria-label="Heiti skjals" />
-      <a class="doc-file" href={d.file} target="_blank">{decodeURIComponent(d.file.split('/').pop() ?? '')}</a>
+      <a class="doc-file" href={safeHref(d.file)} target="_blank">{decodeURIComponent(d.file.split('/').pop() ?? '')}</a>
       <input type="hidden" name="doc_file" value={d.file} />
       <button type="button" class="icon-btn" data-doc-up title="Færa upp" aria-label="Færa upp"><Icon name="chevronUp" /></button>
       <button type="button" class="icon-btn" data-doc-down title="Færa niður" aria-label="Færa niður"><Icon name="chevronDown" /></button>
@@ -2454,7 +2430,8 @@ app.get('/einstaklingar.json', async (c) => {
   return c.json(rows.map((r) => ({ id: r.id, key: r.key, kind: r.kind, similar: r.similar, name: r.name, gender: r.gender, has_kt: !!r.has_kt,
     club: r.club ?? '',
     info: (r.kind === 'person'
-      ? [r.birth_date ? `f. ${dmyKt(r.birth_date)}` : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar']
+      // Félagsaðgangur sér fullan fæðingardag aðeins hjá eigin félagi; hjá einstaklingum án félags aðeins fæðingarár
+      ? [r.birth_date ? (scope != null && !r.club ? `f. ${r.birth_date.slice(0, 4)}` : `f. ${dmyKt(r.birth_date)}`) : '', r.club ?? '', r.has_kt ? 'kennitala skráð' : 'kennitölu vantar']
       : ['í úrslitum', r.club ?? '', r.born ? `f. ${r.born}` : '', r.last ? `síðast ${r.last.slice(0, 4)}` : '']).filter(Boolean).join(' · ') })));
 });
 
@@ -3469,7 +3446,11 @@ app.post('/notendur/:id{[0-9]+}', async (c) => {
   const active = self ? 1 : f.get('active') === '0' ? 0 : 1;
   await run(c.env.DB, 'UPDATE users SET name = ?, phone = ?, job_title = ?, role = ?, club_id = ?, active = ?, access_role_id = ?, expires_at = ? WHERE id = ?',
     String(f.get('name') || '').trim().slice(0, 120), String(f.get('phone') || '').trim().slice(0, 30), jobTitleOf(f), role, clubId, active, roleId, expires, id);
-  if (pw) await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), id);
+  if (pw) {
+    await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), id);
+    // Stjórnandi setti nýtt lykilorð: allar lotur notandans lokast (líka ef stjórnandi breytir eigin aðgangi hér)
+    await endOtherSessions(c, id, id === c.get('user')!.id);
+  }
   await logRevision(c.env.DB, 'users', id, (c.get('realUser') ?? c.get('user'))!.id, 'update',
     { name: String(f.get('name') || '').trim().slice(0, 120) || u.email, email: u.email, role, club_id: clubId, job_title: jobTitleOf(f), active, access_role_id: roleId, expires_at: expires, password_changed: !!pw });
   // Lokaður notandi er skráður út strax
@@ -3631,6 +3612,8 @@ function visibleFields(t: ContentType, user: User): Field[] {
 /** Má notandinn skoða / breyta þessari færslu? */
 function canEdit(t: ContentType, user: User, row: Row | null): boolean {
   if (isStaff(user)) return true;
+  // Félagsaðgangur án félags (t.d. eftir að félagi var eytt) á ekkert efni; null === null má ekki teljast eign
+  if (user.club_id == null) return false;
   if (t.clubOwnRecord) return !!row && row.id === user.club_id;
   if (!t.clubSubmit) return false;
   if (!row) return true; // nýtt innsent efni
@@ -3956,7 +3939,7 @@ app.get('/:type/:id{[0-9]+}', async (c) => {
   const user = c.get('user')!;
   if (!row) return t.clubOwnRecord && !isStaff(user) ? c.text('Aðgangurinn þinn er ekki tengdur við félag. Hafðu samband við HSK.', 404) : c.notFound();
   if (!canEdit(t, user, row)) {
-    if (!isStaff(user) && row.club_id === user.club_id) return editFormReadOnly(c, t, row);
+    if (!isStaff(user) && user.club_id != null && row.club_id === user.club_id) return editFormReadOnly(c, t, row);
     return c.text('Þú hefur ekki aðgang að þessu.', 403);
   }
   return editForm(c, t, row);
@@ -4080,6 +4063,8 @@ function readFields(t: ContentType, user: User, f: FormData): Record<string, unk
       }
       case 'multiselect': data[field.name] = f.getAll(field.name).map((x) => String(x).trim()).filter(Boolean).join(', '); break;
       case 'url': data[field.name] = v && !/^(https?:|mailto:|\/)/.test(v) ? 'https://' + v : v; break;
+      // Skrár og myndir: aðeins slóðir innan vefsins eða http(s), aldrei javascript: eða data:
+      case 'image': case 'file': data[field.name] = safeHref(v); break;
       case 'board': data[field.name] = boardFromForm(f, field.roles ?? BOARD_ROLES); break;
       case 'suggest': {
         // Fellilisti með „Annað …“: textinn úr aukareitnum er vistaður
@@ -4207,6 +4192,12 @@ app.post('/:type/:id{[0-9]+}/eyda', async (c) => {
   if (!row) return c.notFound();
   await logRevision(c.env.DB, t.table, id, c.get('user')!.id, 'delete', row);
   if (t.table === 'results') await run(c.env.DB, 'DELETE FROM result_entries WHERE result_id = ?', id);
+  if (t.table === 'clubs') {
+    // Aðgangar félagsins lokast og lotum þeirra er eytt; einkaskrár ársreikninga fara með
+    await run(c.env.DB, "UPDATE users SET active = 0 WHERE role = 'club' AND club_id = ?", id);
+    await run(c.env.DB, "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role = 'club' AND club_id = ?)", id);
+    await dropPrivateReports(c.env, id);
+  }
   await run(c.env.DB, `DELETE FROM ${t.table} WHERE id = ?`, id);
   if (t.table === 'clubs' || t.table === 'committees') await syncPeople(c.env.DB, c.get('user')!.name || c.get('user')!.email);
   return c.redirect(`/stjorn/${t.key}?m=eytt`);

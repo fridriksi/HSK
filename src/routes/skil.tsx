@@ -3,7 +3,8 @@
 // í vefumsjón; skrifstofan sér öll félög í einu yfirliti og staðfestir tölur.
 import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
-import { type AppEnv, type User, all, one, run, getSetting, setSetting, dateLong, fmtNum, today } from '../lib';
+import { type AppEnv, type User, all, one, run, getSetting, setSetting, dateLong, fmtNum, today, safeHref } from '../lib';
+import { mediaUses } from '../media-uses';
 import { dmy } from '../kennitala';
 import { FieldInput } from '../views/admin';
 import { Icon } from '../views/icons';
@@ -23,6 +24,17 @@ export const currentYear = () => new Date().getFullYear();
 export const reportDeadline = (year: number) => `${year}-04-15`;
 
 /** Fulltrúar á héraðsþingi (7. gr.): 1–200 → 1, 201–400 → 2, 401–700 → 3, 701–1000 → 4, síðan einn fyrir hverja byrjaða 300. */
+/** Eyðir einkaskrám ársreikninga (öll ár félags eða eitt ár) */
+export async function dropPrivateReports(env: AppEnv['Bindings'], clubId: number, year?: number) {
+  const prefix = `private/arsreikningar/${clubId}/${year ? year + '/' : ''}`;
+  let cursor: string | undefined;
+  do {
+    const list = await env.MEDIA.list({ prefix, cursor });
+    if (list.objects.length) await env.MEDIA.delete(list.objects.map((o) => o.key));
+    cursor = list.truncated ? list.cursor : undefined;
+  } while (cursor);
+}
+
 export function delegates(members: number | null | undefined): number {
   const n = members ?? 0;
   if (n <= 0) return 0;
@@ -124,7 +136,7 @@ export function skilRoutes(page: PageFn) {
                 <td><a href={`/stjorn/felog/${r.cid}/skil?ar=${year}`}>{r.name}</a></td>
                 <td><Mark done={!!r.agm_date} text={r.agm_date ? r.agm_date.slice(8, 10) + '.' + r.agm_date.slice(5, 7) + '.' : undefined} /></td>
                 {thisYear && (() => { const b = board.get(r.cid); return <td data-sort={b?.state ?? ''}>{b ? <span class={`pill ${STATE_PILL[b.state][0]}`}>{STATE_PILL[b.state][1]}</span> : '–'}</td>; })()}
-                <td>{r.accounts_file ? <a href={r.accounts_file} target="_blank" class="skil-ok"><Icon name="check" /><span class="sr-only"> Opna ársreikning</span></a> : <Mark done={false} />}</td>
+                <td>{safeHref(r.accounts_file) ? <a href={safeHref(r.accounts_file)} target="_blank" rel="noopener" class="skil-ok"><Icon name="check" /><span class="sr-only"> Opna ársreikning</span></a> : <Mark done={false} />}</td>
                 <td><Mark done={!!r.report_done_at} /></td>
                 <td class="num">{r.members_total != null ? fmtNum(r.members_total) : '–'}</td>
                 <td class="num">{r.members_18 != null ? fmtNum(r.members_18) : '–'}</td>
@@ -180,14 +192,29 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
   // Ársreikningar eru trúnaðarmál: skráin er færð úr almennu upphleðslunni (/media/uploads/…) í einkageymslu
   // (private/arsreikningar/<félag>/<ár>/…) og aðeins starfsmenn HSK og félagið sjálft geta opnað hana.
   const PRIVATE_PREFIX = '/stjorn/skjal/arsreikningar/';
-  async function keepPrivate(c: Context<AppEnv>, id: number, year: number, file: string, oldFile: string): Promise<string> {
+  const FILE_ERRORS = {
+    slod: 'Hladdu ársreikningnum upp í reitnum. Ekki er hægt að vísa á aðra slóð.',
+    eigandi: 'Hladdu ársreikningnum upp í reitnum. Ekki er hægt að nota skrá sem aðrir hlóðu upp.',
+    notud: 'Þessi skrá er notuð annars staðar á vefnum. Hladdu ársreikningnum upp sérstaklega.',
+  };
+  // Skilar slóðinni sem á að vista, eða { error } ef skráin má ekki fara í einkageymslu
+  async function keepPrivate(c: Context<AppEnv>, id: number, year: number, file: string, oldFile: string): Promise<string | { error: keyof typeof FILE_ERRORS }> {
     if (file && file === oldFile) return file;
     const dropOld = async () => {
       if (oldFile.startsWith(PRIVATE_PREFIX)) await c.env.MEDIA.delete('private/arsreikningar/' + decodeURIComponent(oldFile.slice(PRIVATE_PREFIX.length)));
     };
     if (!file) { await dropOld(); return ''; }
-    if (!file.startsWith('/media/uploads/')) return file.startsWith(PRIVATE_PREFIX) ? oldFile : file;
+    // Ársreikningur er alltaf ný upphleðsla; aðrar slóðir (ytri, javascript: o.fl.) eru ekki teknar gildar
+    if (!file.startsWith('/media/uploads/')) {
+      if (file.startsWith(PRIVATE_PREFIX)) return oldFile;
+      return { error: 'slod' };
+    }
     const src = decodeURIComponent(file.slice('/media/'.length));
+    // Aðeins skrá sem notandinn hlóð sjálfur upp og er hvergi notuð á vefnum má færa úr almennri geymslu
+    const user = c.get('user')!;
+    const m = await one<{ uploaded_by: number | null }>(c.env.DB, 'SELECT uploaded_by FROM media WHERE key = ?', src);
+    if (!m || m.uploaded_by !== user.id) return { error: 'eigandi' };
+    if ((await mediaUses(c.env.DB, src)).length) return { error: 'notud' };
     const obj = await c.env.MEDIA.get(src);
     if (!obj) return oldFile;
     const name = src.split('/').pop()!;
@@ -255,6 +282,7 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
             <a class={bs.state === 'ok' ? 'btn ghost small' : 'btn small'} href={`/stjorn/felog/${id}#hluti-board`}>Uppfæra stjórn</a>
           </section>
         )}
+        {FILE_ERRORS[c.req.query('villa') as keyof typeof FILE_ERRORS] && <div class="flash err">{FILE_ERRORS[c.req.query('villa') as keyof typeof FILE_ERRORS]}</div>}
         {r?.locked ? <div class="flash">Skrifstofa HSK hefur staðfest tölurnar fyrir {year}.{staff ? '' : ' Hafðu samband við skrifstofuna ef þarf að leiðrétta.'}</div> : null}
         <form method="post" action={`/stjorn/felog/${id}/skil?ar=${year}`} class="edit-form">
           <fieldset disabled={readOnly} class="plain-fieldset">
@@ -317,7 +345,9 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     if (old?.locked && !staff) return c.redirect(`/stjorn/felog/${id}/skil?ar=${year}`);
     const f = await c.req.formData();
     const agm = String(f.get('agm_date') || '').slice(0, 10) || null;
-    const file = await keepPrivate(c, id, year, String(f.get('accounts_file') || '').trim().slice(0, 500), old?.accounts_file ?? '');
+    const kept = await keepPrivate(c, id, year, String(f.get('accounts_file') || '').trim().slice(0, 500), old?.accounts_file ?? '');
+    if (typeof kept !== 'string') return c.redirect(`/stjorn/felog/${id}/skil?ar=${year}&villa=${kept.error}`);
+    const file = kept;
     const reportDone = f.get('report_done') ? (old?.report_done_at || today()) : null;
     const values: unknown[] = [agm, file, reportDone, int(f.get('members_total')), int(f.get('members_18'))];
     let staffSql = '';

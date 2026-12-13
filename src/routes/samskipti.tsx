@@ -6,7 +6,7 @@ import { type AppEnv, type User, all, one, run, sanitizeHtml, dateTime, dateLong
 import { AREAS, SPORTS } from '../content-types';
 import {
   type Audience, type Campaign, KINDS, STATUS, REASONS, APPROVAL_LIMIT, parseAudience, audienceEmpty, audienceCounts, resolveAudience,
-  skipReason, senderName, emailHtml, footerInfo, sendTest, queueCampaign, processQueue, mailReady, campaignContent,
+  skipReason, senderName, emailHtml, footerInfo, sendTest, queueCampaign, processQueue, campaignBlocker, campaignContent,
 } from '../campaigns';
 import { parseContent } from '../email-blocks';
 import { asset } from '../static';
@@ -39,7 +39,7 @@ export function samskiptiRoutes(page: PageFn) {
     const user = c.get('user')!;
     const camp = await one<Campaign>(c.env.DB, 'SELECT * FROM campaigns WHERE id = ?', Number(c.req.param('id')));
     if (!camp) return null;
-    if (!isStaff(user) && (camp.is_template ? false : camp.sender_club_id !== user.club_id)) return null;
+    if (!isStaff(user) && (camp.is_template ? false : (user.club_id == null || camp.sender_club_id !== user.club_id))) return null;
     return camp;
   }
 
@@ -88,7 +88,7 @@ export function samskiptiRoutes(page: PageFn) {
             <p><strong>{(await getSetting(db, 'samskipti_opid', '0')) === '1' ? 'Samskipti eru opin starfsfólki HSK.' : 'Aðeins þú sérð Samskipti.'}</strong> Aðildarfélög sjá þau aldrei. Sýnileika er stýrt á <a href="/stjorn/master">Master-síðunni</a>.</p>
           </div>
         )}
-        {!mailReady(c.env) && <div class="flash err" role="status">Póstþjónusta er ekki tengd. Hægt er að skrifa drög og velja viðtakendur, en ekki senda.</div>}
+        {campaignBlocker(c.env) && <div class="flash err" role="status">{campaignBlocker(c.env)} Hægt er að skrifa drög og velja viðtakendur.</div>}
         <nav class="subtabs">{TABS.map(([k, l]) => <a href={'/stjorn/samskipti' + qs({ tab: k })} class={tab === k ? 'on' : ''}>{l}</a>)}<a href="/stjorn/samskipti/tengilidir">Tengiliðir</a>{isStaff(user) && <a href="/stjorn/samskipti/postsaga">Póstsaga</a>}</nav>
         <div class="kpi-row">
           <div class="kpi"><span>Póstar sendir</span><strong>{fmtNum(kpi?.sent ?? 0)}</strong><small>síðustu 30 daga</small></div>
@@ -706,7 +706,8 @@ export function samskiptiRoutes(page: PageFn) {
     const fresh = (await one<Campaign>(c.env.DB, 'SELECT * FROM campaigns WHERE id = ?', k.id))!;
     if (!counts.sendable) return back(c, k.id, 'Enginn viðtakandi sem hægt er að senda á.', true, 'senda');
     if (!fresh.subject) return back(c, k.id, 'Efnislínu vantar.', true, 'senda');
-        if (!mailReady(c.env)) return back(c, k.id, 'Póstþjónusta er ekki tengd. Ekki er hægt að senda.', true, 'senda');
+    const blocked = campaignBlocker(c.env);
+    if (blocked) return back(c, k.id, blocked, true, 'senda');
     if (!isStaff(user) && counts.sendable > APPROVAL_LIMIT) {
       await run(c.env.DB, "UPDATE campaigns SET status = 'bidur_samthykktar', scheduled_at = ?, updated_at = datetime('now') WHERE id = ?",
         f.get('when') === 'later' && f.get('scheduled_at') ? String(f.get('scheduled_at')).replace('T', ' ') + ':00' : null, k.id);
@@ -729,7 +730,8 @@ export function samskiptiRoutes(page: PageFn) {
     if (!isStaff(user)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
     const k = await load(c);
     if (!k || k.status !== 'bidur_samthykktar') return c.notFound();
-    if (!mailReady(c.env)) return back(c, k.id, 'Póstþjónusta er ekki tengd.', true);
+    const blocked = campaignBlocker(c.env);
+    if (blocked) return back(c, k.id, blocked, true);
     await run(c.env.DB, 'UPDATE campaigns SET approved_by = ? WHERE id = ?', user.id, k.id);
     if (k.scheduled_at && k.scheduled_at > nowIso().replace('T', ' ').slice(0, 19)) {
       await run(c.env.DB, "UPDATE campaigns SET status = 'timasett' WHERE id = ?", k.id);

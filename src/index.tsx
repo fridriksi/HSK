@@ -74,6 +74,11 @@ export default {
     ctx.waitUntil(processQueue(env));
     // Einu sinni á sólarhring (kl. 3:00): póstsaga eldri en eitt ár er hreinsuð
     const t = new Date(event.scheduledTime);
-    if (t.getUTCHours() === 3 && t.getUTCMinutes() === 0) ctx.waitUntil(env.DB.prepare("DELETE FROM mail_log WHERE created_at < datetime('now', '-1 year')").run());
+    // og útrunnum lotum og innskráningartenglum eytt (dags svigrúm óháð tímasniði)
+    if (t.getUTCHours() === 3 && t.getUTCMinutes() === 0) ctx.waitUntil(env.DB.batch([
+      env.DB.prepare("DELETE FROM mail_log WHERE created_at < datetime('now', '-1 year')"),
+      env.DB.prepare("DELETE FROM sessions WHERE expires_at < datetime('now', '-1 day')"),
+      env.DB.prepare("DELETE FROM login_tokens WHERE expires_at < datetime('now', '-1 day')"),
+    ]));
   },
 } satisfies ExportedHandler<AppEnv['Bindings']>;

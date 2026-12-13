@@ -93,6 +93,13 @@ export async function endSession(c: Context<AppEnv>) {
   deleteCookie(c, BAR_COOKIE, { path: '/' });
 }
 
+/** Eyðir öllum lotum notanda nema núverandi lotu (eftir lykilorðsbreytingu). keepCurrent=false eyðir öllum. */
+export async function endOtherSessions(c: Context<AppEnv>, userId: number, keepCurrent = true) {
+  const id = keepCurrent ? getCookie(c, SESSION_COOKIE) : undefined;
+  if (id) await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ? AND id <> ?', userId, await sha256(id));
+  else await run(c.env.DB, 'DELETE FROM sessions WHERE user_id = ?', userId);
+}
+
 /** Les notanda úr setu (ef einhver er) */
 export const VIEW_COOKIE = 'hsk_syn';
 

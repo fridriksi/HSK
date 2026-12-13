@@ -3,6 +3,7 @@ import type { Child } from 'hono/jsx';
 import {
   type AppEnv, all, one, slugify, DEFAULT_TILES, getSetting, dateLong, today, plainText, weekday, timeOf, monthYear, escapeHtml,
   fmtNum, motPublic,
+  safeHref,
 } from '../lib';
 import {
   Layout, PageHead, SectionTabs, NewsCard, EventItem, ResultItem, DateBox, Pager, Prose, Phone, Email,
@@ -40,9 +41,22 @@ const PER_PAGE = 12;
 
 type PageRow = { id: number; parent_id: number | null; slug: string; path: string; title: string; body: string; module: string; sort: number; in_menu: number; status: string };
 
+const CHROME_KEYS = ['notice', 'contact_address', 'contact_phone', 'contact_email', 'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube'];
+
+// Haus og fótur hverrar síðu: valmynd, styrktaraðilar og stillingar sóttar í einni ferð í gagnagrunninn
 async function chrome(c: Context<AppEnv>): Promise<SiteChrome> {
   const db = c.env.DB;
-  const pages = await all<PageRow>(db, "SELECT id, parent_id, path, title, sort, in_menu FROM pages WHERE status = 'published' AND in_menu = 1 ORDER BY sort, title");
+  const d = today();
+  const [pagesRes, sponsorsRes, settingsRes] = await db.batch([
+    db.prepare("SELECT id, parent_id, path, title, sort, in_menu FROM pages WHERE status = 'published' AND in_menu = 1 ORDER BY sort, title"),
+    db.prepare(`SELECT name, logo, url, tier FROM sponsors WHERE (active_from IS NULL OR active_from = '' OR active_from <= ?) AND (active_to IS NULL OR active_to = '' OR active_to >= ?)
+     ORDER BY sort, name`).bind(d, d),
+    db.prepare(`SELECT key, value FROM settings WHERE key IN (${CHROME_KEYS.map(() => '?').join(', ')})`).bind(...CHROME_KEYS),
+  ]);
+  const pages = (pagesRes.results ?? []) as PageRow[];
+  const sponsors = (sponsorsRes.results ?? []) as SiteChrome['sponsors'];
+  const set = new Map(((settingsRes.results ?? []) as { key: string; value: string }[]).map((r) => [r.key, r.value]));
+  const setting = (k: string, fallback = '') => set.get(k) ?? fallback;
   const byParent = new Map<number | null, MenuItem[]>();
   for (const p of pages) {
     const list = byParent.get(p.parent_id) ?? [];
@@ -50,22 +64,18 @@ async function chrome(c: Context<AppEnv>): Promise<SiteChrome> {
     byParent.set(p.parent_id, list);
   }
   const menu = (byParent.get(null) ?? []).map((m) => ({ ...m, children: byParent.get(m.id) ?? [] }));
-  const d = today();
-  const sponsors = await all<SiteChrome['sponsors'][number]>(db,
-    `SELECT name, logo, url, tier FROM sponsors WHERE (active_from IS NULL OR active_from = '' OR active_from <= ?) AND (active_to IS NULL OR active_to = '' OR active_to >= ?)
-     ORDER BY sort, name`, d, d);
   return {
     menu,
     sponsors,
-    notice: await getSetting(db, 'notice'),
+    notice: setting('notice'),
     contact: {
-      address: await getSetting(db, 'contact_address', 'Selinu, Engjavegi 48, 800 Selfossi'),
-      phone: await getSetting(db, 'contact_phone', '482 1189'),
-      email: await getSetting(db, 'contact_email', 'hsk@hsk.is'),
+      address: setting('contact_address', 'Selinu, Engjavegi 48, 800 Selfossi'),
+      phone: setting('contact_phone', '482 1189'),
+      email: setting('contact_email', 'hsk@hsk.is'),
     },
     // Samfélagsmiðlar HSK (stillt í Forsíða og stillingar); röðin birtist aðeins ef einhver slóð er skráð
-    social: (await Promise.all(([['Facebook', 'facebook'], ['Instagram', 'instagram'], ['TikTok', 'tiktok'], ['YouTube', 'youtube']] as const)
-      .map(async ([name, icon]) => ({ name, icon, url: (await getSetting(db, 'social_' + icon)).trim() }))))
+    social: (([['Facebook', 'facebook'], ['Instagram', 'instagram'], ['TikTok', 'tiktok'], ['YouTube', 'youtube']] as const)
+      .map(([name, icon]) => ({ name, icon, url: setting('social_' + icon).trim() })))
       .filter((x) => /^https?:\/\//.test(x.url)),
   };
 }
@@ -155,7 +165,7 @@ app.get('/', async (c) => {
             <div>
               <h1>{hero.title}</h1>
               {hero.text && <p>{hero.text}</p>}
-              {hero.link && <a class="btn-hero" href={hero.link}>{hero.button || 'Nánar'}<Icon name="chevronRight" /></a>}
+              {safeHref(hero.link) && <a class="btn-hero" href={safeHref(hero.link)}>{hero.button || 'Nánar'}<Icon name="chevronRight" /></a>}
             </div>
           </div>
         </section>
@@ -481,7 +491,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
         <Prose html={e.description} />
         <p class="btn-row">
           {e.url && <a class="btn" href={e.url} rel="noopener">Skráning og nánari upplýsingar</a>}
-          {e.attachment && <a class={e.url ? 'btn ghost' : 'btn'} href={e.attachment}><Icon name="file" />{isMot ? 'Boðsbréf og reglugerð' : 'Fylgiskjal'}</a>}
+          {safeHref(e.attachment) && <a class={e.url ? 'btn ghost' : 'btn'} href={safeHref(e.attachment)}><Icon name="file" />{isMot ? 'Boðsbréf og reglugerð' : 'Fylgiskjal'}</a>}
           <a class="btn ghost" href={`/vidburdur/${e.id}.ics`}><Icon name="calendar" />Bæta í dagatal</a>
         </p>
         {liveMeet && <p><a class="btn ghost" href={`/mot/beint/${liveMeet.slug}`}><Icon name="trophy" />Lifandi úrslit og stigakeppni</a></p>}
@@ -601,7 +611,7 @@ app.get('/urslit/:id{[0-9]+}', async (c) => {
         <p class="meta">{dateLong(r.date)}{r.sport && <> · {r.sport}</>}{r.event_id && <> · <a href={'/vidburdur/' + r.event_id}>Um mótið</a></>}</p>
         {names.length > 0 && <p class="help-line">Smelltu á nafn keppanda til að sjá öll úrslit hans á mótum HSK.</p>}
         <div class="table-wrap"><Prose html={body} /></div>
-        {r.attachment && <p><a class="btn ghost" href={r.attachment}><Icon name="file" />{r.body.includes('class="urslit"') ? 'Upprunalega skjalið' : 'Úrslit í skjali'}</a></p>}
+        {safeHref(r.attachment) && <p><a class="btn ghost" href={safeHref(r.attachment)}><Icon name="file" />{r.body.includes('class="urslit"') ? 'Upprunalega skjalið' : 'Úrslit í skjali'}</a></p>}
         <ShareBar url={new URL('/urslit/' + r.id, c.req.url).href} title={r.title} />
       </div>
     </article>
@@ -638,7 +648,7 @@ app.get('/skjal/:id{[0-9]+}', async (c) => {
     'SELECT id, title, category, date, file, body, content FROM documents WHERE id = ?', c.req.param('id'));
   if (!d) return notFound(c);
   if (!d.content) return d.file ? c.redirect(d.file, 302) : notFound(c);
-  const download = d.file ? <a class="btn ghost" href={d.file} download><Icon name="download" />Sækja frumskjal ({fileKind(d.file)})</a> : null;
+  const download = safeHref(d.file) ? <a class="btn ghost" href={safeHref(d.file)} download><Icon name="download" />Sækja frumskjal ({fileKind(d.file)})</a> : null;
   if (c.req.query('brot') === '1') {
     c.header('Cache-Control', 'no-store');
     return c.html((<div class="doc-view"><Prose html={d.content} />{download && <p class="doc-actions">{download}</p>}</div>).toString());
@@ -664,7 +674,7 @@ app.get('/thingskjal/:id{[0-9]+}', async (c) => {
     'SELECT d.id, d.title, d.file, d.content, a.title AS atitle, a.slug, a.date, a.status FROM assembly_docs d JOIN assemblies a ON a.id = d.assembly_id WHERE d.id = ?', c.req.param('id'));
   if (!d || d.status !== 'published') return notFound(c);
   if (!d.content) return c.redirect(d.file, 302);
-  const download = <a class="btn ghost" href={d.file} download><Icon name="download" />Sækja frumskjal ({fileKind(d.file)})</a>;
+  const download = <a class="btn ghost" href={safeHref(d.file)} download><Icon name="download" />Sækja frumskjal ({fileKind(d.file)})</a>;
   if (c.req.query('brot') === '1') {
     c.header('Cache-Control', 'no-store');
     return c.html((<div class="doc-view"><Prose html={d.content} /><p class="doc-actions">{download}</p></div>).toString());

@@ -5,6 +5,7 @@ import type { Child } from 'hono/jsx';
 import { raw } from 'hono/html';
 import { type AppEnv, all, one, run, fmtNum } from '../lib';
 import { contentTypes } from '../content-types';
+import { dropPrivateReports } from './skil';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
 type Item = { id: string; label: string; detail?: string; href?: string; checked: boolean; note?: string };
@@ -203,7 +204,11 @@ export function registerHreinsun(app: Hono<AppEnv>, _page: PageFn, mediaUses: (d
       await run(db, 'UPDATE applications SET round_id = NULL WHERE round_id = ?', id);
       await run(db, 'DELETE FROM grant_rounds WHERE id = ?', id); add('úthlutunum');
     }
-    for (const id of ids('skyrslur')) { await run(db, 'DELETE FROM club_reports WHERE id = ?', id); add('skýrsluskilum'); }
+    for (const id of ids('skyrslur')) {
+      const rep = await one<{ club_id: number; year: number }>(db, 'SELECT club_id, year FROM club_reports WHERE id = ?', id);
+      if (rep) await dropPrivateReports(c.env, rep.club_id, rep.year);
+      await run(db, 'DELETE FROM club_reports WHERE id = ?', id); add('skýrsluskilum');
+    }
     for (const id of ids('thing')) {
       await run(db, 'DELETE FROM assembly_delegates WHERE assembly_id = ?', id);
       await run(db, 'DELETE FROM assembly_docs WHERE assembly_id = ?', id);

@@ -146,6 +146,12 @@ export function sanitizeHtml(html: string): string {
   return sanitizer.process(html || '');
 }
 
+/** Slóð sem má fara í href/src: innan vefsins („/…“ en ekki „//…“) eða http(s). Annað (javascript:, data: …) verður tómt. */
+export function safeHref(v: string | null | undefined): string {
+  const s = String(v ?? '').trim();
+  return /^(\/(?![\/\\])|https?:\/\/)/i.test(s) ? s : '';
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

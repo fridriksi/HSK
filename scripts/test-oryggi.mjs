@@ -73,6 +73,21 @@ const opnad = String(Date.now() - 60000);
 const [a, b] = await Promise.all(['Fyrri', 'Seinni'].map((nafn) => anon.post(`${BASE}/skraning/${pid}`, { form: { nafn, opnad }, maxRedirects: 0 })));
 const n = sql(`SELECT count(*) AS n FROM form_entries WHERE page_id = ${pid}`)[0].n;
 ok(n === 1 && [a.status(), b.status()].sort().join() === '303,400', 'Tvær skráningar um síðasta plássið: aðeins ein vistast');
+// 2a. Fylgiskjal viðburðar: javascript:-slóð er ekki vistuð
+await req.post(`${BASE}/stjorn/vidburdir/nytt`, { form: { title: `Prófun js ${stamp}`, starts_at: `${year}-12-31T12:00`, attachment: 'javascript:alert(1)', status: 'draft' } });
+const evRow = sql(`SELECT id, attachment FROM events WHERE title = ${q(`Prófun js ${stamp}`)}`)[0];
+ok(evRow && evRow.attachment === '', 'javascript:-slóð í fylgiskjali viðburðar er ekki vistuð');
+if (evRow) sql(`DELETE FROM events WHERE id = ${evRow.id}`);
+
+// 2b. Skil: javascript:-slóð og skrá sem annar hlóð upp eru ekki teknar gildar sem ársreikningur
+const js = await req.post(`${BASE}/stjorn/felog/${club}/skil?ar=${year}`, { form: { ...keep, accounts_file: 'javascript:alert(document.domain)' }, maxRedirects: 0 });
+ok(/villa=slod/.test(js.headers().location ?? '') && !String(sql(`SELECT accounts_file FROM club_reports WHERE club_id = ${club} AND year = ${year}`)[0]?.accounts_file ?? '').startsWith('javascript'), 'javascript:-slóð er ekki vistuð sem ársreikningur');
+const other = await (await req.post(`${BASE}/stjorn/upload`, { multipart: { file: { name: `annars-${stamp}.png`, mimeType: 'image/png', buffer: png } } })).json();
+sql(`UPDATE media SET uploaded_by = NULL WHERE key = ${q(other.location.slice('/media/'.length))}`);
+const moved = await req.post(`${BASE}/stjorn/felog/${club}/skil?ar=${year}`, { form: { ...keep, accounts_file: other.location }, maxRedirects: 0 });
+ok(/villa=eigandi/.test(moved.headers().location ?? '') && (await anon.get(BASE + other.location)).status() === 200, 'Skrá sem annar hlóð upp er ekki færð í einkageymslu félags');
+await req.post(`${BASE}/stjorn/skrar/eyda`, { form: { key: other.location.slice('/media/'.length) } });
+
 sql(`DELETE FROM form_entries WHERE page_id = ${pid}; DELETE FROM page_forms WHERE page_id = ${pid}; DELETE FROM pages WHERE id = ${pid}`);
 
 // 4. Mótsúrslit: eldri færsla (send eftir netrof) skrifar ekki yfir niðurstöðu sem annar hefur breytt
@@ -90,7 +105,24 @@ if (ev) {
   const now = sql(`SELECT result FROM meet_entries WHERE id = ${entry.id}`)[0].result;
   ok(fix.changed === 1 && stale.changed === 0 && stale.conflicts?.length === 1 && now === '12.34', 'Eldri færsla úr síma skrifar ekki yfir nýrri niðurstöðu');
   sql(`UPDATE meet_entries SET result = ${q(entry.result ?? '')} WHERE id = ${entry.id}`);
+  // Staða greinar: eldri færsla breytir ekki stöðu sem annar hefur breytt síðan
+  const st = sql(`SELECT status FROM meet_events WHERE id = ${ev.id}`)[0].status;
+  sql(`UPDATE meet_events SET status = 'lokid' WHERE id = ${ev.id}`);
+  const old = await (await req.post(url, { headers, form: { ev_status: 'i_gangi', o_ev_status: st === 'lokid' ? 'opin' : st } })).json();
+  ok(sql(`SELECT status FROM meet_events WHERE id = ${ev.id}`)[0].status === 'lokid' && old.conflicts?.includes('ev_status'), 'Eldri færsla breytir ekki stöðu greinar sem annar hefur breytt');
+  sql(`UPDATE meet_events SET status = ${q(st)} WHERE id = ${ev.id}`);
 } else console.log('– Ekkert mót með keppendum í staðbundnum gögnum; keyrðu smoke-mot.mjs fyrst');
+const kast = sql("SELECT e.id, e.meet_id FROM meet_events e WHERE e.kind IN ('stokk', 'kast') AND EXISTS (SELECT 1 FROM meet_entries x WHERE x.event_id = e.id) ORDER BY e.id DESC LIMIT 1")[0];
+if (kast) {
+  const entry = sql(`SELECT id, attempts, result FROM meet_entries WHERE event_id = ${kast.id} ORDER BY id LIMIT 1`)[0];
+  const url = `${BASE}/stjorn/mot/${kast.meet_id}/grein/${kast.id}`;
+  const bad = await (await req.post(url, { headers: { 'x-mot-fetch': '1' }, form: { [`a_${entry.id}_1`]: '645' } })).json();
+  const after = sql(`SELECT attempts, result FROM meet_entries WHERE id = ${entry.id}`)[0];
+  ok(bad.changed === 0 && bad.problems?.some((p) => p.includes('ólæsileg')) && after.result === entry.result, 'Óraunhæf tilraun (645 m) er ekki vistuð og sagt frá því');
+  const good = await (await req.post(url, { headers: { 'x-mot-fetch': '1' }, form: { [`a_${entry.id}_1`]: '6,45m' } })).json();
+  ok(good.changed === 1 && sql(`SELECT result FROM meet_entries WHERE id = ${entry.id}`)[0].result === '6.45', '„6,45m“ er lesið sem 6,45 m');
+  sql(`UPDATE meet_entries SET attempts = ${q(entry.attempts ?? '')}, result = ${q(entry.result ?? '')} WHERE id = ${entry.id}`);
+}
 
 // 5. Aðgangstenglar greinastjóra fara ekki í umferðargögn
 await anon.get(`${BASE}/motaskraning/ogildur-${stamp}`, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' } });

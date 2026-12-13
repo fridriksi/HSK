@@ -40,6 +40,8 @@
       if (!keep) continue;
       if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
       out.push([el.name, String(el.value)]);
+      // Reitir greinarinnar (staða, vindur, hæðir) fara með upphaflegu gildi svo netþjónninn sjái ef annar breytti þeim
+      if (!m && !v) out.push(['o_' + el.name, el.tagName === 'SELECT' ? ([...el.options].find((o) => o.defaultSelected) || el.options[0] || { value: '' }).value : el.defaultValue]);
     }
     return out;
   };
@@ -49,7 +51,7 @@
     const prev = q.find((x) => x.url === item.url);
     if (!prev) { q.push(item); write(q); return; }
     const map = new Map(prev.data);
-    for (const [k, v] of item.data) if (!(k.startsWith('v_') && map.has(k))) map.set(k, v);
+    for (const [k, v] of item.data) if (!((k.startsWith('v_') || k.startsWith('o_')) && map.has(k))) map.set(k, v);
     prev.data = [...map.entries()];
     prev.at = item.at;
     write(q);
