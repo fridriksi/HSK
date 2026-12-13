@@ -1,5 +1,17 @@
 // Valmynd á farsíma, sía á félögum og myndaskoðari
 (() => {
+  // Mynd sem finnst ekki: auglýsing er falin, smámynd fær HSK-merkið og forsíðumynd víkur fyrir bláum bakgrunni
+  const broken = (img) => {
+    if (img.dataset.broken) return;
+    img.dataset.broken = '1';
+    const ad = img.closest('.ad-side, .ad-row, .ad');
+    if (ad) { ad.hidden = true; return; }
+    if (img.closest('.thumb')) { img.src = '/img/hsk-merki.svg'; img.classList.add('ph'); img.alt = ''; return; }
+    if (img.closest('.h2-hero, .hero-main')) img.remove();
+  };
+  document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement) broken(e.target); }, true);
+  // Myndir sem brugðust áður en skriftan hlóðst
+  for (const img of document.images) if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) broken(img);
   // Fellivalmynd í síma: opnast með Valmynd-hnappi, undirsíður opnast með ör
   const toggle = document.querySelector('.menu-toggle');
   const nav = document.getElementById('valmynd');

@@ -3,7 +3,7 @@
 // úr birtingu og eytt.
 //   node scripts/roundtrip-test.mjs   (með `npx wrangler dev --port 8787` í gangi, staðbundinn gagnagrunnur)
 import { createRequire } from 'node:module';
-import { existsSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,10 +28,6 @@ const browser = await chromium.launch();
 async function newPage() {
   const ctx = await browser.newContext();
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  await ctx.route(/cdn\.jsdelivr\.net\/npm\/tinymce@6\.8\.5\//, (r) => {
-    const file = 'node_modules/tinymce/' + new URL(r.request().url()).pathname.split('/tinymce@6.8.5/')[1];
-    return existsSync(file) ? r.fulfill({ path: file }) : r.fulfill({ status: 404 });
-  });
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
       const d = document.querySelector('dialog.confirm-dlg[open]');

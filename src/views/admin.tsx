@@ -14,8 +14,8 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
   const staff = user && (user.role === 'admin' || user.role === 'editor');
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
-    samskipti: 'mail', nefndir: 'user', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
-    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'trophy', yfirferd: 'clipboard', master: 'sliders', umferd: 'chart', hjalp: 'help', einstaklingar: 'contacts',
+    samskipti: 'mail', nefndir: 'sitemap', skjol: 'folder', heradsthing: 'gavel', sidur: 'layout', stillingar: 'sliders', styrktaradilar: 'star',
+    skrar: 'image', notendur: 'key', skil: 'inbox', umsoknir: 'clipboard', mot: 'stopwatch', yfirferd: 'checklist', master: 'sliders', umferd: 'chart', hjalp: 'help', einstaklingar: 'contacts',
   };
   // Yfirflokkur síðu (birtist fyrir ofan fyrirsögn), sami og í valmyndinni
   const GROUP: Record<string, string> = {
@@ -179,7 +179,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
         ) : (
           <main class="login-main">{children}</main>
         )}
-        <script src="https://cdn.jsdelivr.net/npm/tinymce@6.8.5/tinymce.min.js" referrerpolicy="origin"></script>
+        <script src="/vendor/tinymce/tinymce.min.js"></script>
         <script src={asset('/js/admin.js')} data-tinymce-is={asset('/js/tinymce-is.js')}></script>
         <script src={asset('/js/tables.js')} defer></script>
       </body>

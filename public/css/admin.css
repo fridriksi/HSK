@@ -135,8 +135,8 @@ html.side-compact .side-mini .i-open { display: block; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 20px 20px; margin: 20px 0; }
 .panel.attention { border-color: var(--warn-line); background: var(--warn-tint); }
 .approve-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.reject-form { display: flex; gap: 8px; flex: 1; min-width: 280px; }
-.reject-form input { flex: 1; }
+.reject-form { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: min(280px, 100%); }
+.reject-form input { flex: 1 1 200px; min-width: 0; }
 
 .row-actions { text-align: right; white-space: nowrap; }
 .row-actions > * { margin-left: 4px; }
@@ -499,7 +499,7 @@ tr.dragging { opacity: .5; background: var(--tint); }
 /* Stjórn félags */
 .board-edit { display: grid; gap: 12px; justify-items: start; }
 .board-edit [data-board-list] { display: grid; gap: 12px; width: 100%; }
-.board-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; width: 100%; box-sizing: border-box; }
+.board-row { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; width: 100%; box-sizing: border-box; }
 .board-row label { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .board-row input, .board-row select { width: 100%; padding: 8px 12px; border: 1px solid var(--field); border-radius: 4px; font: inherit; font-size: var(--fs-label); color: var(--ink, var(--ink)); background: #fff; box-sizing: border-box; }
 .board-role { align-content: start; }
@@ -835,6 +835,12 @@ form.inline { display: inline; }
 .mot-offline { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 6px; padding: 12px 12px; font-weight: 600; }
 .mot-heat-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .mot-heat-head h2 { margin: 0; }
+/* Árangursskráning (vefumsjón og greinastjórar): reitir eftir staðli, þéttari bólstrun í töflum */
+.mot-entry :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select) { max-width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--field); border-radius: 4px; font: inherit; font-size: 16px; background: #fff; color: inherit; }
+.mot-entry :is(input, select):focus { border-color: var(--blue); outline: 2px solid rgba(0, 51, 160, .15); }
+.mot-evstatus { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-label); max-width: 100%; }
+.mot-wind { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-label); }
+.mot-bars { display: grid; gap: 4px; margin-bottom: 12px; font-weight: 700; font-size: var(--fs-label); }
 .mot-tbl input, .mot-tbl select { font-size: 16px; padding: 8px; }
 .mot-tbl .mot-res { width: 6.5em; font-variant-numeric: tabular-nums; }
 .mot-num { width: 3em; text-align: center; }
@@ -1146,8 +1152,8 @@ form.inline { display: inline; }
 .dash-stats small { color: var(--muted); font-size: var(--fs-small); }
 .dash-stats .up { color: var(--ok); font-weight: 700; }
 .dash-stats .down { color: var(--danger); font-weight: 700; }
-.dash-facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 24px; margin: 32px 0 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.dash-facts dt { font: 700 var(--fs-xs) var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.dash-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 24px; margin: 32px 0 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.dash-facts dt { font: 700 var(--fs-xs) var(--body); letter-spacing: .06em; overflow-wrap: anywhere; hyphens: auto; text-transform: uppercase; color: var(--muted); }
 .dash-facts dd { margin: 4px 0 0; font: 700 1.2rem var(--display); }
 .dash-facts a { color: var(--ink); text-decoration: none; }
 .dash-facts a:hover { color: var(--blue); }

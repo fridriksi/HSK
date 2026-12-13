@@ -848,7 +848,7 @@ export async function saveEvent(c: Context<AppEnv>, m: Meet, eventId: number, wh
 
 /** Greinastjórar: skráning án innskráningar með tímabundnum tengli (utan /stjorn) */
 export function registerMotOfficials(app: Hono<AppEnv>) {
-  const shell = (title: string, body: string) => `<!doctype html><html lang="is"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} – Mótakerfi HSK</title><link rel="icon" href="/img/hsk-merki.svg" type="image/svg+xml"><link rel="stylesheet" href="${asset('/css/admin.css')}"><link rel="stylesheet" href="${asset('/css/tables.css')}"></head><body class="mot-official-body"><main class="mot-official-main">${body}</main><script src="${asset('/js/mot.js')}" defer></script></body></html>`;
+  const shell = (title: string, body: string) => `<!doctype html><html lang="is"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} – Mótakerfi HSK</title><link rel="icon" href="/img/hsk-merki.svg" type="image/svg+xml"><link rel="stylesheet" href="${asset('/css/admin.css')}"><link rel="stylesheet" href="${asset('/css/tables.css')}"></head><body class="mot-official-body"><main class="mot-official-main">${body}</main><script src="${asset('/js/tables.js')}" defer></script><script src="${asset('/js/mot.js')}" defer></script></body></html>`;
   async function ctx(c: Context<AppEnv>) {
     const o = await officialByToken(c.env.DB, c.req.param('token') ?? '', today());
     if (!o) return null;

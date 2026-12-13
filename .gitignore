@@ -7,3 +7,4 @@ public/vendor/
 src/static-files.ts
 src/record-catalogue-data.ts
 __pycache__/
+assets/
