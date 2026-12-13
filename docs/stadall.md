@@ -205,7 +205,7 @@ Reglur:
 - Hnappur við hlið reits (t.d. *Hlaða upp* við slóðarreit, *Sía* í síunarstiku) teygist í hæð reitsins. Það er rétt.
 - Tengill sem lítur út eins og hnappur er `<a class="btn">`. Hnappur sem lítur út eins og tengill er `<button class="linklike">`.
 - Hnappur í formi á opinbera vefnum (`.gf`) er `.btn` og raðast til vinstri.
-- Sérhnappar sem má nota: `.btn-hero` (hvítur hnappur ofan á forsíðumynd, sömu stærðir og `.btn`), `.icon-btn` (táknhnappar í valmyndaritli), `.sort-btn` og `.t-sort` (röðun).
+- Sérhnappar sem má nota: `.btn-hero` (hvítur hnappur ofan á forsíðumynd, sömu stærðir og `.btn`), `.icon-btn` (táknhnappar í valmyndaritli), `.search-go` (stækkunargler sem sendir leitarreit hauss), `.sort-btn` og `.t-sort` (röðun).
 - Ekki nota `style="…"` á hnappa og ekki búa til nýja hnappaklasa.
 
 ### Hnappar neðst á efnissíðum (fréttir, mót, albúm)

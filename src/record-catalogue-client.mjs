@@ -172,6 +172,15 @@ if (catalogue) {
     for (const name of [...new Set(records.flatMap((row) => row.categories))].sort((a, b) => rank(a) - rank(b) || icelandic.compare(a, b))) category.add(new Option(name, name));
     setOptions(age, records.flatMap(agesOf));
     setOptions(year, records.map(yearOf), true);
+    // Tenglar af forsíðu o.fl. geta sent síur í slóðinni (?grein=…&ar=…&leit=…)
+    const params = new URLSearchParams(location.search);
+    for (const [name, field] of [['leit', search], ['grein', eventFilter], ['flokkur', category], ['aldur', age], ['ar', year]]) {
+      const value = params.get(name);
+      if (!value) continue;
+      if (field.tagName === 'SELECT' && !Array.from(field.options).some((o) => o.value === value)) continue;
+      field.value = value;
+    }
+    if (params.get('gildandi') === '1') onlyCurrent.checked = true;
     controls.querySelector('fieldset').disabled = false;
     for (const button of sortButtons) button.disabled = false;
     filter();

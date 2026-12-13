@@ -73,7 +73,10 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .main-nav .sub a:hover { background: var(--tint); color: var(--blue); }
 .main-nav li.has-sub:hover .sub, .main-nav li.has-sub:focus-within .sub { display: block; }
 .nav-search { position: relative; }
-.nav-search .icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+/* Stækkunarglerið er leitarhnappur ofan á vinstri enda reitsins */
+.nav-search .search-go { position: absolute; left: 0; top: 0; bottom: 0; width: 34px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 4px 0 0 4px; }
+.nav-search .search-go:hover, .nav-search .search-go:focus-visible { color: var(--blue); }
+.nav-search .search-go .icon { margin: 0; }
 .nav-search .filter-input { width: 230px; padding-inline-start: 34px; transition: width .2s; }
 .nav-search .filter-input:focus { width: 290px; }
 @media (max-width: 1200px) { .nav-search .filter-input { width: 190px; } .nav-search .filter-input:focus { width: 230px; } }
@@ -455,10 +458,21 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
   .h2-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .h2-block { padding-top: 32px; }
 }
+/* Flýtileiðir undir stóru myndinni: aðeins í síma */
+.h2-quick { display: none; }
 @media (max-width: 720px) {
   .h2-tiles { gap: 12px; }
   .h2-tiles a { padding: 16px 20px; }
-  .h2-hero { min-height: 340px; }
+  /* Styttri forsíðumynd svo fréttir og flýtileiðir sjáist strax */
+  .h2-hero { min-height: 240px; }
+  .h2-hero-txt { padding-block: 32px 20px; }
+  .h2-hero-txt > div::before { margin-bottom: 12px; }
+  .h2-hero h1 { margin-bottom: 8px; }
+  .h2-hero p { margin-bottom: 12px; font-size: var(--fs-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .h2-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-block: 12px; }
+  .h2-quick a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 8px 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--ink); font-weight: 600; font-size: var(--fs-small); text-align: center; text-decoration: none; }
+  .h2-quick a:hover, .h2-quick a:focus-visible { border-color: var(--blue); color: var(--blue); }
+  .h2-quick .icon { margin: 0; color: var(--blue); }
 }
 
 /* Mót og viðburðir í dagskrá */

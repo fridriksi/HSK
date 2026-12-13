@@ -92,8 +92,8 @@ export const Layout: FC<{
                 <li class="search-li">
                   <form action="/leit" method="get" class="nav-search" role="search">
                     <label class="sr" for="leit-q">Leita</label>
-                    <Icon name="search" />
                     <input class="filter-input" id="leit-q" name="q" type="search" placeholder="Leita" />
+                    <button type="submit" class="search-go" aria-label="Leita" title="Leita"><Icon name="search" /></button>
                   </form>
                 </li>
               </ul>

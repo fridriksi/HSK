@@ -160,6 +160,12 @@ app.get('/', async (c) => {
           </div>
         </section>
       )}
+      {/* Flýtileiðir undir stóru myndinni, aðeins sýndar í síma */}
+      <nav class="wrap h2-quick" aria-label="Flýtileiðir">
+        <a href={eventsPage.path}><Icon name="calendar" />{eventsPage.title}</a>
+        <a href={resultsPage.path}><Icon name="trophy" />{resultsPage.title}</a>
+        <a href="#finndu-felag"><Icon name="users" />Finndu félag</a>
+      </nav>
 
       <div class="home2-body">
       {ad('forsida-hlid') && <aside class="ad-side" aria-label="Auglýsing"><div class="ad-side-in"><AdBanner ad={ad('forsida-hlid')!} /></div></aside>}
@@ -216,7 +222,7 @@ app.get('/', async (c) => {
             <div class="h2-head"><h2>Nýjustu HSK met</h2><a href={recordsPage.path}>Öll met</a></div>
             <ul class="event-list rec-list">
               {records.map((r) => (
-                <li class="event-item"><a href="/mot/hsk-met">
+                <li class="event-item"><a href={recordFilterLink(recordsPage.path, r)}>
                   <DateBox d={recordIso(r.dateKey)} />
                   <span class="ev-txt">
                     {r.groups.length > 0 && <span class="kind-tag">{r.groups.join(' · ')}</span>}
@@ -233,7 +239,7 @@ app.get('/', async (c) => {
       {ad('forsida-nedri') && <div class="wrap ad-row"><AdBanner ad={ad('forsida-nedri')!} /></div>}
 
       <section class="wrap h2-block">
-        <div class="h2-finder">
+        <div class="h2-finder" id="finndu-felag">
         <div>
           <h2>Finndu félag</h2>
           <p>{clubCount} íþrótta- og ungmennafélög á Suðurlandi eru aðilar að HSK. Leitaðu eftir nafni, íþróttagrein eða heimabyggð.</p>
@@ -276,6 +282,15 @@ app.get('/', async (c) => {
   ), { description: 'Héraðssambandið Skarphéðinn (HSK) er héraðssamband íþrótta- og ungmennafélaga á Suðurlandi, stofnað 1910.' });
 });
 
+// Tengill á metaskrána síaða að tilteknu meti (grein, ár og keppandi)
+const recordFilterLink = (path: string, r: { event: string; athlete?: string; dateKey?: number }) => {
+  const q = new URLSearchParams();
+  if (r.event) q.set('grein', r.event);
+  if (r.dateKey) q.set('ar', String(Math.floor(r.dateKey / 10000)));
+  if (r.athlete) q.set('leit', r.athlete);
+  const s = q.toString();
+  return s ? `${path}?${s}` : path;
+};
 const recordIso = (k: number) => `${Math.floor(k / 10000)}-${String(Math.floor(k / 100) % 100).padStart(2, '0')}-${String(k % 100).padStart(2, '0')}`;
 
 /** Árangur með einingu: tími í hlaupum og sundi, metrar í köstum og stökkum, stig í þrautum */
