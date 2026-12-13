@@ -17,7 +17,7 @@ async function login(p, email) {
   await p.goto(`${BASE}/stjorn/innskraning/gleymt`);
   await p.fill('#email', email);
   await p.click('button:has-text("Senda tengil")');
-  await p.locator('.dev-box a').click();
+  await p.locator('.dev-box a').click(); await p.click('form[action="/stjorn/innskra"] button');
   await p.waitForURL(/adgangur/);
   await p.goto(`${BASE}/stjorn`);
 }

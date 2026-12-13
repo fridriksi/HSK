@@ -18,6 +18,7 @@ async function login(page, email) {
   await link.waitFor({ timeout: 10000 }).catch(() => {});
   if (!(await link.count())) return false;
   await link.click();
+  await page.click('form[action="/stjorn/innskra"] button');
   await page.waitForURL(/adgangur\?nytt=1/);
   await page.goto(`${BASE}/stjorn`);
   return true;
@@ -63,9 +64,13 @@ try {
     await lp.click('a:has-text("Gleymt lykilorð?")');
     await lp.fill('#email', 'stjornandi@hsk.is');
     await lp.click('button:has-text("Senda tengil")');
-    await lp.locator('.dev-box a').click();
+    const href = await lp.locator('.dev-box a').getAttribute('href');
+    // Póstskanni sem opnar tengilinn sjálfkrafa: tengillinn gildir áfram og ekkert breytist
+    const scan = await lp.request.get(href.replace(/^https?:\/\/[^/]+/, BASE));
+    ok(scan.status() === 200 && (await scan.text()).includes('action="/stjorn/innskra"'), 'Gleymt lykilorð: að opna tengilinn notar hann ekki (staðfestingarsíða)');
+    await lp.locator('.dev-box a').click(); await lp.click('form[action="/stjorn/innskra"] button');
     await lp.waitForURL(/adgangur\?nytt=1/);
-    ok(await lp.locator('.flash.ok:has-text("Veldu lykilorð")').count() === 1 && await lp.locator('#current').count() === 0, 'Gleymt lykilorð: tengill opnar „Minn aðgangur“ til að velja nýtt lykilorð');
+    ok(await lp.locator('.flash.ok:has-text("lykilorð til að nota næst")').count() === 1 && await lp.locator('#current').count() === 0, 'Gleymt lykilorð: tengill opnar „Minn aðgangur“ til að velja nýtt lykilorð');
     await lp.close();
   }
   ok(await admin.locator('a:has-text("Notendur")').count() > 0, 'Stjórnandi sér notendastjórnun');
@@ -933,7 +938,7 @@ try {
   await photo.goto(`${BASE}/stjorn/innskraning/gleymt`);
   await photo.fill('#email', photoEmail);
   await photo.click('button:has-text("Senda tengil")');
-  await photo.locator('.dev-box a').click();
+  await photo.locator('.dev-box a').click(); await photo.click('form[action="/stjorn/innskra"] button');
   await photo.waitForURL(/adgangur/);
   await photo.goto(`${BASE}/stjorn`);
   await photo.waitForURL(/\/stjorn\/myndasofn/);

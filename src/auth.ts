@@ -58,12 +58,15 @@ export async function createLoginToken(env: Env, email: string, minutes = TOKEN_
   return token;
 }
 
+/** Er tengillinn enn gildur? Notar hann ekki (staðfestingarsíðan sýnir hnapp fyrst, svo póstskannar eyði honum ekki). */
+export async function loginTokenValid(env: Env, token: string): Promise<boolean> {
+  return !!(await one(env.DB, 'SELECT 1 FROM login_tokens WHERE token_hash = ? AND used = 0 AND expires_at >= ?', await sha256(token), nowIso()));
+}
+
 export async function consumeLoginToken(env: Env, token: string): Promise<string | null> {
-  const hash = await sha256(token);
-  const row = await one<{ email: string; expires_at: string; used: number }>(env.DB, 'SELECT email, expires_at, used FROM login_tokens WHERE token_hash = ?', hash);
-  if (!row || row.used || row.expires_at < nowIso()) return null;
-  await run(env.DB, 'UPDATE login_tokens SET used = 1 WHERE token_hash = ?', hash);
-  return row.email;
+  // Ein aðgerð: tveir samtímis smellir (eða póstskanni og notandi) geta ekki báðir notað sama tengil
+  const row = await one<{ email: string }>(env.DB, 'UPDATE login_tokens SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at >= ? RETURNING email', await sha256(token), nowIso());
+  return row?.email ?? null;
 }
 
 export async function startSession(c: Context<AppEnv>, user: User) {

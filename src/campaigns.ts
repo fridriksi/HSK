@@ -315,7 +315,8 @@ export async function queueCampaign(env: Env, id: number) {
     const people = await resolveAudience(env.DB, parseAudience(c.audience), c.sender_club_id);
     const stmts = people.map((p) => {
       const reason = skipReason(p);
-      return env.DB.prepare('INSERT INTO campaign_recipients (campaign_id, contact_id, name, email, status, reason) VALUES (?, ?, ?, ?, ?, ?)')
+      // OR IGNORE + einkvæmur lykill (útsending, netfang): tvær samtímis keyrslur bæta engum við tvisvar
+      return env.DB.prepare('INSERT OR IGNORE INTO campaign_recipients (campaign_id, contact_id, name, email, status, reason) VALUES (?, ?, ?, ?, ?, ?)')
         .bind(id, p.contact_id, p.name, p.email.trim(), reason ? 'skipped' : 'queued', reason);
     });
     for (let i = 0; i < stmts.length; i += 100) await env.DB.batch(stmts.slice(i, i + 100));
@@ -330,14 +331,27 @@ export async function processQueue(env: Env, maxBatches = 4) {
   const mode = mailReady(env);
   if (!mode) return;
   // Tímasettar útsendingar sem komið er að
+  // Tímasettar útsendingar sem komið er að (viðtakendur fara aðeins einu sinni í biðröð, sjá queueCampaign)
   const due = await all<{ id: number }>(env.DB, "SELECT id FROM campaigns WHERE status = 'timasett' AND scheduled_at <= datetime('now') AND deleted_at IS NULL");
   for (const d of due) await queueCampaign(env, d.id);
+  // Lota sem var tekin frá en kláraðist ekki (keyrslan stöðvaðist í miðri sendingu), eldri en 15 mínútna:
+  // Resend: sett aftur í biðröð; Idempotency-Key kemur í veg fyrir að póstar sem fóru fari aftur.
+  // Postmark hefur enga slíka vörn: merkt mistókst svo enginn fái póstinn tvisvar; starfsmenn sjá það í útsendingunni.
+  if (mode === 'resend' || mode === 'dev') await run(env.DB, "UPDATE campaign_recipients SET claim = NULL, claimed_at = NULL WHERE status = 'queued' AND claim IS NOT NULL AND claimed_at < datetime('now', '-15 minutes')");
+  else await run(env.DB, "UPDATE campaign_recipients SET status = 'failed', reason = 'villa', raw_error = 'Sending rofnaði; óvíst hvort pósturinn fór' WHERE status = 'queued' AND claim IS NOT NULL AND claimed_at < datetime('now', '-15 minutes')");
   for (let b = 0; b < maxBatches; b++) {
     const c = await one<Campaign>(env.DB, "SELECT * FROM campaigns WHERE status = 'i_sendingu' AND deleted_at IS NULL ORDER BY updated_at LIMIT 1");
     if (!c) return;
-    const batch = await all<{ id: number; name: string; email: string }>(env.DB,
-      "SELECT id, name, email FROM campaign_recipients WHERE campaign_id = ? AND status = 'queued' ORDER BY id LIMIT ?", c.id, mode === 'resend' ? 100 : 500);
+    // Taka lotuna frá í einni aðgerð: tvær keyrslur á sama tíma fá aldrei sömu viðtakendur
+    const claim = crypto.randomUUID();
+    const batch = (await all<{ id: number; name: string; email: string }>(env.DB,
+      `UPDATE campaign_recipients SET claim = ?, claimed_at = datetime('now') WHERE id IN (
+         SELECT id FROM campaign_recipients WHERE campaign_id = ? AND status = 'queued' AND claim IS NULL ORDER BY id LIMIT ?)
+       AND claim IS NULL RETURNING id, name, email`, claim, c.id, mode === 'resend' ? 100 : 500)).sort((x, y) => x.id - y.id);
     if (!batch.length) {
+      // Önnur keyrsla er enn að senda síðustu lotuna: útsendingin klárast þegar hún lýkur
+      const pending = await one<{ n: number }>(env.DB, "SELECT count(*) AS n FROM campaign_recipients WHERE campaign_id = ? AND status = 'queued'", c.id);
+      if (pending?.n) return;
       await run(env.DB, "UPDATE campaigns SET status = 'sent', sent_at = COALESCE(sent_at, datetime('now')), updated_at = datetime('now') WHERE id = ?", c.id);
       continue;
     }
@@ -352,7 +366,10 @@ export async function processQueue(env: Env, maxBatches = 4) {
         results = await sendBatch(env, await Promise.all(batch.map((r) => buildMessage(env, c, unit, r, { recipientId: r.id }))), `utsending-${c.id}-${batch[0].id}`);
       } catch (e) {
         console.error('Póstlota mistókst', e);
-        return; // reynt aftur í næstu keyrslu
+        // Þjónustan hafnaði beiðninni (villukóði) eða Resend (Idempotency-Key): lotunni sleppt og reynt aftur í næstu keyrslu.
+        // Annars (t.d. samband rofnaði við Postmark) er óvíst hvort póstarnir fóru: lotan er áfram frátekin og tekin fyrir eftir 15 mínútur.
+        if (mode === 'resend' || /^Postmark \d+:/.test(String((e as Error)?.message ?? ''))) await run(env.DB, 'UPDATE campaign_recipients SET claim = NULL, claimed_at = NULL WHERE claim = ?', claim);
+        return;
       }
       batch.forEach((r, i) => {
         const res = results[i];

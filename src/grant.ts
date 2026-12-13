@@ -97,18 +97,26 @@ export async function saveGrant(env: Env, form: FormData): Promise<{ error?: str
   }
   const title = [values.felag, values.verkefni].filter(Boolean).join(' – ') || 'Umsókn í Verkefnasjóð';
   const { uthlutun: _u, ...data } = values;
-  const res = await env.DB.prepare('INSERT INTO applications (kind, title, data, round_id) VALUES (?, ?, ?, ?) RETURNING id')
-    .bind('verkefnasjodur', title, JSON.stringify(data), round?.id ?? null).first<{ id: number }>();
-  const id = res!.id;
+  // Fylgiskjölin eru vistuð fyrst; umsóknin er aðeins skráð þegar þau eru öll komin í geymslu.
+  // Ef vistun skjals mistekst fær umsækjandinn villuboð og engin hálfkláruð umsókn verður til.
+  const folder = crypto.randomUUID();
   const stored: { key: string; name: string; type: string; label: string }[] = [];
-  for (const [i, { file: f, label }] of files.entries()) {
-    const safe = slugify(f.name.replace(/\.[^.]+$/, '')) + (f.name.match(/\.[a-zA-Z0-9]+$/)?.[0].toLowerCase() ?? '');
-    // Skrár umsókna eru utan opinbera myndasafnsins og aðeins aðgengilegar innskráðu starfsfólki
-    const key = `private/umsoknir/${id}/${i + 1}-${safe}`;
-    await env.MEDIA.put(key, f.stream(), { httpMetadata: { contentType: f.type } });
-    stored.push({ key, name: f.name, type: f.type, label });
+  try {
+    for (const [i, { file: f, label }] of files.entries()) {
+      const safe = slugify(f.name.replace(/\.[^.]+$/, '')) + (f.name.match(/\.[a-zA-Z0-9]+$/)?.[0].toLowerCase() ?? '');
+      // Skrár umsókna eru utan opinbera myndasafnsins og aðeins aðgengilegar innskráðu starfsfólki
+      const key = `private/umsoknir/${folder}/${i + 1}-${safe}`;
+      await env.MEDIA.put(key, f.stream(), { httpMetadata: { contentType: f.type } });
+      stored.push({ key, name: f.name, type: f.type, label });
+    }
+  } catch (e) {
+    console.error('Fylgiskjal umsóknar vistaðist ekki', e);
+    for (const x of stored) await env.MEDIA.delete(x.key).catch(() => {});
+    return { error: 'Ekki tókst að vista fylgiskjölin. Umsóknin var ekki send. Reyndu aftur eftir smástund.', values };
   }
-  if (stored.length) await env.DB.prepare('UPDATE applications SET files = ? WHERE id = ?').bind(JSON.stringify(stored), id).run();
+  const res = await env.DB.prepare('INSERT INTO applications (kind, title, data, round_id, files) VALUES (?, ?, ?, ?, ?) RETURNING id')
+    .bind('verkefnasjodur', title, JSON.stringify(data), round?.id ?? null, JSON.stringify(stored)).first<{ id: number }>();
+  const id = res!.id;
   await notifyAdmins(env, `Ný umsókn í Verkefnasjóð: ${title}`,
     `Ný umsókn hefur borist í Verkefnasjóð HSK${round ? ` (${round.title})` : ''}.\n\n${title}${values.upphaed ? `\nUpphæð: ${values.upphaed} kr.` : ''}\n\nSjá umsóknina: ${env.SITE_URL}/stjorn/umsoknir/${id}`);
   return { values };

@@ -1190,6 +1190,11 @@ app.get('/media/*', async (c) => {
   obj.writeHttpMetadata(headers);
   headers.set('etag', obj.httpEtag);
   headers.set('cache-control', 'public, max-age=31536000, immutable');
+  // Skrár notenda keyra aldrei kóða á léni vefsins: engin skriftur (líka í SVG eða HTML sem kynni að vera í geymslunni)
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+  const type = (headers.get('content-type') ?? '').toLowerCase();
+  if (/html|xml|javascript|svg/.test(type) && !type.startsWith('image/svg')) headers.set('content-disposition', 'attachment');
   return new Response(obj.body, { headers });
 });
 

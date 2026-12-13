@@ -93,7 +93,11 @@ export async function saveEntry(env: Env, page: { id: number; title: string; pat
   for (const x of f.fields) {
     if (x.type === 'email' && values[x.name] && !/^\S+@\S+\.\S+$/.test(values[x.name])) return { error: `${x.label}: netfangið virðist ekki rétt.`, values };
   }
-  await env.DB.prepare('INSERT INTO form_entries (page_id, data) VALUES (?, ?)').bind(page.id, JSON.stringify(values)).run();
+  // Hámarksfjöldi athugaður í sömu aðgerð og vistað er: tvær skráningar um síðasta plássið fá ekki báðar staðfestingu
+  const saved = await env.DB.prepare(`INSERT INTO form_entries (page_id, data) SELECT ?, ?
+    WHERE ? IS NULL OR (SELECT count(*) FROM form_entries WHERE page_id = ?) < ? RETURNING id`)
+    .bind(page.id, JSON.stringify(values), f.max_entries || null, page.id, f.max_entries || 0).first();
+  if (!saved) return { error: 'Því miður er orðið fullt.', values };
   const summary = f.fields.filter((x) => values[x.name]).map((x) => `${x.label}: ${values[x.name]}`).join('\n');
   const subject = `Ný skráning: ${page.title}`;
   const text = `Ný skráning hefur borist á síðunni ${page.title}.\n\n${summary}\n\nAllar skráningar: ${env.SITE_URL}/stjorn/sidur/${page.id}/skraningar`;

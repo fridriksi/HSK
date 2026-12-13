@@ -6,7 +6,7 @@ import {
   dateLong, dateTime, nowIso, plainText, fmtNum,
 } from '../lib';
 import {
-  loadUser, requireUser, VIEW_COOKIE, resolveLoginUser, createLoginToken, consumeLoginToken, startSession, endSession, can,
+  loadUser, requireUser, VIEW_COOKIE, resolveLoginUser, createLoginToken, consumeLoginToken, loginTokenValid, startSession, endSession, can,
   googleEnabled, googleAuthUrl, googleEmailFromCode, msEnabled, msAuthUrl, msEmailFromCode, randomId, passwordLogin, hashPassword, verifyPassword,
 } from '../auth';
 import { sendMail, notifyAdmins } from '../mail';
@@ -203,15 +203,36 @@ app.post('/innskraning/gleymt', async (c) => {
 // Eldri slóð (innskráningartengill): sama og Gleymt lykilorð
 app.post('/innskraning', (c) => c.redirect('/stjorn/innskraning/gleymt', 303));
 
+// Tengillinn í póstinum opnar staðfestingarsíðu; hann er fyrst notaður þegar smellt er á hnappinn.
+// Póstöryggiskerfi sem opna tengla sjálfkrafa eyða honum því ekki og breyta engu.
 app.get('/innskra', async (c) => {
-  const email = await consumeLoginToken(c.env, c.req.query('t') || '');
+  const t = c.req.query('t') || '';
+  if (!(await loginTokenValid(c.env, t))) return c.redirect('/stjorn/innskraning?villa=tengill');
+  const nytt = !!c.req.query('nytt');
+  return page(c, 'Skrá inn', '', (
+    <div class="login-box">
+      <img src="/img/hsk-merki.svg" alt="" width="64" />
+      <h1>{nytt ? 'Nýtt lykilorð' : 'Skrá inn'}</h1>
+      <p>{nytt ? 'Smelltu á hnappinn til að skrá þig inn og velja nýtt lykilorð. Núverandi lykilorð gildir þar til nýtt hefur verið vistað.' : 'Smelltu á hnappinn til að skrá þig inn í vefumsjón HSK.'}</p>
+      <form method="post" action="/stjorn/innskra">
+        <input type="hidden" name="t" value={t} />
+        {nytt && <input type="hidden" name="nytt" value="1" />}
+        <button class="btn">Skrá inn</button>
+      </form>
+    </div>
+  ));
+});
+
+app.post('/innskra', async (c) => {
+  const f = await c.req.formData();
+  const email = await consumeLoginToken(c.env, String(f.get('t') || ''));
   if (!email) return c.redirect('/stjorn/innskraning?villa=tengill');
   const user = await resolveLoginUser(c.env, email, true);
   if (!user) return c.redirect('/stjorn/innskraning?villa=adgangur');
   await startSession(c, user);
-  // Tengill úr „Gleymt lykilorð“ eða boðspósti: velja (nýtt) lykilorð. Gamla lykilorðið hættir að gilda.
-  if (c.req.query('nytt')) {
-    await run(c.env.DB, 'UPDATE users SET password_hash = NULL, failed_logins = 0, locked_until = NULL WHERE id = ?', user.id);
+  // Tengill úr „Gleymt lykilorð“ eða boðspósti: velja (nýtt) lykilorð. Gamla lykilorðið gildir þar til nýtt er vistað.
+  if (f.get('nytt')) {
+    await run(c.env.DB, "UPDATE users SET pw_reset_until = datetime('now', '+30 minutes'), failed_logins = 0, locked_until = NULL WHERE id = ?", user.id);
     return c.redirect('/stjorn/adgangur?nytt=1');
   }
   return c.redirect('/stjorn');
@@ -677,7 +698,7 @@ function actionLabel(a: string) {
 
 // ---------- Upphleðsla ----------
 
-const ALLOWED_UPLOAD = /^(image\/(jpeg|png|gif|webp|svg\+xml)|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/vnd\.ms-(excel|powerpoint)|application\/vnd\.oasis\.opendocument\.(text|spreadsheet|presentation))$/;
+const ALLOWED_UPLOAD = /^(image\/(jpeg|png|gif|webp)|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/vnd\.ms-(excel|powerpoint)|application\/vnd\.oasis\.opendocument\.(text|spreadsheet|presentation))$/;
 const EXT_MIME: Record<string, string> = {
   pdf: 'application/pdf', doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1328,19 +1349,20 @@ app.post('/stillingar', async (c) => {
 
 app.get('/adgangur', async (c) => {
   const user = c.get('user')!;
-  const row = await one<{ password_hash: string | null }>(c.env.DB, 'SELECT password_hash FROM users WHERE id = ?', user.id);
+  const row = await one<{ password_hash: string | null; reset: number }>(c.env.DB, "SELECT password_hash, coalesce(pw_reset_until > datetime('now'), 0) AS reset FROM users WHERE id = ?", user.id);
   const has = !!row?.password_hash;
+  const reset = !!row?.reset;
   const err = c.req.query('villa');
   return page(c, 'Minn aðgangur', 'adgangur', (
     <>
       <h1>Minn aðgangur</h1>
       <p class="lead">{user.email}</p>
-      {c.req.query('nytt') && !has && <div class="flash ok" role="status">Þú ert skráð/ur inn. Veldu lykilorð til að nota næst þegar þú skráir þig inn.</div>}
+      {c.req.query('nytt') && (!has || reset) && <div class="flash ok" role="status">Þú ert skráð/ur inn. Veldu {has ? 'nýtt ' : ''}lykilorð til að nota næst þegar þú skráir þig inn.{has ? ' Gamla lykilorðið gildir þar til það nýja hefur verið vistað.' : ''}</div>}
       <section class="panel">
         <h2>{has ? 'Breyta lykilorði' : 'Setja lykilorð'}</h2>
         {err && <div class="flash err" role="status">{err === 'rangt' ? 'Núverandi lykilorð er rangt.' : err === 'stutt' ? 'Nýja lykilorðið þarf að vera að minnsta kosti 10 stafir.' : 'Lykilorðin tvö eru ekki eins.'}</div>}
         <form method="post" action="/stjorn/adgangur" class="form-grid">
-          {has && <div class="field wide"><label for="current">Núverandi lykilorð</label><input id="current" name="current" type="password" required autocomplete="current-password" /></div>}
+          {has && !reset && <div class="field wide"><label for="current">Núverandi lykilorð</label><input id="current" name="current" type="password" required autocomplete="current-password" /></div>}
           <div class="field"><label for="new">Nýtt lykilorð</label><input id="new" name="new" type="password" required minlength={10} autocomplete="new-password" /><small class="help">Að minnsta kosti 10 stafir.</small></div>
           <div class="field"><label for="again">Nýtt lykilorð aftur</label><input id="again" name="again" type="password" required minlength={10} autocomplete="new-password" /></div>
           <div class="form-actions wide"><button class="btn">Vista lykilorð</button></div>
@@ -1353,12 +1375,12 @@ app.get('/adgangur', async (c) => {
 app.post('/adgangur', async (c) => {
   const user = c.get('user')!;
   const f = await c.req.formData();
-  const row = await one<{ password_hash: string | null }>(c.env.DB, 'SELECT password_hash FROM users WHERE id = ?', user.id);
-  if (row?.password_hash && !(await verifyPassword(String(f.get('current') || ''), row.password_hash))) return c.redirect('/stjorn/adgangur?villa=rangt');
+  const row = await one<{ password_hash: string | null; reset: number }>(c.env.DB, "SELECT password_hash, coalesce(pw_reset_until > datetime('now'), 0) AS reset FROM users WHERE id = ?", user.id);
+  if (row?.password_hash && !row.reset && !(await verifyPassword(String(f.get('current') || ''), row.password_hash))) return c.redirect('/stjorn/adgangur?villa=rangt');
   const pw = String(f.get('new') || '');
   if (pw.length < 10) return c.redirect('/stjorn/adgangur?villa=stutt');
   if (pw !== String(f.get('again') || '')) return c.redirect('/stjorn/adgangur?villa=ekki-eins');
-  await run(c.env.DB, 'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), user.id);
+  await run(c.env.DB, 'UPDATE users SET password_hash = ?, pw_reset_until = NULL, failed_logins = 0, locked_until = NULL WHERE id = ?', await hashPassword(pw), user.id);
   return c.redirect('/stjorn/adgangur?m=vistad');
 });
 

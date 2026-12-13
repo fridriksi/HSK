@@ -177,6 +177,44 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     return isStaff(user) || (user.role === 'club' && user.club_id === id);
   };
 
+  // Ársreikningar eru trúnaðarmál: skráin er færð úr almennu upphleðslunni (/media/uploads/…) í einkageymslu
+  // (private/arsreikningar/<félag>/<ár>/…) og aðeins starfsmenn HSK og félagið sjálft geta opnað hana.
+  const PRIVATE_PREFIX = '/stjorn/skjal/arsreikningar/';
+  async function keepPrivate(c: Context<AppEnv>, id: number, year: number, file: string, oldFile: string): Promise<string> {
+    if (file && file === oldFile) return file;
+    const dropOld = async () => {
+      if (oldFile.startsWith(PRIVATE_PREFIX)) await c.env.MEDIA.delete('private/arsreikningar/' + decodeURIComponent(oldFile.slice(PRIVATE_PREFIX.length)));
+    };
+    if (!file) { await dropOld(); return ''; }
+    if (!file.startsWith('/media/uploads/')) return file.startsWith(PRIVATE_PREFIX) ? oldFile : file;
+    const src = decodeURIComponent(file.slice('/media/'.length));
+    const obj = await c.env.MEDIA.get(src);
+    if (!obj) return oldFile;
+    const name = src.split('/').pop()!;
+    const rel = `${id}/${year}/${name}`;
+    await c.env.MEDIA.put('private/arsreikningar/' + rel, obj.body, { httpMetadata: obj.httpMetadata });
+    await c.env.MEDIA.delete(src);
+    await run(c.env.DB, 'DELETE FROM media WHERE key = ?', src);
+    await dropOld();
+    return PRIVATE_PREFIX + rel.split('/').map(encodeURIComponent).join('/');
+  }
+
+  app.get('/skjal/arsreikningar/:id{[0-9]+}/:year{[0-9]+}/:name', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!access(c, id)) return c.text('Þú hefur ekki aðgang að þessu skjali.', 403);
+    const name = c.req.param('name');
+    if (name.includes('/') || name.startsWith('.')) return c.text('Skjal fannst ekki', 404);
+    const obj = await c.env.MEDIA.get(`private/arsreikningar/${id}/${c.req.param('year')}/${name}`);
+    if (!obj) return c.text('Skjal fannst ekki', 404);
+    const headers = new Headers();
+    obj.writeHttpMetadata(headers);
+    headers.set('cache-control', 'private, no-store');
+    headers.set('x-content-type-options', 'nosniff');
+    headers.set('content-security-policy', "default-src 'none'; sandbox");
+    headers.set('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(name)}`);
+    return new Response(obj.body, { headers });
+  });
+
   app.get('/felog/:id{[0-9]+}/skil', async (c) => {
     const id = Number(c.req.param('id'));
     if (!access(c, id)) return c.text('Þú hefur ekki aðgang að þessu félagi.', 403);
@@ -279,7 +317,7 @@ export function registerClubSkil(app: Hono<AppEnv>, page: PageFn) {
     if (old?.locked && !staff) return c.redirect(`/stjorn/felog/${id}/skil?ar=${year}`);
     const f = await c.req.formData();
     const agm = String(f.get('agm_date') || '').slice(0, 10) || null;
-    const file = String(f.get('accounts_file') || '').trim().slice(0, 500);
+    const file = await keepPrivate(c, id, year, String(f.get('accounts_file') || '').trim().slice(0, 500), old?.accounts_file ?? '');
     const reportDone = f.get('report_done') ? (old?.report_done_at || today()) : null;
     const values: unknown[] = [agm, file, reportDone, int(f.get('members_total')), int(f.get('members_18'))];
     let staffSql = '';

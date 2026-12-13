@@ -824,15 +824,17 @@ export async function saveEvent(c: Context<AppEnv>, m: Meet, eventId: number, wh
   if (!ev) return c.notFound();
   const f = await c.req.formData();
   const entries = await all<DbEntry>(db, 'SELECT * FROM meet_entries WHERE event_id = ?', ev.id);
-  const n = await saveEventForm(db, ev, entries, f, who);
+  const conflicts: string[] = [];
+  const n = await saveEventForm(db, ev, entries, f, who, conflicts);
   let problems: string[] = [];
+  if (conflicts.length) problems.push(`${conflicts.length} ${conflicts.length === 1 ? 'lína var' : 'línur voru'} ekki vistaðar því annar hefur breytt þeim síðan síðan var opnuð. Farðu yfir þær og skráðu aftur ef þarf.`);
   if (f.get('do') === 'add') {
     const aid = Number(f.get('add_athlete'));
     const a = aid ? await one<MeetAthlete>(db, 'SELECT * FROM meet_athletes WHERE id = ? AND meet_id = ?', aid, m.id) : null;
     if (a) problems = await addChecked(db, m, a.id, a, [ev.id]);
   }
   if (n) await logMeet(db, m.id, ev.id, who, `skráði árangur í ${ev.code || eventTitleIs(ev)}`, `${n} línur`);
-  if (c.req.header('x-mot-fetch') === '1') return c.json({ ok: true, changed: n, problems });
+  if (c.req.header('x-mot-fetch') === '1') return c.json({ ok: true, changed: n, problems, conflicts });
   return c.redirect(`${back}?vistad=${n}${problems.length ? `&athugid=${encodeURIComponent(problems.join('\n'))}` : ''}`);
 }
 

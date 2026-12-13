@@ -8,7 +8,7 @@
     "setup": "npm run db:migrate && npm run db:seed",
     "dev": "npm run static && wrangler dev",
     "check": "npm run static && tsc --noEmit",
-    "test": "npm run static && node scripts/test-meet.mjs && node scripts/smoke-test.mjs && node scripts/smoke-mot.mjs",
+    "test": "npm run static && node scripts/test-meet.mjs && node scripts/smoke-test.mjs && node scripts/smoke-mot.mjs && node scripts/test-oryggi.mjs",
     "deploy": "npm run static && wrangler deploy",
     "static": "node scripts/build-static.mjs",
     "test:mot": "node scripts/test-meet.mjs",
@@ -22,6 +22,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261127.1",
     "esbuild": "0.28.2",
+    "playwright": "1.63.0",
     "tinymce": "^6.8.5",
     "typescript": "^7.0.2",
     "wrangler": "^4.169.0"

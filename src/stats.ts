@@ -9,7 +9,8 @@ import type { AppEnv } from './lib';
 import { one } from './lib';
 
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|meta-externalagent|preview|monitor|curl|wget|python|httpclient|headless|lighthouse|playwright|scan|fetch|feed/i;
-const SKIP = /^\/(stjorn|postur|css|js|img|media|api)(\/|$)|\.(xml|txt|json|ico|png|jpe?g|webp|svg|pdf|rss)$/i;
+// motaskraning: slóðin ber aðgangslykil greinastjóra og má aldrei vistast
+const SKIP = /^\/(stjorn|postur|motaskraning|css|js|img|media|api)(\/|$)|\.(xml|txt|json|ico|png|jpe?g|webp|svg|pdf|rss)$/i;
 
 let saltCache: { day: string; salt: string } | null = null;
 
@@ -142,7 +143,7 @@ const JUNK = /\.(php\d?|aspx?|cgi|env|ini|bak|sql|ya?ml|git)(\/|$)|wp-|xmlrpc|\/
 export function trackNotFound(c: Context<AppEnv>): void {
   if (c.req.method !== 'GET' || c.res.status !== 404) return;
   const url = new URL(c.req.url);
-  if (/^\/(stjorn|css|js)(\/|$)/.test(url.pathname) || JUNK.test(url.pathname)) return;
+  if (/^\/(stjorn|postur|motaskraning|css|js)(\/|$)/.test(url.pathname) || JUNK.test(url.pathname)) return;
   if (!human(c)) return;
   let path = url.pathname + url.search;
   try { path = decodeURIComponent(path); } catch { /* óbreytt */ }

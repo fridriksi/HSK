@@ -56,6 +56,8 @@ export const EntryForm: FC<{
         </label>
       </div>
       <p class="mot-offline" data-mot-offline hidden></p>
+      {/* Útgáfa hverrar línu þegar síðan var opnuð: vistun hafnar línu sem annar hefur breytt síðan */}
+      {entries.map((e) => <input type="hidden" name={`v_${e.id}`} value={e.updated_at ?? ''} />)}
 
       {(ev.kind === 'hlaup' || ev.kind === 'bod') && heats.map((h) => (
         <section class="panel mot-heat">
@@ -153,7 +155,9 @@ export const EntryForm: FC<{
 };
 
 /** Les form greinar og vistar breytingar. Skilar fjölda lína sem breyttust. */
-export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEntry[], f: FormData, who: string): Promise<number> {
+/** Vistar skráningarform greinar. Aðeins reitir sem eru sendir breytast. Ef útgáfa línu (v_<id>) er send og línan hefur
+ * breyst síðan (annar starfsmaður, eða eldri færsla úr síma sem sendist eftir netrof) er henni sleppt og hún talin í `conflicts`. */
+export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEntry[], f: FormData, who: string, conflicts: string[] = []): Promise<number> {
   const get = (k: string) => { const v = f.get(k); return v == null ? null : String(v).trim(); };
   const stmts: D1PreparedStatement[] = [];
   // Hæðir í hástökki og stöng
@@ -230,6 +234,8 @@ export async function saveEventForm(db: D1Database, ev: MeetEvent, entries: DbEn
     }
     const keys: (keyof DbEntry)[] = ['status', 'flag', 'lane', 'heat', 'place_override', 'result', 'attempts', 'heights', 'wind'];
     if (keys.some((k) => (next[k] ?? null) !== (e[k] ?? null))) {
+      const v = get(`v_${e.id}`);
+      if (v != null && v !== (e.updated_at ?? '')) { conflicts.push(String(e.id)); continue; }
       changed++;
       stmts.push(db.prepare(`UPDATE meet_entries SET status = ?, flag = ?, lane = ?, heat = ?, place_override = ?, result = ?, attempts = ?, heights = ?, wind = ?, updated_at = datetime('now'), updated_by = ? WHERE id = ?`)
         .bind(next.status, next.flag, next.lane, next.heat, next.place_override ?? null, next.result, next.attempts, next.heights, next.wind, who, e.id));
