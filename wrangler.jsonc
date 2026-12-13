@@ -4,8 +4,7 @@
   "main": "src/index.tsx",
   "compatibility_date": "2025-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  // CSS, JS og merki eru tekin inn í kóðann (npm run static); ritillinn (TinyMCE) er í assets/vendor (sama skref)
-  "assets": { "directory": "./assets" },
+  // CSS, JS og merki eru tekin inn í kóðann (npm run static); ritillinn (TinyMCE) er í R2 undir vendor/ (npm run vendor)
   "d1_databases": [
     { "binding": "DB", "database_name": "hsk", "database_id": "50f99151-05aa-48c2-ac35-03966f103845", "migrations_dir": "migrations" }
   ],

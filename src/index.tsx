@@ -56,6 +56,18 @@ app.use('*', async (c, next) => {
 app.get('/css/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
 app.get('/js/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
 app.get('/img/*', (c) => staticFile(new URL(c.req.url).pathname) ?? c.notFound());
+// Ritillinn (TinyMCE) úr R2 (scripts/upload-vendor.mjs). Vanti skrána er vísað á sömu útgáfu hjá jsDelivr.
+app.get('/vendor/tinymce/:version{[0-9.]+}/*', async (c) => {
+  const path = new URL(c.req.url).pathname.slice('/vendor/'.length);
+  if (path.includes('..')) return c.notFound();
+  const obj = await c.env.MEDIA.get('vendor/' + path);
+  if (!obj) return c.redirect(`https://cdn.jsdelivr.net/npm/tinymce@${c.req.param('version')}/${path.split('/').slice(2).join('/')}`, 302);
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  headers.set('cache-control', 'public, max-age=31536000, immutable');
+  headers.set('x-content-type-options', 'nosniff');
+  return new Response(obj.body, { headers });
+});
 
 registerMotOfficials(app);
 app.route('/stjorn', admin);

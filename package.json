@@ -11,6 +11,7 @@
     "test": "npm run static && node scripts/test-meet.mjs && node scripts/smoke-test.mjs && node scripts/smoke-mot.mjs && node scripts/test-oryggi.mjs",
     "deploy": "npm run static && wrangler deploy",
     "static": "node scripts/build-static.mjs",
+    "vendor": "node scripts/upload-vendor.mjs",
     "test:mot": "node scripts/test-meet.mjs",
     "stadall": "node scripts/stadall-check.mjs"
   },

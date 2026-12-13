@@ -1,7 +1,7 @@
 import { asset } from '../static';
 import type { Child, FC } from 'hono/jsx';
 import type { User } from '../lib';
-import { fmtNum } from '../lib';
+import { fmtNum, TINYMCE_VERSION } from '../lib';
 import type { Field, BoardMember } from '../content-types';
 import { BOARD_ROLES, parseBoard } from '../content-types';
 import { contentTypes } from '../content-types';
@@ -179,7 +179,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
         ) : (
           <main class="login-main">{children}</main>
         )}
-        <script src="/vendor/tinymce/tinymce.min.js"></script>
+        <script src={`/vendor/tinymce/${TINYMCE_VERSION}/tinymce.min.js`}></script>
         <script src={asset('/js/admin.js')} data-tinymce-is={asset('/js/tinymce-is.js')}></script>
         <script src={asset('/js/tables.js')} defer></script>
       </body>

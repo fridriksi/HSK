@@ -146,6 +146,9 @@ export function sanitizeHtml(html: string): string {
   return sanitizer.process(html || '');
 }
 
+/** Útgáfa ritilsins (TinyMCE) í R2; sama og í package.json. Eftir uppfærslu: node scripts/upload-vendor.mjs --remote */
+export const TINYMCE_VERSION = '6.8.5';
+
 /** Slóð sem má fara í href/src: innan vefsins („/…“ en ekki „//…“) eða http(s). Annað (javascript:, data: …) verður tómt. */
 export function safeHref(v: string | null | undefined): string {
   const s = String(v ?? '').trim();
