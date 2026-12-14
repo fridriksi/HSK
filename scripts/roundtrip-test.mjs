@@ -349,7 +349,9 @@ try {
   // ================= HSK met (stök met) =================
   section('HSK met');
   await admin.goto(`${BASE}/stjorn/ny-met/nytt`);
-  const mEvent = await selectFirst(admin, 'event', ['', 'Annað']);
+  // Stökkgrein svo árangurinn „7,41“ haldist óbreyttur (í hlaupagrein yrði hann tíminn 7:41)
+  const mEvent = await admin.evaluate(() => [...document.getElementById('f_event').options].find((o) => /stökk/i.test(o.value))?.value);
+  await admin.selectOption('#f_event', mEvent);
   const mAthlete = `Metamaður Prófason ${stamp}`;
   await admin.fill('#f_result', '7,41');
   await admin.fill('#f_athlete', mAthlete);

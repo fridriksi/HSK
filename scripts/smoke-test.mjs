@@ -44,6 +44,8 @@ async function newPage() {
 }
 // Prufuþing sem prófið stofnar; þeim sem standa eftir er eytt í lokin, líka þegar próf fellur
 const testThings = new Set();
+// Prufumót og prufuúrslit eru dagsett fram í tímann og er eytt í lokin svo þau ýti ekki öðru út af listum
+const testItems = [];
 let adminPage = null;
 try {
   // 1. Stjórnandi
@@ -797,6 +799,7 @@ try {
   await admin.fill('#f_location', 'Selfoss');
   await admin.click('button[value=published]');
   await admin.waitForURL(/m=birt/);
+  testItems.push(['vidburdir', admin.url().match(/vidburdir\/(\d+)/)[1]]);
   ok((await (await fetch(`${BASE}/mot/dagskra?tegund=mot`)).text()).includes(`Héraðsmót ${stamp}`), 'Mót birtist í Mót og viðburðir (sía: mót)');
 
   // 4a. Hætta við: fer aftur á listann og heldur síum
@@ -820,6 +823,7 @@ try {
     + '<tr><td>1</td><td>Sólveig Prufudóttir kt. 010203-2390</td><td>Umf. Selfoss</td><td>8,45</td></tr><tr><td>2</td><td>Gunnar Prufuson</td><td>Dímon</td><td>8,90</td></tr></table>');
   await Promise.all([admin.waitForURL(/urslit\/\d+\?m=/), admin.click('button[name=status][value=published]')]);
   const resId = admin.url().match(/urslit\/(\d+)/)[1];
+  testItems.push(['urslit', resId]);
   ok(await admin.locator('.entries-panel').innerText().then((t) => /2\s*línur keppenda/.test(t)), 'Vistuð úrslit eru lesin í línur keppenda');
   const resHtml = await (await fetch(`${BASE}/urslit/${resId}`)).text();
   ok(resHtml.includes('href="/mot/keppendur/solveig-prufudottir"') && !resHtml.includes('010203'), 'Nöfn í úrslitum tengjast keppandasíðu og kennitala er fjarlægð');
@@ -1138,6 +1142,10 @@ try {
   console.error(e);
   failures++;
 } finally {
+  for (const [type, id] of testItems.reverse()) {
+    const r = await adminPage?.request.post(`${BASE}/stjorn/${type}/${id}/eyda`, { maxRedirects: 0 }).catch(() => null);
+    if (!r || r.status() >= 400) console.log(`Gat ekki eytt ${type}/${id}`);
+  }
   for (const id of testThings) {
     const r = await adminPage?.request.post(`${BASE}/stjorn/heradsthing/${id}/eyda`, { maxRedirects: 0 }).catch(() => null);
     console.log(r && r.status() < 400 ? `Prufuþingi ${id} eytt` : `Gat ekki eytt prufuþingi ${id}`);
