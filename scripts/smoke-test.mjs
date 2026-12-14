@@ -508,12 +508,17 @@ try {
   // 3m. Sýn: stjórnandi skoðar vefumsjónina sem félagsaðgangur og fer aftur í eigin aðgang
   await admin.goto(`${BASE}/stjorn`);
   const clubOpt = await admin.$eval('#syn optgroup option', (o) => ({ v: o.value, t: o.textContent.trim() }));
-  await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.selectOption('#syn', clubOpt.v)]);
+  // Síðan er þegar á /stjorn, svo waitForURL bíður ekki eftir nýrri síðu: beðið er eftir svari við POST /stjorn/syn og hleðslu síðunnar á eftir
+  const synPost = () => admin.waitForResponse((r) => r.url().endsWith('/stjorn/syn') && r.request().method() === 'POST');
+  await Promise.all([synPost(), admin.selectOption('#syn', clubOpt.v)]);
+  await admin.waitForLoadState('load');
   await admin.waitForSelector('.view-banner');
   const asClub = (await admin.textContent('.view-banner')).includes(clubOpt.t) && await admin.locator('.side a:has-text("Mitt félag")').count() > 0
     && (await admin.request.get(`${BASE}/stjorn/notendur`)).status() === 403;
-  await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.click('.view-banner button')]);
+  await Promise.all([synPost(), admin.click('.view-banner button')]);
+  await admin.waitForLoadState('load');
   await admin.locator('.view-banner').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+  await admin.locator('a:has-text("Notendur")').first().waitFor({ timeout: 10000 }).catch(() => {});
   ok(asClub && await admin.locator('.view-banner').count() === 0 && await admin.locator('a:has-text("Notendur")').count() > 0,
     'Sýn: stjórnandi skoðar sem félagsaðgangur og fer aftur í eigin aðgang');
 
