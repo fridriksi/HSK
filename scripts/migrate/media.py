@@ -1,13 +1,16 @@
 """
 Sækir myndir og skjöl af gamla hsk.is (sjá .migration/media.tsv) og setur þau í R2 nýja vefsins.
 
-  IMPORT_TOKEN=... python3 scripts/migrate/media.py http://localhost:8787
-  IMPORT_TOKEN=... python3 scripts/migrate/media.py https://hsk-vefur.<reikningur>.workers.dev
+  python3 scripts/migrate/media.py --local     # R2 í staðbundinni þróun (wrangler dev)
+  python3 scripts/migrate/media.py --remote    # R2 prufuvefsins (þarf CLOUDFLARE_API_TOKEN)
+
+Skrár eru settar beint í R2-fötuna með `wrangler r2 object put`.
 
 Skrár eru geymdar í .migration/media/ svo ekki þarf að sækja þær aftur.
 Skrár sem tókst ekki að sækja eru skráðar í .migration/media-missing.txt.
 """
 import concurrent.futures as cf
+import subprocess
 import mimetypes
 import os
 import sys
@@ -16,10 +19,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-TARGET = sys.argv[1].rstrip('/') if len(sys.argv) > 1 else 'http://localhost:8787'
-TOKEN = os.environ.get('IMPORT_TOKEN', '')
+MODE = '--remote' if '--remote' in sys.argv[1:] else '--local'
+BUCKET = 'hsk-media'
 DIR = '.migration/media'
-DONE_LOG = f'.migration/media-uploaded-{urllib.parse.urlparse(TARGET).netloc.replace(":", "_")}.txt'
+DONE_LOG = f'.migration/media-uploaded-{MODE.lstrip("-")}.txt'
 UA = 'Mozilla/5.0 (HSK vefflutningur)'
 
 
@@ -56,22 +59,15 @@ def download(url: str, path: str) -> bool:
 
 def upload(key: str, path: str) -> bool:
     ctype = mimetypes.guess_type(path)[0] or 'application/octet-stream'
-    with open(path, 'rb') as f:
-        data = f.read()
-    req = urllib.request.Request(f'{TARGET}/stjorn/innflutningur/{urllib.parse.quote(key)}', data=data, method='PUT',
-                                 headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': ctype, 'User-Agent': UA})  # Cloudflare hafnar sjálfgefnum Python-UA
+    cmd = ['npx', 'wrangler', 'r2', 'object', 'put', f'{BUCKET}/{key}', '--file', path, '--content-type', ctype, MODE]
     for i in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                return r.status == 200
-        except Exception:
-            time.sleep(2 * (i + 1))
+        if subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            return True
+        time.sleep(2 * (i + 1))
     return False
 
 
 def main():
-    if not TOKEN:
-        sys.exit('Vantar IMPORT_TOKEN')
     rows = [l.rstrip('\n').split('\t') for l in open('.migration/media.tsv', encoding='utf-8') if '\t' in l]
     done = set(open(DONE_LOG).read().split()) if os.path.exists(DONE_LOG) else set()
     # Nýjustu skrárnar (neðst í listanum) fyrst svo forsíðan fyllist strax

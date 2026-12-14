@@ -16,8 +16,6 @@ export type Env = {
   MS_TENANT_ID?: string;
   EMAIL?: SendEmail;
   EMAIL_FROM?: string;
-  IMPORT_TOKEN?: string;
-  LOGIN_KEY?: string;
   RESEND_API_KEY?: string;
   RESEND_WEBHOOK_SECRET?: string;
   // Postmark: þjónslykill, leynilykill í slóð stöðutilkynninga og heiti strauma (kerfispóstur / fjöldapóstur)

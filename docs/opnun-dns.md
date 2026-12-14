@@ -72,9 +72,9 @@ Til að vefurinn geti sent boðspósta, kvittanir og fréttabréf frá til dæmi
 - `https://hsk.is/robots.txt` á að leyfa allt nema `/stjorn/` og vísa á `https://hsk.is/sitemap.xml` (prufuvefurinn á workers.dev svarar `Disallow: /`). Senda vefkortið inn í Google Search Console.
 - Hreinsun prufugagna: `/stjorn/hreinsun` keyrð **fyrir** opnun.
 - **Leyndarmál Workersins** (Cloudflare → Workers → hsk-vefur → Settings → Variables and Secrets; staðfesta með `npx wrangler secret list`, sem sýnir aðeins nöfn):
-  - **Eyða** `LOGIN_KEY` (bakdyrainnskráning á `/stjorn/lykill`) og `IMPORT_TOKEN` (innflutningur skráa af gamla vefnum). Þau voru aðeins fyrir uppsetninguna.
-  - **Setja** `UNSUBSCRIBE_SECRET` (löng slembiröð) áður en fyrsti fjöldapóstur er sendur. Án hans hafnar vefurinn útsendingum. Ef honum er síðar breytt hætta afskráningartenglar í eldri póstum að virka.
-  - **Setja** `KT_KEY` (löng slembiröð) áður en kennitölur eru skráðar, og geyma afrit á öruggum stað. Ef hann týnist er ekki hægt að lesa vistaðar kennitölur.
+  - ~~Eyða `LOGIN_KEY` og `IMPORT_TOKEN`~~ Lokið 14. desember 2026: lyklunum var eytt og leiðirnar sem notuðu þá (`/stjorn/lykill` og `/stjorn/innflutningur`) fjarlægðar úr kóðanum.
+  - `UNSUBSCRIBE_SECRET` settur 14. desember 2026. Hann þarf til að senda fjöldapóst. Án hans hafnar vefurinn útsendingum. Ef honum er síðar breytt hætta afskráningartenglar í eldri póstum að virka.
+  - `KT_KEY` settur 14. desember 2026. Afrit á að vera geymt á öruggum stað. Ef hann týnist er ekki hægt að lesa vistaðar kennitölur.
 
 ## Skref 5: Eftir skiptin
 

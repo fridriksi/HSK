@@ -104,16 +104,6 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   ).toString(), (opts.status ?? 200) as 200);
 }
 
-// Innflutningur af gamla vefnum: tekur við skrám í R2. Virkar aðeins ef IMPORT_TOKEN er stillt.
-app.put('/innflutningur/*', async (c) => {
-  const token = c.env.IMPORT_TOKEN;
-  if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.text('Óheimilt', 401);
-  const key = decodeURIComponent(new URL(c.req.url).pathname.slice('/stjorn/innflutningur/'.length));
-  if (!key.startsWith('old/') || key.includes('..')) return c.text('Ógildur lykill', 400);
-  await c.env.MEDIA.put(key, c.req.raw.body, { httpMetadata: { contentType: c.req.header('content-type') || 'application/octet-stream' } });
-  return c.text('ok');
-});
-
 app.use('*', loadUser);
 
 // ---------- Innskráning ----------
@@ -276,22 +266,6 @@ app.get('/microsoft/callback', async (c) => {
   const user = await resolveLoginUser(c.env, m.email, true);
   if (!user) return c.redirect('/stjorn/innskraning?villa=adgangur');
   if (m.name && (!user.name || user.name === m.email.split('@')[0])) await run(c.env.DB, 'UPDATE users SET name = ? WHERE id = ?', m.name, user.id);
-  await startSession(c, user);
-  return c.redirect('/stjorn');
-});
-
-// Bráðabirgðainnskráning fyrir eiganda á meðan póstur og Google eru ekki komin upp.
-// Virkar aðeins ef leyndarmálið LOGIN_KEY er stillt; skráir inn fyrsta netfangið í ADMIN_EMAILS.
-app.get('/lykill', async (c) => {
-  const key = c.env.LOGIN_KEY;
-  const given = c.req.query('k') || '';
-  if (!key || key.length < 24 || given.length !== key.length) return c.redirect('/stjorn/innskraning');
-  let diff = 0;
-  for (let i = 0; i < key.length; i++) diff |= key.charCodeAt(i) ^ given.charCodeAt(i);
-  if (diff) return c.redirect('/stjorn/innskraning');
-  const email = (c.env.ADMIN_EMAILS || '').split(',')[0]?.trim();
-  const user = email ? await resolveLoginUser(c.env, email, true) : null;
-  if (!user) return c.redirect('/stjorn/innskraning?villa=adgangur');
   await startSession(c, user);
   return c.redirect('/stjorn');
 });
