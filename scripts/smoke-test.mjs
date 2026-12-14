@@ -1047,10 +1047,14 @@ try {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await admin.fill('#ath-body', `Prufuathugasemd ${stamp}`);
   await admin.setInputFiles('#ath-files', { name: 'skjaskot.png', mimeType: 'image/png', buffer: png });
+  const athAt = new Date();
   await Promise.all([admin.waitForURL(/m=ath-skrad/), admin.click('button:has-text("Skrá athugasemd")')]);
   const ath = admin.locator(`.ath-item:has-text("Prufuathugasemd ${stamp}")`);
   const shot = await ath.locator('.ath-shots img').getAttribute('src');
-  ok(await ath.count() === 1 && /\d{4} kl\. \d\d:\d\d/.test(await ath.locator('h3').textContent()) && (await admin.request.get(BASE + shot)).status() === 200,
+  // Tíminn kl. 00:00 er ekki sýndur (timeOf), svo athugasemd sem skráð er á miðnætti (UTC) sýnir aðeins dagsetningu
+  const athMidnight = [athAt, new Date()].some((d) => d.getUTCHours() === 0 && d.getUTCMinutes() === 0);
+  const athHead = await ath.locator('h3').textContent();
+  ok(await ath.count() === 1 && (/\d{4} kl\. \d\d:\d\d/.test(athHead) || (athMidnight && /\d{4}\s*$/.test(athHead))) && (await admin.request.get(BASE + shot)).status() === 200,
     'Athugasemd skráð með dagsetningu, tíma og skjáskoti');
   ok((await club.request.get(BASE + shot, { maxRedirects: 0 })).status() !== 200, 'Skjáskot athugasemda eru ekki opin öðrum en starfsmönnum');
   await ath.locator('summary:has-text("Afgreiða")').click();
