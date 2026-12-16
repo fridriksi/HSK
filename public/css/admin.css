@@ -257,7 +257,7 @@ html.side-compact .side-mini .i-open { display: block; }
 .app-data dt { font-weight: 700; color: var(--muted); }
 .app-data dd { margin: 0; }
 @media (max-width: 720px) { .app-data { grid-template-columns: 1fr; } .app-data dd { margin-bottom: 8px; } }
-.side nav ul + .side-h, .side-h { font: 700 .7rem var(--body); color: var(--side-muted); margin: 20px 20px 4px; letter-spacing: .14em; text-transform: uppercase; }
+.side nav ul + .side-h, .side-h { font: 700 var(--fs-small) var(--body); color: var(--side-muted); margin: 20px 20px 4px; }
 /* Minnkuð valmynd á tölvu: aðeins tákn */
 @media (min-width: 861px) {
   html.side-compact .admin { grid-template-columns: 72px minmax(0, 1fr); }
