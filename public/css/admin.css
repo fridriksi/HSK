@@ -37,10 +37,10 @@ a .icon:last-child:not(:first-child) { margin-left: .3em; }
 
 .admin { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
 .side { background: var(--side-bg); color: var(--on-dark); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--side-line) transparent; }
-.side-brand { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 20px; font: 800 var(--fs-xs) var(--display); letter-spacing: .14em; text-transform: uppercase; color: #fff; text-decoration: none; border-bottom: 1px solid var(--side-line); }
+.side-brand { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 20px; font: 700 var(--fs-label) var(--display); color: #fff; text-decoration: none; border-bottom: 1px solid var(--side-line); }
 .side-brand img { width: 36px; height: 36px; padding: 4px; border-radius: 50%; background: #fff; }
 .side nav ul { list-style: none; margin: 0; padding: 4px 0; }
-.side nav a { display: flex; gap: 12px; align-items: center; padding: 8px 20px; color: var(--on-dark); text-decoration: none; font-weight: 600; border-left: 3px solid transparent; }
+.side nav a { display: flex; gap: 12px; align-items: center; padding: 8px 20px; color: var(--on-dark); text-decoration: none; font-size: var(--fs-label); font-weight: 600; border-left: 3px solid transparent; }
 .side nav a .icon { flex: none; color: var(--side-muted); }
 .side nav a .side-label { flex: 1; }
 .side nav a:hover { background: var(--side-hover); color: #fff; }
@@ -60,7 +60,7 @@ html.side-compact .side-mini .i-open { display: block; }
 /* Efsta stika: leit, sýn, skoða vef og notandi */
 .main-wrap { min-width: 0; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 12px 32px; background: #fff; border-bottom: 1px solid var(--line); }
-.top-brand { font: 800 var(--fs-xs) var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--blue); }
+.top-brand { font: 700 var(--fs-label) var(--display); color: var(--blue); }
 .top-search { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 0; height: 40px; padding: 0 8px 0 12px; border: 1px solid var(--field); border-radius: 4px; background: #fff; }
 .top-search:focus-within { border-color: var(--blue); outline: 2px solid var(--blue-tint); }
 .top-search .icon { color: var(--muted); }
