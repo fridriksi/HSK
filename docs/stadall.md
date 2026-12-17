@@ -14,7 +14,7 @@ Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möpp
 |---|---|---|
 | `--blue` | `#0033a0` | aðallitur (HSK-blár, Pantone 286): hnappar, tenglar, tákn, valið atriði |
 | `--brand-red` | `#da291c` | HSK-rauður (Pantone 485): aðeins í merki og vörumerkjaefni, aldrei fyrir villur |
-| `--brand-yellow` | `#fad114` | HSK-gulur (búningalitur): aðeins sem áhersla **á bláum grunni** (andstæða 7,2:1). Aldrei texti eða tákn á hvítu (1,5:1); á gulum grunni er texti `--ink`. Notaður: rönd efst á fæti og fyrirsagnir fótar; stutt rönd yfir fyrirsögn forsíðuborða og sveima á hnappi hans; merkið „Mót“ (`.kind-tag.mot`) og efri rönd mótaspjalda; deilimyndin |
+| `--brand-yellow` | `#fad114` | HSK-gulur (búningalitur): aðeins sem áhersla **á bláum grunni** (andstæða 7,2:1). Aldrei texti eða tákn á hvítu (1,5:1); á gulum grunni er texti `--ink`. Notaður: rönd undir haus vefsins (`.site-header`); rönd efst á fæti og fyrirsagnir fótar; stutt rönd yfir fyrirsögn forsíðuborða og sveima á hnappi hans; merkið „Mót“ (`.kind-tag.mot`) og efri rönd mótaspjalda; deilimyndin |
 | `--blue-dark` | `#001b6e` | hover á hnöppum |
 | `--blue-2` | `#1f4fc4` | fókushringur (`:focus-visible`) |
 | `--ink` | `#16203f` | meginmál og fyrirsagnir |
@@ -24,10 +24,10 @@ Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möpp
 
 | Breyta | Gildi | Notkun |
 |---|---|---|
-| `--bg` | `#f6f8fc` | bakgrunnur vefumsjónar og daufir kassar |
+| `--bg` | `#f6f8fc` | daufir kassar og bakgrunnur innskráningarsíðu. Efnissvæði vefumsjónar (`.main-wrap`) er hvítt |
 | `--tint` | `#f2f5fb` | ljós flötur: töfluhaus, hover, síðuhaus á vefnum |
 | `--blue-tint` | `#e8eefc` | valið eða yfirdregið atriði |
-| `--row` / `--row-hover` | `#fafbfe` / `#f4f7fd` | oddatölulínur og hover í töflum |
+| `--row` / `--row-hover` | `#fafbfe` / `#f4f7fd` | önnur hver lína (2., 4. … lína, `nth-child(even)`) og hover í töflum |
 | `--line` | `#e3e8f2` | rammar um kassa og línur milli raða |
 | `--line-strong` | `#c9d2e6` | sterkari rammi (dráttarsvæði, upphleðsla) |
 | `--field` | `#cdd5e4` | rammi um reiti og gátreiti |
@@ -46,7 +46,7 @@ Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möpp
 Reglur:
 
 - Litur einn segir aldrei stöðu: með honum fylgir texti eða tákn (t.d. hak og „Komið“).
-- Rautt er aðeins fyrir villur og eyðingu, ekki til áherslu.
+- Rautt er aðeins fyrir villur og eyðingu, ekki til áherslu. Staða sem er í gangi („Í gangi“ á móti, lifandi úrslit) er græn (`--ok`), á vefnum og í vefumsjón.
 - Leyfðar undantekningar með eigin liti: verðlaunapeningar (`.place.p1–p3`), dökka stjórnstikan á vefnum (`.admin-bar`), forsíðuböndin (`.h2-band`, `.h2-tiles`), litir í tölvupóstritlinum (`.eb-*`, sem líkja eftir póstinum) og stakar síður með innbyggðum stílum (afskráning, prentsíður, tölvupóstar).
 
 ## Letur og textastærðir
@@ -57,7 +57,7 @@ Texti er í fjórum stærðum, sem eru breytur á `:root`. Ný regla vísar í b
 
 | Breyta | Stærð | Notkun |
 |---|---|---|
-| `--fs-body` | 1rem | meginmál, reitir |
+| `--fs-body` | 1rem | meginmál, reitir. Á opna vefnum er grunnletur `body` 17px á tölvu og 16px undir 520px, svo 1rem í `site.css` miðast við það |
 | `--fs-label` | .92rem | merkimiðar reita, hnappar, flipar, valmynd |
 | `--fs-small` | .85rem | hjálpartexti (`.help`, `.small`), töfluhaus, litlir hnappar, dagsetningar á kortum |
 | `--fs-xs` | .78rem | stöðumerki (`.pill`, `.badge`), smáyfirskriftir |
@@ -156,9 +156,10 @@ Undantekningar: fyrirsögn á forsíðumynd (`.h2-hero h1`, `.hero-txt h2`) og s
 
 | Hlutverk | Merki | Stærð | Letur |
 |---|---|---|---|
-| Síðutitill | `h1` í `.title-row` | `--h-page` = 1.7rem | Archivo |
+| Síðutitill | `h1` í `.title-row` | `--h-page` = 2.15rem | Archivo |
 | Kafli, spjald, kort | `h2` | `--h-section` = 1.15rem | Archivo |
 | Atriði í spjaldi eða lista | `h3` | `--h-sub` = 1rem | Source Sans 3 |
+| Titill á korti, ártal í tímalínu, fyrirsögn í staðfestingarglugga | `h2`/`strong` | `--h-card` = 1.1rem | Archivo |
 | Smáfyrirsögn | `h4` | .92rem | Source Sans 3 |
 
 Bil: `h2` á síðu er `24px 0 12px` og `h3` er `20px 0 8px`. Í hausum (`.panel-head`, `.camp-card-head`, `.mis-head` o.fl.) er bilið 0 og haus-einingin sér um bilið. Kaflafyrirsögn á vefnum hefur 12px bil niður að efninu.
@@ -182,7 +183,8 @@ Horn:
 - Kassar, spjöld, kort, töflur og myndarammar eru með **6px** radíus.
 - Hnappar og reitir eru með **4px** radíus.
 - Merki og flögur (`.pill`, `.badge`, `.chip`) eru alveg ávöl (99px).
-- Valmyndaratriði og táknhnappar í hliðarvalmynd mega hafa eigin radíus.
+- Valmyndaratriði og táknhnappar í hliðarvalmynd mega hafa eigin radíus, og sömuleiðis valmyndarhnappur og liðir í símavalmynd vefsins (10px).
+- Eldri kort á opna vefnum (fréttamyndir, forsíðukort, félagaspjöld) nota `--radius` = 4px. Ný kort nota 6px; eldri einingar færast í 6px þegar þeim er breytt.
 
 ## Hnappar
 
@@ -284,18 +286,20 @@ Allar gagnatöflur nota `class="tbl"` (`public/css/tables.css`):
 
 - rammi `1px var(--line)`, radíus 6px;
 - haus með bakgrunni `var(--tint)`, letur 600 .85rem, litur `--muted`;
-- `padding: 10px 12px`, lína á milli raða, ljósar oddatölulínur (`#fafbfe`).
+- `padding: 12px`, letur .95rem, lína á milli raða, önnur hver lína ljós (`--row`).
 
 `public/js/tables.js` bætir við röðun og spjaldasýn í síma. `data-no-sort` og `data-no-cards` slökkva á því (t.d. í mótaúrslitum). Töflur í efni (`.prose table`) fá sama útlit í `site.css`. Sérkenni (dálkabreidd o.þ.h.) fara í aukaklasa: `class="tbl mot-res-tbl"`.
 
-Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvupósti, sem þurfa innbyggða stíla.
+**Í vefumsjón** eru töflur án umgjarðar á hvítum fleti: enginn rammi eða radíus, haus án litaflatar í gráum hástöfum (`--fs-xs`, 700, `--muted`) með 2px línu í `--ink` undir. Reglurnar eru neðst í `admin.css` (`.main .tbl`) og gilda sjálfkrafa um allar `.tbl` í vefumsjón.
+
+Undantekningar: prentsíður (mætingarlisti, rásaskrár), töflur í tölvupósti, sem þurfa innbyggða stíla, og úrslit sem lesin voru úr gömlum Word-, Excel- og PDF-skjölum (`.urslit table`). Þau eru breið og þétt (rammi um hvern reit, `4px 8px`) svo þau passi á skjá.
 
 ## Aðrar einingar
 
 | Eining | Klasi | Athugasemd |
 |---|---|---|
 | Fyrirsagnarlína síðu í vefumsjón | `.title-row` með `h1` og hnöppum | aðalhnappurinn hægra megin |
-| Rammi vefumsjónar | `AdminLayout` (`src/views/admin.tsx`) | dökkblá valmynd (`--side-bg`) með hástafa-flokkaheitum, „Minnka valmynd“ neðst; efsta stika (`.topbar`) með leit (`/stjorn/leit`, Ctrl K), *Sýn*, *Skoða vef* og notandavalmynd (Lykilorð, Hjálp, Skrá út). Yfirflokkur síðunnar (`.admin-kicker`) birtist sjálfkrafa fyrir ofan `h1` og blá áherslulína undir henni |
+| Rammi vefumsjónar | `AdminLayout` (`src/views/admin.tsx`) | dökkblá valmynd (`--side-bg`) með flokkaheitum í venjulegum stöfum (`--fs-small`, `--side-muted`); valmyndin flettist með síðunni á tölvu og er skúffa í síma; „Minnka valmynd“ neðst; efsta stika (`.topbar`) með leit (`/stjorn/leit`, Ctrl K), *Sýn*, *Skoða vef* og notandavalmynd (Lykilorð, Hjálp, Skrá út). Yfirflokkur síðunnar (`.admin-kicker`) birtist sjálfkrafa fyrir ofan `h1` og blá áherslulína undir henni |
 | Yfirlitssíða | `DashHead`, `DashSection`, `Spark`, `MonthBars` (`src/views/dash.tsx`) | haus dagsins (dagsetning, kveðja, staða), númeraðir kaflar „01 Bíður þín“ með sterkri línu undir, stórar tölur með smálínuriti og hliðardálkur |
 | Leit í vefumsjón | `src/routes/leit.tsx` | nýr efnisflokkur í vefumsjón fær línu í `SOURCES` svo hann finnist í leitinni |
 | Spjald | `.panel` (`.panel.attention` til að vekja athygli) | `.panel-head` og `.panel-actions` |
@@ -314,7 +318,7 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár) og töflur í tölvup
 
 Allar síður eiga að virka við 390 px breidd (iPhone) án lárétts skruns.
 
-- **Breiddarmörk:** aðeins 1200 · 980 · 860 · 720 · 520 px (`max-width`). 720 px eru símamörkin.
+- **Breiddarmörk:** aðeins 1200 · 980 · 860 · 720 · 520 px (`max-width`). 720 px eru símamörkin. Tvær undantekningar með `min-width` á vefnum: 1560 px (hliðarauglýsingar birtast) og 760 px (föst stjórnstika).
 - **Undir 720 px:**
   - form verða einn dálkur (`.form-grid`);
   - textareitir, fellilistar og textasvæði fá 16 px letur svo iOS stækki ekki síðuna;
@@ -327,7 +331,7 @@ Allar síður eiga að virka við 390 px breidd (iPhone) án lárétts skruns.
 
 Áður en ný síða eða eining er gefin út:
 
-1. Keyra `npm run stadall`. Hún finnur hex-liti í CSS utan `:root`, textatákn í viðmótskóða og frávik í orðalagi (t.d. „+ Bæta við“ og placeholder með „t.d.“ eða „…“). Hún á að skila „Engin frávik“.
+1. Keyra `npm run stadall`. Hún finnur hex-liti í CSS utan `:root`, textatákn í viðmótskóða og í `content` í CSS, CSS-breytur sem eru ekki skilgreindar (t.d. `--h-card` í vefumsjón) og frávik í orðalagi (t.d. „+ Bæta við“ og placeholder með „t.d.“ eða „…“). Hún á að skila „Engin frávik“.
 2. Keyra `npm run static`. CSS breytist ekki á staðbundna þjóninum fyrr en það hefur verið keyrt.
 3. Taka skjáskot af nýju síðunni við hlið eldri síðu af sömu gerð og bera þau saman.
 4. Keyra `node scripts/ui-audit.mjs /stjorn 200` (vefumsjón) og `node scripts/ui-audit.mjs / 200` (vefur), með `npx wrangler dev --port 8787` í gangi. Forritið flokkar reiti, töflur, hnappa, fyrirsagnir og bil eftir reiknuðu útliti. Nýr fámennur flokkur bendir á frávik frá staðlinum.

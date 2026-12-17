@@ -11,7 +11,7 @@
   --shadow-pop: 0 12px 32px rgba(0, 27, 110, .16);
   --blue: #0033a0; --brand-red: #da291c; --brand-yellow: #fad114; --blue-2: #1f4fc4; --blue-dark: #001b6e; --danger: #c00000; --ink: #16203f; --muted: #5b6582;
   --line: #e3e8f2; --tint: #f2f5fb; --bg: #f6f8fc; --ok: #0a7a3e; --warn: #a15c00;
-  --h-page: 2.15rem; --h-section: 1.15rem; --h-sub: 1rem;
+  --h-page: 2.15rem; --h-section: 1.15rem; --h-sub: 1rem; --h-card: 1.1rem;
   --display: "Archivo", "Helvetica Neue", Arial, sans-serif; --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -315,9 +315,9 @@ html.side-compact .side-mini .i-open { display: block; }
 .record-catalogue-pages button:disabled { opacity: .45; cursor: default; }
 .record-catalogue th button { border: 0; padding: 0; background: none; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
 .record-catalogue th button:not(:disabled):hover { text-decoration: underline; }
-.record-catalogue th button::after { content: ' ↕'; color: var(--muted); }
-.record-catalogue th[aria-sort='ascending'] button::after { content: ' ↑'; color: var(--blue); }
-.record-catalogue th[aria-sort='descending'] button::after { content: ' ↓'; color: var(--blue); }
+.record-catalogue th button::after { content: '\2195\FE0E'; margin-left: .3em; color: var(--muted); opacity: .7; font-family: var(--body); }
+.record-catalogue th[aria-sort='ascending'] button::after { content: '\2191\FE0E'; color: var(--blue); opacity: 1; }
+.record-catalogue th[aria-sort='descending'] button::after { content: '\2193\FE0E'; color: var(--blue); opacity: 1; }
 .record-catalogue td small { display: block; color: var(--muted); }
 .record-catalogue td:nth-child(5) { white-space: nowrap; }
 .record-current { display: flex; align-items: center; gap: 8px; min-height: 40px; white-space: nowrap; font-weight: 600; cursor: pointer; }
@@ -872,7 +872,7 @@ form.inline { display: inline; }
 .mot-link input { width: 100%; font-size: 13px; }
 .mot-log { list-style: none; padding: 0; margin: 0; }
 .mot-log li { padding: 4px 0; border-bottom: 1px solid var(--tint); }
-.mot-st-i_gangi { color: var(--warn); font-weight: 600; }
+.mot-st-i_gangi { color: var(--ok); font-weight: 600; }
 .mot-st-lokid { color: var(--ok); }
 .mot-official-body { background: var(--tint); margin: 0; }
 .mot-official-main { max-width: 900px; margin: 0 auto; padding: 16px max(4vw, 12px) 80px; }
@@ -901,7 +901,7 @@ form.inline { display: inline; }
 .mot-top h3 { margin: 0 0 4px; }
 .mot-top ol { margin: 0; padding-left: 1.3em; }
 .mot-team-detail { margin: 12px 0 0; }
-.mot-live { display: inline-block; background: var(--danger); color: #fff; border-radius: 999px; padding: 1px 12px; font-size: var(--fs-xs); font-weight: 700; margin-left: 8px; }
+.mot-live { display: inline-block; background: var(--ok); color: #fff; border-radius: 999px; padding: 1px 12px; font-size: var(--fs-xs); font-weight: 700; margin-left: 8px; }
 .mot-pub-list { list-style: none; padding: 0; display: grid; gap: 12px; }
 .mot-pub-list a { display: grid; gap: 2px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 16px 16px; text-decoration: none; color: inherit; }
 .mot-pub-list span { color: var(--muted); }
@@ -965,7 +965,7 @@ form.inline { display: inline; }
 
 /* Gátreitur sem stendur í .field við hlið annarra reita: fyrirsögn eins og hjá hinum og rammi í sömu hæð og innsláttarreitur */
 .field-label { font-weight: 700; font-size: var(--fs-label); }
-.field > label.check { min-height: 42px; padding: 8px 12px; border: 1px solid var(--field); border-radius: 4px; background: #fff; font-weight: 600; cursor: pointer; }
+.field > label.check { min-height: 44px; padding: 8px 12px; border: 1px solid var(--field); border-radius: 4px; background: #fff; font-weight: 600; cursor: pointer; }
 .field input[type=checkbox], .field input[type=radio], :is(.mot-new, .mot-settings, .mis-form) input[type=checkbox] { width: 18px !important; height: 18px; padding: 0; margin: 0; flex: none; accent-color: var(--blue); }
 /* Stakir fellilistar í mótakerfinu (staða greinar, bæta keppanda í grein) */
 .mot-evstatus { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-label); }
@@ -995,6 +995,7 @@ form.inline { display: inline; }
   .form-grid, .mot-new { grid-template-columns: minmax(0, 1fr); }
   /* iOS þysjar inn í reiti með letri undir 16px */
   input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px; }
+  .mot-att .mot-aw, .mot-card-foot select, .mot-link input { font-size: 16px; }
   /* Smellisvæði að minnsta kosti 40px */
   .pager a, .pager-admin a { min-height: 40px; }
   .icon-btn { min-width: 40px; min-height: 40px; }
@@ -1079,8 +1080,7 @@ form.inline { display: inline; }
   .tl-date { flex-basis: auto; }
 }
 
-/* Hjálp og leiðbeiningar (/stjorn/hjalp) */
-.side-help { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+/* Hjálp og leiðbeiningar (/stjorn/hjalp). Tengillinn í valmyndinni (.side-help) er stílaður með valmyndinni ofar. */
 .help-search { max-width: 640px; }
 .help-search input { width: 100%; }
 .help-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0 24px; padding: 0; list-style: none; }
