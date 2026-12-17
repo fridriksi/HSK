@@ -8,7 +8,7 @@
     "setup": "npm run db:migrate && npm run db:seed",
     "dev": "npm run static && wrangler dev",
     "check": "npm run static && tsc --noEmit",
-    "test": "npm run static && node scripts/test-meet.mjs && node scripts/smoke-test.mjs && node scripts/smoke-mot.mjs && node scripts/test-oryggi.mjs",
+    "test": "npm run static && node scripts/test-meet.mjs && node scripts/test-sameining.mjs && node scripts/smoke-test.mjs && node scripts/smoke-mot.mjs && node scripts/test-oryggi.mjs",
     "deploy": "npm run static && wrangler deploy",
     "static": "node scripts/build-static.mjs",
     "vendor": "node scripts/upload-vendor.mjs",

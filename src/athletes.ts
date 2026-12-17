@@ -5,6 +5,7 @@
 import { all, one, run } from './lib';
 import { nameKey } from './result-entries';
 import { keepKey } from './athlete-dupes';
+import { mergePersons } from './persons';
 
 export type AthleteOverride = {
   name_key: string;
@@ -65,11 +66,14 @@ export async function mergeAthlete(db: D1Database, from: string, into: string, b
   if (pk?.kt_hash && pl?.kt_hash && pk.kt_hash !== pl.kt_hash) return { error: 'Keppendurnir eru með ólíkar kennitölur og eru því ekki sami einstaklingur.', keep: '' };
   if (pl && !pk) await run(db, "UPDATE persons SET name_key = ?, updated_at = datetime('now') WHERE id = ?", keep, pl.id);
   else if (pl && pk) {
-    // Sami einstaklingur skráður tvisvar: skráningar færast á þann sem heldur sér
-    await run(db, 'UPDATE meet_athletes SET person_id = ? WHERE person_id = ?', pk.id, pl.id);
-    await run(db, 'UPDATE assembly_delegates SET person_id = ? WHERE person_id = ?', pk.id, pl.id);
-    if (!pk.kt_hash && pl.kt_hash) await run(db, "UPDATE persons SET kt_hash = (SELECT kt_hash FROM persons WHERE id = ?), kt_enc = (SELECT kt_enc FROM persons WHERE id = ?), birth_date = (SELECT birth_date FROM persons WHERE id = ?) WHERE id = ?", pl.id, pl.id, pl.id, pk.id);
-    await run(db, 'DELETE FROM persons WHERE id = ?', pl.id);
+    // Sami einstaklingur skráður tvisvar: öll gögn (hlutverk, viðurkenningar, tengiliðir, notandi, saga …) færast á þann sem heldur sér.
+    // Nafnalykill þess sem víkur er losaður fyrst, því nafnamyndin sjálf sameinast hér fyrir neðan.
+    await run(db, 'UPDATE persons SET name_key = NULL WHERE id = ?', pl.id);
+    const err = await mergePersons(db, pk.id, pl.id, by);
+    if (err) {
+      await run(db, 'UPDATE persons SET name_key = ? WHERE id = ?', lose, pl.id);
+      return { error: err, keep: '' };
+    }
   }
   await upsert(db, lose, { merge_into: keep }, by);
   // Fulla nafnið var áður sameinað við stytta nafnið? Það vísar þá ekki lengur neitt

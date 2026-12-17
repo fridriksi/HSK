@@ -256,3 +256,37 @@ export async function uncertainLinks(db: D1Database): Promise<UncertainLink[]> {
   }
   return out;
 }
+
+const lowKey = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Sameinar `drop` inn í `keep`: hlutverk, mót, þing, tengiliðir, notandi, viðurkenningar og saga flytjast; nafn `drop` verður annar ritháttur.
+ *  Eina sameiningarleiðin fyrir einstaklinga: bæði einstaklingaskrá og sameining keppenda nota hana. */
+export async function mergePersons(db: D1Database, keepId: number, dropId: number, by: string): Promise<string | null> {
+  type Full = { id: number; name: string; email: string; phone: string; address: string; note: string; club_id: number | null; birth_date: string | null; gender: string; name_key: string | null; kt_hash: string | null; kt_enc: string | null; no_kt: number; contact_manual: number };
+  if (keepId === dropId) return 'Veldu tvo ólíka einstaklinga.';
+  const keep = await one<Full>(db, 'SELECT * FROM persons WHERE id = ?', keepId);
+  const drop = await one<Full>(db, 'SELECT * FROM persons WHERE id = ?', dropId);
+  if (!keep || !drop) return 'Einstaklingur fannst ekki.';
+  if (keep.kt_hash && drop.kt_hash && keep.kt_hash !== drop.kt_hash) return 'Ólíkar kennitölur: þetta eru ekki sami einstaklingur.';
+  if (keep.name_key && drop.name_key && keep.name_key !== drop.name_key) return 'Báðir eru tengdir ólíkum keppendum. Sameinaðu keppendurna fyrst undir Keppendur.';
+  const pick = <K extends keyof Full>(k: K) => (keep[k] !== null && keep[k] !== '' ? keep[k] : drop[k]);
+  const note = [keep.note, drop.note].filter(Boolean).join('\n');
+  const stmts = [
+    db.prepare('UPDATE persons SET kt_hash = NULL, name_key = NULL WHERE id = ?').bind(dropId),
+    db.prepare(`UPDATE persons SET email = ?, phone = ?, address = ?, note = ?, club_id = ?, birth_date = ?, gender = ?, name_key = ?, kt_hash = ?, kt_enc = ?, no_kt = ?,
+      contact_manual = ?, updated_at = datetime('now') WHERE id = ?`).bind(pick('email'), pick('phone'), pick('address'), note, pick('club_id'), pick('birth_date'), pick('gender'),
+      pick('name_key'), pick('kt_hash'), keep.kt_hash ? keep.kt_enc : drop.kt_enc, keep.kt_hash ? keep.no_kt : drop.kt_hash ? 0 : Math.max(keep.no_kt, drop.no_kt), Math.max(keep.contact_manual, drop.contact_manual), keepId),
+    ...['person_roles', 'meet_athletes', 'assembly_delegates', 'contacts', 'users', 'person_log', 'person_honors', 'person_aliases'].map((t) => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keepId, dropId)),
+    // Höfnuð nöfn: sama nafn hjá báðum má ekki tvítaka lykilinn (name, person_id)
+    db.prepare('UPDATE OR IGNORE person_name_rejects SET person_id = ? WHERE person_id = ?').bind(keepId, dropId),
+    db.prepare('DELETE FROM person_not_dupes WHERE a = ? OR b = ?').bind(dropId, dropId),
+    db.prepare('DELETE FROM persons WHERE id = ?').bind(dropId),
+    // Sama hlutverk tvisvar eftir sameiningu: elsta línan heldur sér
+    db.prepare(`DELETE FROM person_roles WHERE person_id = ?1 AND id NOT IN (SELECT min(id) FROM person_roles WHERE person_id = ?1
+      GROUP BY coalesce(committee_id, 0), coalesce(club_id, 0), source, lower(role), current, coalesce(year, 0), coalesce(ended_at, ''))`).bind(keepId),
+    db.prepare('INSERT INTO person_log (person_id, who, action) VALUES (?, ?, ?)').bind(keepId, by, `sameinaði við ${drop.name} (nr. ${dropId})`),
+  ];
+  if (lowKey(drop.name) !== lowKey(keep.name)) stmts.push(db.prepare('INSERT OR REPLACE INTO person_aliases (name, person_id) VALUES (?, ?)').bind(lowKey(drop.name), keepId));
+  await db.batch(stmts);
+  return null;
+}
