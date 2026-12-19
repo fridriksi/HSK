@@ -2467,7 +2467,14 @@ app.get('/umsoknir', async (c) => {
   const db = c.env.DB;
   const tab = c.req.query('flipi') ?? '';
   const where = tab === 'allar' ? '1 = 1' : 'decision = ?';
-  const rows = await all<AppRow>(db, `SELECT * FROM applications WHERE ${where} ORDER BY created_at DESC LIMIT 500`, ...(tab === 'allar' ? [] : [tab]));
+  const params = tab === 'allar' ? [] : [tab];
+  // 50 umsóknir á síðu; flipar og síður skipta aðeins um listann (data-swap í admin.js), síðan helst á sama stað
+  const PER = 50;
+  const total = (await one<{ n: number }>(db, `SELECT count(*) AS n FROM applications WHERE ${where}`, ...params))?.n ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PER));
+  const pageNo = Math.min(pages, Math.max(1, Number(c.req.query('s')) || 1));
+  const rows = await all<AppRow>(db, `SELECT * FROM applications WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, ...params, PER, (pageNo - 1) * PER);
+  const listUrl = (s: number) => `/stjorn/umsoknir?${new URLSearchParams({ ...(tab ? { flipi: tab } : {}), ...(s > 1 ? { s: String(s) } : {}) })}`.replace(/\?$/, '');
   const counts = Object.fromEntries((await all<{ decision: string; n: number }>(db, 'SELECT decision, count(*) AS n FROM applications GROUP BY decision')).map((r) => [r.decision, r.n]));
   const msg = c.req.query('m');
   const rounds = await all<RoundStats>(db, `${ROUND_STATS_SQL} GROUP BY g.id ORDER BY g.year DESC, COALESCE(g.award_date, g.deadline, g.created_at) DESC`);
@@ -2477,8 +2484,9 @@ app.get('/umsoknir', async (c) => {
       <h1>Umsóknir í Verkefnasjóð</h1>
       {msg && <div class="flash ok" role="status">{msg}</div>}
       <RoundsPanel rounds={rounds} />
+      <div id="umsoknir-listi" data-swap>
       <nav class="subtabs">{DECISION_TABS.map(([k, l]) => (
-        <a href={`/stjorn/umsoknir${k ? '?flipi=' + k : ''}`} class={tab === k ? 'on' : ''}>{l}{k !== 'allar' && ` (${counts[k] ?? 0})`}</a>
+        <a href={`/stjorn/umsoknir${k ? '?flipi=' + k : ''}`} class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined}>{l}{k !== 'allar' && ` (${counts[k] ?? 0})`}</a>
       ))}</nav>
       {rows.length === 0 ? <p class="muted">Engar umsóknir hér.</p> : (
         <table class="tbl">
@@ -2498,6 +2506,14 @@ app.get('/umsoknir', async (c) => {
           })}</tbody>
         </table>
       )}
+      {pages > 1 && (
+        <nav class="pager-admin" aria-label="Síður">
+          {pageNo > 1 ? <a class="btn small ghost" href={listUrl(pageNo - 1)}>Fyrri síða</a> : <span></span>}
+          <span class="muted">Síða {pageNo} af {pages} · {fmtNum(total)} umsóknir</span>
+          {pageNo < pages ? <a class="btn small ghost" href={listUrl(pageNo + 1)}>Næsta síða</a> : <span></span>}
+        </nav>
+      )}
+      </div>
     </>
   ));
 });

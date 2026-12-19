@@ -1282,3 +1282,38 @@ document.querySelectorAll('input[data-thousands]').forEach((el) => {
   window.addEventListener('hashchange', open);
   open();
 })();
+
+// Listar með data-swap (t.d. umsóknir): flipar og síður sækja aðeins listann og setja hann í stað þess gamla.
+// Síðan hleðst ekki og helst á sama stað. Slóðin uppfærist svo til baka og endurhleðsla virki.
+(() => {
+  const swap = async (box, url, push) => {
+    box.setAttribute('aria-busy', 'true');
+    try {
+      const res = await fetch(url, { headers: { 'x-swap': box.id } });
+      if (!res.ok || res.redirected) { location.href = url; return; }
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const fresh = doc.getElementById(box.id);
+      if (!fresh) { location.href = url; return; }
+      box.replaceChildren(...fresh.childNodes);
+      if (push) history.pushState({ swap: box.id }, '', url);
+      if (window.hskTables) window.hskTables();
+      // Ef efsti hluti listans er kominn upp fyrir skjáinn (t.d. eftir „Næsta síða“ neðst) er flett að honum
+      if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' });
+    } catch { location.href = url; }
+    finally { box.removeAttribute('aria-busy'); }
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('[data-swap] a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+    const box = a.closest('[data-swap]');
+    const url = new URL(a.href, location.href);
+    // Aðeins tenglar á sama lista (flipar og síður); tenglar á einstakar umsóknir opnast eins og venjulega
+    if (url.origin !== location.origin || url.pathname !== location.pathname) return;
+    e.preventDefault();
+    swap(box, url.pathname + url.search, true);
+  });
+  window.addEventListener('popstate', () => {
+    const box = document.querySelector('[data-swap]');
+    if (box) swap(box, location.pathname + location.search, false);
+  });
+})();

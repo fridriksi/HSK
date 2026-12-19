@@ -119,6 +119,8 @@
   }
 
   const run = () => document.querySelectorAll('table.tbl').forEach(setup);
+  // Listar sem skipta um efni án þess að síðan hlaðist (data-swap í admin.js) kalla á þetta
+  window.hskTables = run;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
 })();
