@@ -2963,7 +2963,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
         )}
         {round && <p class="muted round-note">Ákvörðunin er aðeins vistuð hér. Hún birtist ekki á vefnum og umsækjandi fær ekki tölvupóst fyrr en niðurstöður eru birtar á síðu úthlutunarinnar <a href={`/stjorn/umsoknir/uthlutun/${round.id}`}>{round.title}</a>{r.notified_at && `. Umsækjandi fékk póst um niðurstöðuna ${dateLong(r.notified_at)}`}.</p>}
         {!decided && (
-          <div class="field wide"><label for="reason">Ástæða höfnunar (valfrjálst, fer í póstinn til umsækjanda ef hafnað er)</label><textarea id="reason" name="reason" rows={2}></textarea></div>
+          <div class="field wide"><label for="reason">Ástæða höfnunar (valfrjálst, fer í póstinn til umsækjanda ef hafnað er)</label><textarea id="reason" name="reason" rows={2}>{r.decision_reason}</textarea></div>
         )}
         {!decided && !round && d.netfang && <div class="field wide"><label class="check"><input type="checkbox" name="notify" value="1" checked /> Senda umsækjanda tölvupóst um niðurstöðuna ({d.netfang})</label></div>}
         <div class="form-actions">
@@ -2971,6 +2971,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
             <>
               <button class="btn" name="action" value="samthykkja">Samþykkja umsókn</button>
               <button class="btn danger" name="action" value="hafna" formnovalidate data-confirm-btn="Hafna umsókninni?">Hafna umsókn</button>
+              <button class="btn ghost" name="action" value="vista-drog" formnovalidate>Vista</button>
             </>
           ) : (
             <>
@@ -3028,6 +3029,13 @@ app.post('/umsoknir/:id{[0-9]+}/akvordun', async (c) => {
     if (action === 'vista') return back('Breytingar vistaðar.');
     if (round) return back(`Umsókn samþykkt. Niðurstaðan birtist og umsækjandi fær póst þegar niðurstöður „${round.title}“ eru birtar.`);
     return back(a.published ? 'Umsókn samþykkt og úthlutunin birt á vefnum.' : 'Umsókn samþykkt. Úthlutunin er ekki birt á vefnum.');
+  }
+  if (action === 'vista-drog' && !r.decision) {
+    // Breytingar á óafgreiddri umsókn (upphæð, styrkþegi, verkefni, ástæða) vistaðar án ákvörðunar og án pósts
+    const a = award();
+    await run(db, 'UPDATE applications SET award_recipient = ?, award_project = ?, award_amount = ?, award_year = ?, award_round = ?, decision_reason = ? WHERE id = ?',
+      a.recipient, a.project, a.amount, a.year, a.round, String(f.get('reason') || '').trim().slice(0, 2000), id);
+    return back('Vistað. Umsóknin er enn óafgreidd.');
   }
   if (action === 'hafna') {
     const reason = String(f.get('reason') || '').trim().slice(0, 2000);
