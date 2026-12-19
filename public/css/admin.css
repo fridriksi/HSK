@@ -3,6 +3,7 @@
   --fs-body: 1rem; --fs-label: .92rem; --fs-small: .85rem; --fs-xs: .78rem;
   --field: #cdd5e4; --line-strong: #c9d2e6; --row: #fafbfe; --row-hover: #f4f7fd;
   --blue-tint: #e8eefc; --blue-line: #aebde8;
+  --chart-gray: #9aa3bb; --chart-amber: #c98a1a;
   --ok-bg: #e6f5ec; --ok-line: #b7e1c7;
   --warn-bg: #fff1d6; --warn-tint: #fffaf0; --warn-line: #f0c36b;
   --danger-bg: #fdecec; --danger-line: #f5c2c2;
@@ -1271,3 +1272,104 @@ form[data-table-import] [hidden] { display: none; }
 .role-list:empty { display: none; }
 [data-person-roles][hidden] { display: none; }
 .mot-create { margin-top: 16px; }
+
+/* ---------- Tölfræði Verkefnasjóðs (umsoknir-tolfraedi.js) ---------- */
+.tf { position: relative; }
+.tf-filters select { min-width: 120px; }
+.tf-summary { margin: 0 0 4px; }
+.tf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.tf-grid .panel { min-width: 0; }
+.tf-wide { grid-column: 1 / -1; }
+.tf-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.tf-seg .btn.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.tf-vscroll { overflow-x: auto; }
+.tf-svg { display: block; width: 100%; height: auto; }
+.tf-grid-l { stroke: var(--line); }
+.tf-base { stroke: var(--line-strong); }
+.tf-ax { font: 12px var(--body); fill: var(--muted); }
+.tf-ax.on { fill: var(--ink); font-weight: 700; }
+.tf-hit { fill: transparent; }
+.tf-col { cursor: default; outline: none; }
+.tf-col[role=button] { cursor: pointer; }
+.tf-col:hover .tf-hit, .tf-col:focus-visible .tf-hit { fill: var(--blue-tint); }
+.tf-col.dim .tf-bar { opacity: .35; }
+.tf-c1 { fill: var(--blue); background: var(--blue); }
+.tf-c2 { fill: var(--chart-gray); background: var(--chart-gray); }
+.tf-c3 { fill: var(--chart-amber); background: var(--chart-amber); }
+.tf-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; padding: 0; list-style: none; font-size: var(--fs-small); color: var(--muted); }
+.tf-legend li { display: inline-flex; align-items: center; gap: 8px; }
+.tf-key { width: 12px; height: 12px; border-radius: 4px; }
+.tf-hbars { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.tf-hrow { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 5.5rem; align-items: center; gap: 12px; width: 100%; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: var(--fs-small); color: var(--ink); text-align: left; cursor: pointer; }
+.tf-hrow:hover, .tf-hrow:focus-visible { background: var(--blue-tint); }
+.tf-hrow.on { background: var(--blue-tint); font-weight: 700; }
+.tf-hrow.dim { opacity: .55; }
+.tf-hl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-track { display: block; height: 12px; }
+.tf-fill { display: block; height: 100%; width: var(--w); border-radius: 0 4px 4px 0; background: var(--blue); }
+.tf-hv { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tf-hrow.on .tf-hv { color: var(--ink); }
+.tf-data { margin-top: 12px; }
+.tf-data summary { cursor: pointer; font-size: var(--fs-small); color: var(--blue); font-weight: 600; }
+.tf-data .tbl { margin-top: 8px; }
+.tf-tip { position: absolute; z-index: 30; max-width: 300px; padding: 8px 12px; border-radius: 6px; background: var(--ink); color: #fff; font-size: var(--fs-small); line-height: 1.45; box-shadow: var(--shadow-pop); pointer-events: none; display: grid; gap: 2px; }
+.tf-tip[hidden] { display: none; }
+.tf-tip em { color: var(--on-dark-muted); font-style: normal; }
+.tf-table .tf-row { cursor: pointer; }
+.tf-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.tf-toggle .icon { flex: none; width: 16px; height: 16px; color: var(--muted); transition: transform .15s; }
+.tf-row.open .tf-toggle .icon { transform: rotate(90deg); color: var(--blue); }
+.tf-row.open td { background: var(--blue-tint); }
+.tf-detail > td { padding: 8px 12px 16px; background: var(--tint); }
+.tf-sub { background: #fff; }
+.tf-total td { font-weight: 700; border-top: 2px solid var(--line-strong); }
+@media (max-width: 980px) {
+  .tf-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .tf-hrow { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) 4.5rem; min-height: 40px; }
+  .tf-opt { display: none; }
+  .tf-seg .btn { min-height: 40px; }
+  .tf-toggle { min-height: 40px; }
+}
+.tf .kpi-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tf-table td:last-child { white-space: nowrap; }
+@media (max-width: 720px) {
+  .tf-filters .fb-field { flex: 1 1 140px; }
+  .tf-filters select { min-width: 0; width: 100%; }
+}
+@media (max-width: 720px) {
+  .tf-filters input[type=search] { min-width: 0; width: 100%; }
+  .tf .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tf .kpi { padding: 12px; }
+  .tf .kpi strong { font-size: 1.3rem; }
+  .tf-hrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'l v' 't t'; gap: 4px 12px; padding: 8px; }
+  .tf-hl { grid-area: l; } .tf-hv { grid-area: v; } .tf-track { grid-area: t; height: 8px; }
+  /* Félagatafla verður að spjöldum: heiti efst, lykiltölur undir */
+  .tf-table, .tf-table tbody, .tf-table tfoot, .tf-table thead { display: block; }
+  .tf-table thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px; }
+  .tf-table thead tr::before { content: 'Raða eftir'; flex-basis: 100%; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+  .tbl.tf-table thead th { display: block; padding: 0; border: 0; background: none; }
+  .tbl.tf-table thead th.tf-opt { display: none; }
+  .tf-table thead .t-sort { padding: 4px 12px; min-height: 40px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 600 var(--fs-small) var(--body); color: var(--ink); text-transform: none; letter-spacing: 0; }
+  .tf-table thead th[aria-sort] .t-sort { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .tf-table thead th[aria-sort] .t-sort::after { color: #fff; }
+  .tf-table tr.tf-row, .tf-table tr.tf-total { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, .9fr) minmax(0, 1.3fr); gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .tbl.tf-table tr.tf-row > td, .tbl.tf-table tr.tf-total > td { display: block; padding: 0; border: 0; background: none; text-align: left; }
+  .tf-table tr > td:first-child { grid-column: 1 / -1; }
+  .tbl.tf-table tr > td.tf-opt { display: none; }
+  .tf-table td[data-l]::before { content: attr(data-l); display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  .tf-table tr.tf-detail { display: block; }
+  .tbl.tf-table tr.tf-detail > td { display: block; padding: 8px; border: 0; }
+  .tf-sub, .tf-sub tbody { display: block; }
+  .tf-sub thead { display: none; }
+  .tf-sub tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+  .tbl.tf-sub tr > td { display: block; padding: 0; border: 0; text-align: left; }
+  .tf-sub .tf-p, .tf-sub .tf-n { grid-column: 1 / -1; }
+  .tf-sub .tf-p { order: -1; font-weight: 600; }
+  .tf-sub .tf-y { order: -2; font-size: var(--fs-small); color: var(--muted); }
+  .tf-sub .tf-r { order: -2; font-size: var(--fs-small); color: var(--muted); text-align: right; }
+  .tf-sub .tf-n { order: -1; font-size: var(--fs-small); color: var(--muted); }
+  .tf-sub td[data-l]::before { content: attr(data-l); display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+  .tf-sub .tf-st { grid-column: 1 / -1; }
+}

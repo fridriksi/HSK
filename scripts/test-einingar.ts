@@ -8,6 +8,7 @@ import { mergeAthlete } from '../src/athletes';
 import { mergePersons } from '../src/persons';
 import { featureForPath } from '../src/features';
 import { garbledName, jwtPayload } from '../src/auth';
+import { grantClassifier, mergeUnmatched } from '../src/grant-stats';
 
 function d1(sqlite: DatabaseSync): D1Database {
   const conv = (v: unknown) => (v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
@@ -110,6 +111,36 @@ const count = (s: DatabaseSync, sql: string, ...p: (string | number)[]) => Numbe
   const token = `x.${b64url({ email: 'jon@example.is', name })}.y`;
   ok(jwtPayload(token).name === name, 'id_token: „Jón Ólafur Þórðarson“ helst óskemmt');
   ok(garbledName(name) === 'JÃ³n Ã\u0093lafur Ã\u009eÃ³rÃ°arson', 'Skemmda nafnið þekkist, svo það lagast við næstu innskráningu');
+}
+
+// 6. Tölfræði Verkefnasjóðs: heiti umsækjenda flokkuð á aðildarfélag og íþróttagrein
+{
+  const clubs = [
+    { id: 1, name: 'Ungmennafélag Selfoss' }, { id: 2, name: 'Golfklúbbur Selfoss' }, { id: 3, name: 'Körfuknattleiksfélag Selfoss' },
+    { id: 4, name: 'Íþróttafélagið Hamar' }, { id: 5, name: 'Ungmennafélagið Þór' }, { id: 6, name: 'Golfklúbbur Þorlákshafnar' },
+    { id: 7, name: 'Judofélag Suðurlands' }, { id: 8, name: 'Skotíþróttafélag Suðurlands' }, { id: 9, name: 'Ungmennafélag Biskupstungna' },
+  ];
+  const k = grantClassifier(clubs);
+  const is = (name: string, club: string, sport?: string) => {
+    const r = k(name);
+    ok(r.group === club && (!sport || r.sport === sport), `„${name}“ → ${club}${sport ? ' / ' + sport : ''} (fékk ${r.group} / ${r.sport})`);
+  };
+  is('Fimleikadeild Umf. Selfoss', 'Ungmennafélag Selfoss', 'Fimleikar');
+  is('Knattspyrnudeild UMFS', 'Ungmennafélag Selfoss', 'Knattspyrna');
+  is('Golfklúbbur Selfoss', 'Golfklúbbur Selfoss', 'Golf');
+  is('Selfoss karfa', 'Körfuknattleiksfélag Selfoss', 'Körfuknattleikur');
+  is('Körfuknattleiksfélag FSu', 'Körfuknattleiksfélag Selfoss');
+  is('Hamar - Badmintondeild', 'Íþróttafélagið Hamar', 'Badminton');
+  is('Kkd Þórs Þorlákshafnar', 'Ungmennafélagið Þór', 'Körfuknattleikur');
+  is('Vélhjóladeild UMFÞór', 'Ungmennafélagið Þór', 'Akstursíþróttir');
+  is('Judofélag Surðurlands', 'Judofélag Suðurlands', 'Júdó');
+  is('Skotíþróttafélag Suðurlands', 'Skotíþróttafélag Suðurlands', 'Skotíþróttir');
+  is('Ungmennafélag Biskupstunga', 'Ungmennafélag Biskupstungna');
+  is('Glímuráð HSK', 'HSK (ráð og nefndir)', 'Glíma');
+  ok(k('prufa v. nýju vefsíðu').test && k('test').test, 'Prufuumsóknir eru ekki taldar með');
+  ok(!k('Umf. Vaka').club, 'Félag sem er ekki aðildarfélag fær ekki rangt félag');
+  const m = mergeUnmatched([{ g: 'Umf Vaka', c: 0 }, { g: 'Umf. Vaka', c: 0 }, { g: 'Suðri', c: 0 }, { g: 'Íþróttafélagið Suðri', c: 0 }]);
+  ok(m[0].g === 'Umf. Vaka' && m[1].g === 'Umf. Vaka' && m[2].g === 'Íþróttafélagið Suðri', 'Sama félagið skráð á tvo vegu sameinast');
 }
 
 console.log(failed ? `${failed} próf mistókust` : 'Öll einingapróf stóðust');

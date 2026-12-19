@@ -32,6 +32,7 @@ Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möpp
 | `--line-strong` | `#c9d2e6` | sterkari rammi (dráttarsvæði, upphleðsla) |
 | `--field` | `#cdd5e4` | rammi um reiti og gátreiti |
 | `--blue-line` | `#aebde8` | rammi við hover í ritlum |
+| `--chart-gray`, `--chart-amber` | `#9aa3bb`, `#c98a1a` | aukalitir í gröfum (t.d. hafnað og óafgreitt við hlið `--blue`); aðeins í gröfum, alltaf með skýringu og „Sýna tölur“ |
 
 **Stöður**: hver staða hefur texta-, flatar- og rammalit:
 

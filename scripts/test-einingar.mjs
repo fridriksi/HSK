@@ -1,4 +1,4 @@
-// Keyrir einingapróf (sameining, rofar, innskráning) (scripts/test-einingar.ts) án vafra: esbuild pakkar TypeScript í tímabundna skrá
+// Keyrir einingapróf (sameining, rofar, innskráning, flokkun umsókna) (scripts/test-einingar.ts) án vafra: esbuild pakkar TypeScript í tímabundna skrá
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

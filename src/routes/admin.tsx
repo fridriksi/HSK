@@ -45,6 +45,7 @@ import { docxToHtml } from '../docx';
 import { syncPeople } from '../people';
 import { KINDS } from '../campaigns';
 import { registerMot } from './mot';
+import { grantClassifier, mergeUnmatched } from '../grant-stats';
 import { AREAS, areaAllows, parseAreas } from '../access';
 import { FEATURES, featureFlags, featureForPath, isMaster, masterView, setFeature } from '../features';
 import { FORM_FIELD_TYPES, PAGE_TYPES, type FormField, entryCount, fieldsFromForm, formEntries, formState, getPageForm } from '../page-forms';
@@ -2518,6 +2519,105 @@ app.get('/umsoknir', async (c) => {
   ));
 });
 
+// ---------- Tölfræði Verkefnasjóðs ----------
+// Gögnin fara sem JSON á síðuna; síun, gröf og tafla eru reiknuð í vafranum (umsoknir-tolfraedi.js)
+app.get('/umsoknir/tolfraedi', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
+  const apps = await all<{ id: number; data: string; decision: string; award_recipient: string; award_project: string; award_amount: number; award_year: number | null; award_round: string; created_at: string; source: string; kind: string | null; ryear: number | null }>(db,
+    `SELECT a.id, a.data, a.decision, a.award_recipient, a.award_project, a.award_amount, a.award_year, a.award_round, a.created_at, a.source, g.kind, g.year AS ryear
+       FROM applications a LEFT JOIN grant_rounds g ON g.id = a.round_id ORDER BY a.created_at`);
+  const classify = grantClassifier(clubs);
+  let tests = 0;
+  const rows = mergeUnmatched(apps.flatMap((a) => {
+    let d: Record<string, string> = {};
+    try { d = JSON.parse(a.data) ?? {}; } catch { /* ógilt JSON */ }
+    const name = (a.award_recipient || d.felag || '').trim();
+    const k = classify(name);
+    if (k.test) { tests++; return []; }
+    const asked = a.source === 'an_umsoknar' ? 0 : amountOf(d.upphaed);
+    return [{
+      id: a.id,
+      y: a.award_year || a.ryear || Number(String(a.created_at).slice(0, 4)) || null,
+      r: (a.kind && ROUND_KINDS[a.kind]?.awardRound) || a.award_round || '',
+      d: a.decision || '',
+      g: k.group, c: k.club ? 1 : 0, n: name, s: k.sport,
+      p: (a.decision === 'samthykkt' && a.award_project) || d.verkefni || '',
+      q: asked > 50_000_000 ? -1 : asked,
+      a: a.decision === 'samthykkt' ? a.award_amount || 0 : 0,
+    }];
+  }));
+  const json = JSON.stringify({ rows, tests }).replace(/</g, '\\u003c');
+  const years = [...new Set(rows.map((r) => r.y).filter(Boolean))].sort() as number[];
+  const yearOpts = (sel: number | undefined) => years.map((y) => <option value={String(y)} selected={y === sel}>{y}</option>);
+  return page(c, 'Tölfræði Verkefnasjóðs', 'umsoknir', (
+    <>
+      <p><a class="back" href="/stjorn/umsoknir"><Icon name="chevronLeft" />Umsóknir í Verkefnasjóð</a></p>
+      <h1>Tölfræði Verkefnasjóðs</h1>
+      <p class="muted">Allar umsóknir sem skráðar eru í kerfið, {years[0]}–{years[years.length - 1]}. Umsóknir eru flokkaðar á aðildarfélag og íþróttagrein út frá heiti umsækjanda, t.d. telst „Fimleikadeild Umf. Selfoss“ til Ungmennafélags Selfoss. Smelltu á súlu eða línu til að sía eftir henni.</p>
+      <div id="tf" class="tf">
+        <form class="toolbar filter-bar tf-filters" id="tf-filters" onsubmit="return false">
+          <div class="fb-field"><label for="tf-fra">Ár frá</label><select id="tf-fra" name="fra">{yearOpts(years[0])}</select></div>
+          <div class="fb-field"><label for="tf-til">Ár til</label><select id="tf-til" name="til">{yearOpts(years[years.length - 1])}</select></div>
+          <div class="fb-field"><label for="tf-uthlutun">Úthlutun</label><select id="tf-uthlutun" name="uthlutun">
+            <option value="">Allar</option><option value="fyrri">Fyrri úthlutun</option><option value="seinni">Seinni úthlutun</option><option value="arleg">Árleg úthlutun</option><option value="serstok">Sérstakar úthlutanir</option></select></div>
+          <div class="fb-field"><label for="tf-grein">Íþróttagrein</label><select id="tf-grein" name="grein"><option value="">Allar</option></select></div>
+          <div class="fb-field"><label for="tf-felag">Félag</label><select id="tf-felag" name="felag"><option value="">Öll</option></select></div>
+          <div class="fb-field"><label for="tf-leit">Leita</label><input id="tf-leit" name="leit" type="search" placeholder="Félag eða verkefni" /></div>
+          <button type="button" class="btn small ghost" id="tf-hreinsa">Hreinsa síur</button>
+        </form>
+        <p class="tf-summary muted" id="tf-summary" aria-live="polite"></p>
+        <div class="kpi-row" id="tf-kpi"></div>
+        <div class="tf-grid">
+          <section class="panel tf-chart tf-wide">
+            <div class="panel-head"><h2>Úthlutað á ári</h2>
+              <div class="tf-seg" role="group" aria-label="Sýna">
+                <button type="button" class="btn small ghost on" data-metric="a" aria-pressed="true">Úthlutað</button>
+                <button type="button" class="btn small ghost" data-metric="q" aria-pressed="false">Sótt um</button>
+                <button type="button" class="btn small ghost" data-metric="n" aria-pressed="false">Fjöldi umsókna</button>
+              </div></div>
+            <div id="tf-years"></div>
+          </section>
+          <section class="panel tf-chart tf-wide">
+            <div class="panel-head"><h2>Afgreiðsla umsókna á ári</h2></div>
+            <div id="tf-status"></div>
+          </section>
+          <section class="panel tf-chart">
+            <div class="panel-head"><h2>Úthlutað eftir íþróttagrein</h2></div>
+            <div id="tf-sports"></div>
+          </section>
+          <section class="panel tf-chart">
+            <div class="panel-head"><h2>Hæstu styrkþegar</h2></div>
+            <div id="tf-top"></div>
+          </section>
+          <section class="panel tf-chart tf-wide">
+            <div class="panel-head"><h2>Stærð styrkja</h2></div>
+            <div id="tf-sizes"></div>
+          </section>
+        </div>
+        <section class="panel">
+          <div class="panel-head"><h2 id="tf-table-h">Félög</h2>
+            <div class="panel-actions">
+              <div class="tf-seg" role="group" aria-label="Flokka eftir">
+                <button type="button" class="btn small ghost on" data-group="g" aria-pressed="true">Aðildarfélög</button>
+                <button type="button" class="btn small ghost" data-group="n" aria-pressed="false">Umsækjendur</button>
+                <button type="button" class="btn small ghost" data-group="s" aria-pressed="false">Íþróttagreinar</button>
+              </div>
+              <button type="button" class="btn small ghost" id="tf-csv"><Icon name="download" />Sækja yfirlit (CSV)</button>
+            </div></div>
+          <p class="muted small">Smelltu á línu til að sjá umsóknirnar á bak við hana.</p>
+          <div class="tbl-scroll" id="tf-table"></div>
+        </section>
+        <div class="tf-tip" id="tf-tip" role="tooltip" hidden></div>
+        <template id="tf-chev"><Icon name="chevronRight" /></template>
+      </div>
+      <script type="application/json" id="tf-data">{raw(json)}</script>
+      <script src={asset('/js/umsoknir-tolfraedi.js')} defer></script>
+    </>
+  ));
+});
+
 // ---------- Úthlutanir Verkefnasjóðs (sbr. 9. gr. reglugerðar) ----------
 
 type RoundStats = GrantRound & { apps: number; requested: number; granted: number; approved: number; pending: number };
@@ -2537,7 +2637,7 @@ const RoundStatus = ({ s, deadline }: { s: string; deadline?: string | null }) =
 const RoundsPanel = ({ rounds }: { rounds: RoundStats[] }) => (
   <section class="panel">
     <div class="panel-head"><h2>Úthlutanir</h2>
-      <div class="panel-actions"><a class="btn ghost" href="/stjorn/umsoknir/form">Breyta umsóknarformi</a><a class="btn ghost" href="/um-hsk/verkefnasjodur#umsokn" target="_blank">Skoða á vef</a><a class="btn" href="/stjorn/umsoknir/uthlutun/ny">Skrá úthlutun</a></div></div>
+      <div class="panel-actions"><a class="btn ghost" href="/stjorn/umsoknir/tolfraedi"><Icon name="chart" />Tölfræði</a><a class="btn ghost" href="/stjorn/umsoknir/form">Breyta umsóknarformi</a><a class="btn ghost" href="/um-hsk/verkefnasjodur#umsokn" target="_blank">Skoða á vef</a><a class="btn" href="/stjorn/umsoknir/uthlutun/ny">Skrá úthlutun</a></div></div>
     <p class="muted">Umsóknarformið birtist á vefnum á meðan einhver úthlutun er opin fyrir umsóknir og umsóknarfrestur hennar er ekki liðinn. Annars birtast skilaboðin sem stillt eru í umsóknarforminu.</p>
     {rounds.length === 0 ? <p class="muted">Engin úthlutun hefur verið stofnuð. Stofnaðu úthlutun (t.d. fyrri úthlutun, 1. maí) svo félögin geti sótt um í hana og stjórn sjóðsins fái yfirlit yfir umsóknir og upphæðir.</p> : (
       <table class="tbl">

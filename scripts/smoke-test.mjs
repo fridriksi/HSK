@@ -221,6 +221,14 @@ try {
   await Promise.all([admin.waitForURL(/\?m=/), admin.click('button[value=samthykkja]')]);
   ok(!(await (await fetch(`${BASE}/um-hsk/verkefnasjodur?q=${encodeURIComponent('Prufa ' + stamp)}`)).text()).includes(`Umf. Prufa ${stamp}`), 'Samþykkt umsókn birtist ekki fyrr en úthlutunin er birt');
   const appUrl = admin.url().split('?')[0];
+  // Tölfræði Verkefnasjóðs: síun í vafranum finnur samþykktu umsóknina
+  const tfErr = []; admin.on('pageerror', (e) => tfErr.push(e.message));
+  await admin.goto(`${BASE}/stjorn/umsoknir/tolfraedi`);
+  await admin.fill('#tf-leit', `Prufa ${stamp}`);
+  await admin.waitForFunction(() => /Sýnir 1 umsókn/.test(document.getElementById('tf-summary')?.textContent ?? ''));
+  ok(await admin.locator('#tf-kpi .kpi').count() === 6 && (await admin.textContent('#tf-kpi')).includes('120 þ.kr.'), 'Tölfræði: lykiltölur reiknast fyrir leitina');
+  await admin.click('.tf-row .tf-toggle');
+  ok(await admin.locator(`.tf-sub a[href^="/stjorn/umsoknir/"]`).count() === 1 && tfErr.length === 0, 'Tölfræði: lína opnast og vísar á umsóknina, engar villur');
   await admin.goto(baseRound);
   await admin.check('input[name=publish]');
   await admin.check('input[name=notify]');
