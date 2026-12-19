@@ -72,7 +72,7 @@ export async function consumeLoginToken(env: Env, token: string): Promise<string
 export async function startSession(c: Context<AppEnv>, user: User) {
   const id = randomId();
   await run(c.env.DB, 'INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)', await sha256(id), user.id, isoIn(SESSION_DAYS * 24 * 60));
-  await run(c.env.DB, "UPDATE users SET last_login_at = datetime('now') WHERE id = ?", user.id);
+  await run(c.env.DB, "UPDATE users SET last_login_at = datetime('now'), last_seen_at = datetime('now') WHERE id = ?", user.id);
   setCookie(c, SESSION_COOKIE, id, {
     httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_DAYS * 86400,
     secure: c.env.SITE_URL.startsWith('https'),
@@ -107,12 +107,16 @@ export const loadUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   const id = getCookie(c, SESSION_COOKIE);
   let user: User | null = null;
   if (id) {
-    const row = await one<User & { role_areas: string | null; role_name: string | null }>(c.env.DB,
-      `SELECT u.id, u.email, u.name, u.role, u.club_id, r.areas AS role_areas, r.name AS role_name FROM sessions s JOIN users u ON u.id = s.user_id
+    const row = await one<User & { role_areas: string | null; role_name: string | null; last_seen_at: string | null }>(c.env.DB,
+      `SELECT u.id, u.email, u.name, u.role, u.club_id, r.areas AS role_areas, r.name AS role_name, u.last_seen_at FROM sessions s JOIN users u ON u.id = s.user_id
        LEFT JOIN access_roles r ON r.id = u.access_role_id AND u.role = 'editor'
        WHERE s.id = ? AND s.expires_at > datetime('now') AND u.active = 1 AND (u.expires_at IS NULL OR u.expires_at >= date('now'))`, await sha256(id));
     if (row) {
-      const { role_areas, role_name, ...u } = row;
+      const { role_areas, role_name, last_seen_at, ...u } = row;
+      // „Síðast inni“: uppfært þegar notandi opnar síðu, mest á 5 mínútna fresti
+      if (!last_seen_at || Date.now() - Date.parse(last_seen_at.replace(' ', 'T') + 'Z') > 5 * 60_000) {
+        await run(c.env.DB, "UPDATE users SET last_seen_at = datetime('now') WHERE id = ?", u.id);
+      }
       user = role_name != null ? { ...u, areas: parseAreas(role_areas), roleName: role_name } : u;
     }
   }

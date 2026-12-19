@@ -3332,8 +3332,15 @@ const USER_ERRORS: Record<string, string> = {
   lykilord: 'Settu lykilorð, því tölvupóstur er ekki tengdur og notandinn fær því ekki boðspóst.',
   club: 'Veldu félag fyrir félagsaðgang.',
 };
+/** „Í dag kl. 14:05“, „Í gær“ eða dagsetning (tími í UTC = íslenskur tími) */
+const seenText = (d: string) => {
+  const day = d.slice(0, 10), now = new Date();
+  if (day === now.toISOString().slice(0, 10)) return `í dag kl. ${d.slice(11, 16)}`;
+  if (day === new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10)) return 'í gær';
+  return dateLong(d);
+};
 type StaffRow = { id: number; email: string; name: string; job_title: string; role: string; club_id: number | null; club: string | null; active: number; last_login_at: string | null; has_password: number; phone: string; access_role_id: number | null; role_name: string | null; expires_at: string | null; person_id: number | null };
-const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, u.last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password, u.phone, u.access_role_id, ar.name AS role_name, u.expires_at, " + USER_PERSON + " AS person_id FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id LEFT JOIN access_roles ar ON ar.id = u.access_role_id AND u.role = 'editor'";
+const STAFF_SQL = "SELECT u.id, u.email, u.name, u.job_title, u.role, u.club_id, cl.name AS club, u.active, COALESCE(u.last_seen_at, u.last_login_at) AS last_login_at, u.password_hash IS NOT NULL AND u.password_hash <> '' AS has_password, u.phone, u.access_role_id, ar.name AS role_name, u.expires_at, " + USER_PERSON + " AS person_id FROM users u LEFT JOIN clubs cl ON cl.id = u.club_id LEFT JOIN access_roles ar ON ar.id = u.access_role_id AND u.role = 'editor'";
 type AccessRole = { id: number; name: string; areas: string; users: number };
 const accessRoles = (db: D1Database) => all<AccessRole>(db, "SELECT r.id, r.name, r.areas, (SELECT count(*) FROM users u WHERE u.access_role_id = r.id AND u.role = 'editor' AND u.active = 1) AS users FROM access_roles r ORDER BY r.name");
 /** Gildi í „Aðgangur“: admin, editor, club eða r:<id> fyrir hlutverk (ritstjóri sem sér aðeins svæði hlutverksins) */
@@ -3439,7 +3446,7 @@ app.get('/notendur', async (c) => {
             <td>{!u.active ? <span class="muted">Lokaður</span> : <>{u.role_name ?? USER_ROLES[u.role] ?? u.role}{u.role === 'club' && u.club && <div class="muted small">{u.club}</div>}
               {u.expires_at && <div class={gone ? 'small err-text' : 'muted small'}>{gone ? 'Rann út' : 'Gildir til'} {dateLong(u.expires_at)}</div>}</>}</td>
             <td>{u.has_password ? 'Sett' : <span class="muted">Ekki sett</span>}</td>
-            <td>{u.last_login_at ? dateLong(u.last_login_at) : <span class="muted">Aldrei</span>}</td>
+            <td data-sort={u.last_login_at ? u.last_login_at.replace(/\D/g, '') : '0'}>{u.last_login_at ? seenText(u.last_login_at) : <span class="muted">Aldrei</span>}</td>
             <td class="row-actions"><a class="btn small ghost" href={`/stjorn/notendur/${u.id}`}>Breyta</a></td>
           </tr>
         ); })}</tbody>
@@ -3561,7 +3568,7 @@ app.get('/notendur/:id{[0-9]+}', async (c) => {
     <>
       <p><a class="back" href="/stjorn/notendur"><Icon name="chevronLeft" />Allir notendur</a></p>
       <h1>{u.name || u.email}</h1>
-      <p class="lead">{u.email} · {u.last_login_at ? `Síðast inni ${dateLong(u.last_login_at)}` : 'Hefur aldrei skráð sig inn'} · Lykilorð {u.has_password ? 'sett' : 'ekki sett'}</p>
+      <p class="lead">{u.email} · {u.last_login_at ? `Síðast inni ${seenText(u.last_login_at)}` : 'Hefur aldrei skráð sig inn'} · Lykilorð {u.has_password ? 'sett' : 'ekki sett'}</p>
       <form method="post" class="edit-form">
         <div class="form-grid">
           <div class="field"><label for="name">Nafn</label><input id="name" name="name" value={u.name} required /></div>
