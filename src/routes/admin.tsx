@@ -2917,6 +2917,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
   const rounds = await all<GrantRound>(c.env.DB, 'SELECT * FROM grant_rounds ORDER BY year DESC, id DESC');
   const round = rounds.find((x) => x.id === r.round_id);
   const msg = c.req.query('m');
+  const editing = c.req.query('breyta') === '1';
   const awardFields = (
     <div class="form-grid">
       <div class="field"><label for="award_recipient">Styrkþegi</label><input id="award_recipient" name="award_recipient" value={r.award_recipient || d.felag} required /></div>
@@ -2945,12 +2946,39 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
         <select id="round_id" name="round_id"><option value="">— Engin úthlutun —</option>{rounds.map((x) => <option value={String(x.id)} selected={x.id === r.round_id}>{x.title}</option>)}</select>
         <button class="btn small ghost">Færa</button>
       </form>
+      {editing ? (
+        <form method="post" action={`/stjorn/umsoknir/${r.id}/gogn`} class="edit-form">
+          <h2>Breyta umsókn</h2>
+          <p class="muted">Leiðréttingar á því sem umsækjandi sendi inn, t.d. upphæð sem misritaðist við flutning úr eldra kerfi. Breytingin er skráð í breytingasögu.</p>
+          <div class="form-grid">
+            {fieldList.map((f) => {
+              const id = 'd_' + f.name.replace(/[^a-zA-Z0-9_]/g, '_');
+              const v = d[f.name] ?? '';
+              const long = f.type === 'textarea' || v.length > 120 || v.includes('\n');
+              return (
+                <div class={long ? 'field wide' : 'field'}><label for={id}>{f.type === 'number' ? f.label.replace(/\s*\(kr\.\)$/, '') : f.label}</label>
+                  {long ? <textarea id={id} name={'d:' + f.name} rows={4}>{v}</textarea>
+                    : f.type === 'number' ? <div class="input-unit"><input id={id} name={'d:' + f.name} inputmode="numeric" data-kr value={v} />{f.name === 'upphaed' && <span aria-hidden="true">kr.</span>}</div>
+                    : <input id={id} name={'d:' + f.name} type={f.type === 'email' ? 'email' : 'text'} value={v} />}
+                </div>
+              );
+            })}
+          </div>
+          <div class="form-actions">
+            <button class="btn">Vista</button>
+            <a class="btn ghost cancel" href={`/stjorn/umsoknir/${r.id}`}>Hætta við</a>
+          </div>
+        </form>
+      ) : (<>
       <dl class="app-data">
         {fieldList.map((f) => <><dt>{f.label}</dt><dd style="white-space: pre-wrap">{f.type === 'number' && d[f.name] ? `${fmtNum(Number(d[f.name] || 0))}${f.name === 'upphaed' ? ' kr.' : ''}` : d[f.name] || '—'}</dd></>)}
         <dt>Fylgiskjöl</dt>
         <dd>{files.length ? files.map((f, i) => <div><a href={`/stjorn/umsoknir/${r.id}/skra/${i}`}>{f.name}</a> <span class="muted small">({f.label})</span></div>) : '—'}</dd>
       </dl>
+      <p><a class="btn ghost small" href={`/stjorn/umsoknir/${r.id}?breyta=1`}>Breyta umsókn</a></p>
+      </>)}
 
+      {!editing && <>
       <form method="post" action={`/stjorn/umsoknir/${r.id}/akvordun`} class="edit-form decision-form">
         <h2>{decided ? 'Ákvörðun' : 'Afgreiða umsókn'}</h2>
         {r.decision === 'hafnad' ? (
@@ -2990,6 +3018,7 @@ app.get('/umsoknir/:id{[0-9]+}', async (c) => {
       <form method="post" action={`/stjorn/umsoknir/${r.id}/eyda`} class="danger-zone" data-confirm="Eyða umsókninni og fylgiskjölum hennar fyrir fullt og allt?">
         <button class="btn danger">Eyða umsókn</button>
       </form>
+      </>}
     </>
   ));
 });
@@ -3051,6 +3080,34 @@ app.post('/umsoknir/:id{[0-9]+}/akvordun', async (c) => {
     return back('Ákvörðun afturkölluð. Umsóknin er aftur óafgreidd.');
   }
   return back('Engin breyting.');
+});
+
+// Leiðrétting á gögnum umsóknar (reitir sem umsækjandi sendi inn). Aðeins reitir sem umsóknin hefur þegar eða eru í forminu.
+app.post('/umsoknir/:id{[0-9]+}/gogn', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const db = c.env.DB;
+  const id = Number(c.req.param('id'));
+  const r = await one<AppRow>(db, 'SELECT * FROM applications WHERE id = ?', id);
+  if (!r) return c.notFound();
+  const d = JSON.parse(r.data) as Record<string, string>;
+  const form = (await grantForm(db)).filter((f) => f.type !== 'file');
+  const allowed = new Set([...Object.keys(d), ...form.map((f) => f.name)]);
+  const numeric = new Set(form.filter((f) => f.type === 'number').map((f) => f.name));
+  const f = await c.req.formData();
+  const next: Record<string, string> = { ...d };
+  for (const [k, v] of f.entries()) {
+    if (!k.startsWith('d:') || typeof v !== 'string') continue;
+    const name = k.slice(2);
+    if (!allowed.has(name)) continue;
+    const val = v.trim().slice(0, 10000);
+    next[name] = numeric.has(name) ? val.replace(/\D/g, '') : val;
+  }
+  const changed = Object.keys(next).filter((k) => (next[k] ?? '') !== (d[k] ?? ''));
+  if (changed.length) {
+    await run(db, 'UPDATE applications SET data = ?, title = ? WHERE id = ?', JSON.stringify(next), next.verkefni || r.title, id);
+    await logRevision(db, 'applications', id, c.get('user')!.id, 'update', { breytt: changed, adur: Object.fromEntries(changed.map((k) => [k, d[k] ?? ''])) });
+  }
+  return c.redirect(`/stjorn/umsoknir/${id}?m=${encodeURIComponent(changed.length ? 'Umsókn leiðrétt.' : 'Engin breyting.')}`);
 });
 
 app.post('/umsoknir/:id{[0-9]+}/uthlutun', async (c) => {
