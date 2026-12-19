@@ -1,9 +1,13 @@
-// Próf á sameiningu einstaklinga og keppenda (án vafra): allar migrations keyra í minnisgrunni (node:sqlite) með D1-líki.
-// Tryggir að sameining undir Keppendur tapi engum gögnum einstaklingsins sem víkur (sbr. mál #13).
+// Einingapróf án vafra (sbr. mál #13 á GitHub):
+//  - sameining einstaklinga og keppenda: allar migrations keyra í minnisgrunni (node:sqlite) með D1-líki og ekkert tapast;
+//  - rofar í Master loka öllum slóðum hlutans (einstaklingaskrá, CSV, ársreikningar);
+//  - innskráning með Google og Microsoft les íslensk nöfn rétt úr id_token.
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { mergeAthlete } from '../src/athletes';
 import { mergePersons } from '../src/persons';
+import { featureForPath } from '../src/features';
+import { garbledName, jwtPayload } from '../src/auth';
 
 function d1(sqlite: DatabaseSync): D1Database {
   const conv = (v: unknown) => (v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
@@ -90,5 +94,23 @@ const count = (s: DatabaseSync, sql: string, ...p: (string | number)[]) => Numbe
   ok(count(sqlite, 'SELECT count(*) n FROM users WHERE id = ? AND person_id = ?', s.user, s.keep) === 1, 'Notandi tengist þeim sem heldur sér');
 }
 
-console.log(failed ? `${failed} próf mistókust` : 'Öll sameiningarpróf stóðust');
+// 4. Rofar: hver slóð tilheyrir réttum hluta
+{
+  const f = (p: string) => featureForPath(p)?.key;
+  ok(f('/einstaklingar') === 'einstaklingar' && f('/einstaklingar/12') === 'einstaklingar' && f('/einstaklingar.csv') === 'einstaklingar', 'Einstaklingaskrá og CSV-útflutningur lokast með rofanum');
+  ok(f('/einstaklingar.json') === undefined, 'Nafnaleit (/einstaklingar.json) er utan rofans, því úrslit, met og mót nota hana');
+  ok(f('/keppendur') === 'keppendur' && f('/keppendur-tviskraning') === 'keppendur', 'Keppendur lokast með sínum rofa');
+  ok(f('/skjal/arsreikningar/3/2025/reikningur.pdf') === 'skil', 'Niðurhal ársreikninga lokast með rofanum fyrir Skil');
+}
+
+// 5. Íslensk nöfn úr id_token (Google og Microsoft)
+{
+  const b64url = (o: unknown) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const name = 'Jón Ólafur Þórðarson';
+  const token = `x.${b64url({ email: 'jon@example.is', name })}.y`;
+  ok(jwtPayload(token).name === name, 'id_token: „Jón Ólafur Þórðarson“ helst óskemmt');
+  ok(garbledName(name) === 'JÃ³n Ã\u0093lafur Ã\u009eÃ³rÃ°arson', 'Skemmda nafnið þekkist, svo það lagast við næstu innskráningu');
+}
+
+console.log(failed ? `${failed} próf mistókust` : 'Öll einingapróf stóðust');
 if (failed) process.exit(1);

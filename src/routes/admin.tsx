@@ -8,7 +8,7 @@ import {
 import {
   loadUser, requireUser, VIEW_COOKIE, resolveLoginUser, createLoginToken, consumeLoginToken, loginTokenValid, startSession, endSession, can,
   googleEnabled, googleAuthUrl, googleEmailFromCode, msEnabled, msAuthUrl, msEmailFromCode, randomId, passwordLogin, hashPassword, verifyPassword,
-  endOtherSessions,
+  endOtherSessions, garbledName,
 } from '../auth';
 import { sendMail, notifyAdmins } from '../mail';
 import { type GrantField, type GrantFieldType, type GrantRound, GRANT_FIELD_TYPES, GRANT_CORE, GRANT_FIXED_LABELS, DEFAULT_GRANT_FORM, ROUND_KINDS, ROUND_STATUS, grantForm, landsmotCap, todayIso } from '../grant';
@@ -245,7 +245,8 @@ app.get('/google/callback', async (c) => {
   if (!g) return c.redirect('/stjorn/innskraning?villa=adgangur');
   const user = await resolveLoginUser(c.env, g.email, true);
   if (!user) return c.redirect('/stjorn/innskraning?villa=adgangur');
-  if (g.name && (!user.name || user.name === g.email.split('@')[0])) await run(c.env.DB, 'UPDATE users SET name = ? WHERE id = ?', g.name, user.id);
+  // Nafn frá Google ef ekkert er skráð, eða ef eldri innskráning vistaði það skemmt (UTF-8 lesið sem Latin-1)
+  if (g.name && (!user.name || user.name === g.email.split('@')[0] || (user.name !== g.name && user.name === garbledName(g.name)))) await run(c.env.DB, 'UPDATE users SET name = ? WHERE id = ?', g.name, user.id);
   await startSession(c, user);
   return c.redirect('/stjorn');
 });

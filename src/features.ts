@@ -28,9 +28,11 @@ export const FEATURES: Feature[] = [
   { key: 'mot', label: 'Mótakerfi', help: 'Skráning keppenda, árangur á mótsdegi, lifandi úrslit og stigakeppni félaga. Starfsfólk HSK og aðildarfélög.', default: false, setting: 'motakerfi_opid', paths: ['/mot'], extra: true },
   { key: 'mot_vefur', label: 'Mótasíður á vefnum', help: 'Mótasíður og lifandi úrslit á /mot/beint, sýnileg öllum á opna vefnum.', default: false, setting: 'motakerfi_vefur', paths: [], extra: true, web: true },
   { key: 'umsoknir', label: 'Umsóknir í Verkefnasjóð', help: 'Afgreiðsla umsókna og úthlutanir.', default: true, paths: ['/umsoknir'] },
-  { key: 'skil', label: 'Skil félaga', help: 'Ársskýrslur, ársreikningar og félagatal aðildarfélaga, bæði yfirlit HSK og skil félaganna sjálfra.', default: true, paths: ['/skil', '/skattur'], match: /^\/felog\/\d+\/skil(\/|$)/ },
+  { key: 'skil', label: 'Skil félaga', help: 'Ársskýrslur, ársreikningar og félagatal aðildarfélaga, bæði yfirlit HSK og skil félaganna sjálfra.', default: true, paths: ['/skil', '/skattur', '/skjal/arsreikningar'], match: /^\/felog\/\d+\/skil(\/|$)/ },
   { key: 'heradsthing', label: 'Héraðsþing', help: 'Þingfulltrúar, kjörbréf, mæting og þinggögn, einnig skráning fulltrúa hjá félögunum.', default: true, paths: ['/heradsthing'], match: /^\/felog\/\d+\/thing(\/|$)/ },
-  { key: 'keppendur', label: 'Keppendur', help: 'Einstaklingaskrá með kennitölum, tvískráningar og leiðréttingar á keppandasíðum.', default: true, paths: ['/keppendur', '/keppendur-tviskraning', '/keppendur.json'] },
+  { key: 'keppendur', label: 'Keppendur', help: 'Keppendalisti, tvískráningar og leiðréttingar á keppandasíðum.', default: true, paths: ['/keppendur', '/keppendur-tviskraning', '/keppendur.json'] },
+  // /einstaklingar.json er utan hlutans: nafnaleit í úrslitum, metum og mótakerfi notar hana
+  { key: 'einstaklingar', label: 'Einstaklingaskrá', help: 'Einstaklingar með kennitölum, tengiliðaupplýsingum, hlutverkum í stjórnum og nefndum og viðurkenningum, ásamt CSV-útflutningi. Aðeins starfsfólk HSK.', default: true, paths: ['/einstaklingar', '/einstaklingar.csv'] },
   { key: 'auglysingar', label: 'Auglýsingar', help: 'Auglýsingapláss á vefnum, stillt með styrktaraðilum.', default: true, paths: ['/auglysingar'] },
   { key: 'yfirferd', label: 'Yfirferð gagna', help: 'Misræmi, tvískráningar, tengingar og hreinsun prufugagna fyrir opnun. Má fela þegar vefurinn er kominn í loftið.', default: true, paths: ['/yfirferd', '/hreinsun'] },
 ];

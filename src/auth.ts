@@ -151,6 +151,18 @@ export function can(user: User | null, action: 'admin' | 'staff' | 'club'): bool
   return true;
 }
 
+/** Les miðhluta JWT (base64url) sem UTF-8. atob eitt og sér skilar bætum sem stöfum, svo „Jón“ yrði „JÃ³n“. */
+export function jwtPayload(token: string): Record<string, unknown> {
+  const b64 = (token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), (ch) => ch.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/** Nafn eins og það skemmdist þegar UTF-8 var lesið sem Latin-1 (eldri Google-innskráning vistaði það svona) */
+export function garbledName(name: string): string {
+  return String.fromCharCode(...new TextEncoder().encode(name));
+}
+
 // ---------- Innskráning með Google ----------
 
 export function googleEnabled(env: Env) {
@@ -182,7 +194,7 @@ export async function googleEmailFromCode(env: Env, code: string): Promise<{ ema
   if (!res.ok) return null;
   const { id_token } = (await res.json()) as { id_token?: string };
   if (!id_token) return null;
-  const payload = JSON.parse(atob(id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  const payload = jwtPayload(id_token);
   if (!payload.email || !payload.email_verified || payload.aud !== env.GOOGLE_CLIENT_ID) return null;
   return { email: String(payload.email).toLowerCase(), name: String(payload.name || '') };
 }
@@ -224,7 +236,7 @@ export async function msEmailFromCode(env: Env, code: string): Promise<{ email: 
   if (!res.ok) return null;
   const { id_token } = (await res.json()) as { id_token?: string };
   if (!id_token) return null;
-  const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0))));
+  const payload = jwtPayload(id_token);
   return msIdentity(env, payload);
 }
 
