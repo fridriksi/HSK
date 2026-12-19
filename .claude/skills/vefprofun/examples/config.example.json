@@ -1,0 +1,41 @@
+{
+  "base": "http://localhost:3000",
+  "login": [
+    { "goto": "/admin/login" },
+    { "fill": ["#email", "{ADMIN_EMAIL}"] },
+    { "fill": ["#password", "{ADMIN_PASSWORD}"] },
+    { "click": "button[type=submit]" },
+    { "waitForURL": "/admin" }
+  ],
+  "form": "form.edit-form",
+  "save": "button[type=submit]",
+  "savedUrl": "/admin/[a-z-]+/\\d+",
+  "idPattern": "/admin/[a-z-]+/(\\d+)",
+  "deletedUrl": "deleted",
+  "errorSelector": ".alert-error",
+  "checkOgImage": true,
+  "ignoreFields": ["status", "slug"],
+  "types": [
+    {
+      "name": "news",
+      "new": "/admin/news/new",
+      "public": "/news/{slug}",
+      "slugField": "slug",
+      "titleField": "title",
+      "values": { "published_at": "{today}T08:00" },
+      "publicFields": ["title", "body"],
+      "listedOn": ["/", "/news"],
+      "delete": "form.delete button"
+    },
+    {
+      "name": "events",
+      "new": "/admin/events/new",
+      "public": "/events/{id}",
+      "titleField": "title",
+      "values": { "starts_at": "{week}T14:30" },
+      "publicFields": ["title", "location"],
+      "listedOn": ["/", "/events"],
+      "delete": "form.delete button"
+    }
+  ]
+}
