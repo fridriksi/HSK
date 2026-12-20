@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import {
-  type AppEnv, all, one, slugify, DEFAULT_TILES, getSetting, dateLong, today, plainText, weekday, timeOf, monthYear, escapeHtml,
+  type AppEnv, type Preview, all, one, slugify, DEFAULT_TILES, getSetting, dateLong, today, plainText, weekday, timeOf, monthYear, escapeHtml,
   fmtNum, motPublic,
   safeHref,
 } from '../lib';
@@ -34,8 +34,28 @@ import { registerMotPublic } from './mot-public';
 import { type FormField, type PageForm, formState, getPageForm, saveEntry } from '../page-forms';
 import { parseBoard, RECORD_CATEGORIES, AREAS, type BoardMember } from '../content-types';
 import { trackSearch, trackDownload } from '../stats';
+import { loadUser } from '../auth';
 
 const app = new Hono<AppEnv>();
+
+// Forskoðun úr ritli: ?forskodun=<lykill> sýnir óvistað efni, aðeins þeim sem bjó forskoðunina til (sjá /stjorn/:type/forskodun)
+app.use('*', async (c, next) => {
+  const token = c.req.query('forskodun');
+  if (token && /^[a-f0-9]{32}$/.test(token)) {
+    await loadUser(c, async () => {});
+    const user = c.get('user');
+    const row = user ? await one<{ tbl: string; row_id: number | null; data: string; edit_url: string }>(c.env.DB,
+      "SELECT tbl, row_id, data, edit_url FROM previews WHERE token = ? AND user_id = ? AND created_at > datetime('now', '-1 day')", token, user.id) : null;
+    if (row) c.set('preview', { tbl: row.tbl, rowId: row.row_id, data: JSON.parse(row.data), editUrl: row.edit_url });
+  }
+  await next();
+});
+/** Forskoðun fyrir þessa töflu (eða null) */
+const previewOf = (c: Context<AppEnv>, tbl: string): Preview | null => (c.get('preview')?.tbl === tbl ? c.get('preview')! : null);
+/** Vistaða línan (ef einhver) með óvistuðu gildunum úr ritlinum ofan á */
+function withPreview<T>(row: T | null, pv: Preview | null): T | null {
+  return pv ? ({ id: -1, ...(row ?? {}), ...pv.data } as T) : row;
+}
 const DEFAULT_DESCRIPTION = 'Héraðssambandið Skarphéðinn (HSK) er héraðssamband íþrótta- og ungmennafélaga á Suðurlandi, stofnað 1910.';
 const PER_PAGE = 12;
 
@@ -86,12 +106,20 @@ async function render(c: Context<AppEnv>, title: string, body: Child, opts: { de
   const reqUrl = new URL(c.req.url);
   const image = new URL(opts.image || '/img/deila.jpg', reqUrl.origin).href;
   const description = opts.description || DEFAULT_DESCRIPTION;
+  const pv = c.get('preview');
   const html = (
     <Layout title={title} chrome={ch} path={reqUrl.pathname} description={description} image={image} url={reqUrl.origin + reqUrl.pathname} lang={opts.lang}>
+      {pv && (
+        <div class="preview-bar" role="status">
+          <Icon name="eye" /><p><strong>Forskoðun.</strong> Svona mun síðan líta út. Hún er ekki birt og breytingarnar eru ekki vistaðar fyrr en þú vistar í ritlinum.</p>
+          {pv.editUrl && <a class="btn small ghost" href={pv.editUrl}>Til baka í ritilinn</a>}
+        </div>
+      )}
       {body}
     </Layout>
   );
-  c.header('Cache-Control', opts.fresh ? 'public, max-age=0, must-revalidate' : 'public, max-age=60');
+  c.header('Cache-Control', pv ? 'private, no-store' : opts.fresh ? 'public, max-age=0, must-revalidate' : 'public, max-age=60');
+  if (pv) c.header('X-Robots-Tag', 'noindex');
   return c.html('<!doctype html>' + html.toString(), (opts.status ?? 200) as 200);
 }
 
@@ -353,11 +381,14 @@ const ShareBar = ({ url, title }: { url: string; title: string }) => (
 );
 
 app.get('/frett/:slug', async (c) => {
-  const n = await one<NewsRow & { id: number; club_name: string | null; album_slug: string | null; ev_id: number | null; ev_title: string | null; ev_start: string | null; ev_location: string | null; ev_kind: string | null }>(c.env.DB,
+  const pv = previewOf(c, 'news');
+  const saved = await one<NewsRow & { id: number; club_name: string | null; album_slug: string | null; ev_id: number | null; ev_title: string | null; ev_start: string | null; ev_location: string | null; ev_kind: string | null }>(c.env.DB,
     `SELECT n.*, coalesce(cm.name, cl.name) AS club_name, a.slug AS album_slug, ev.id AS ev_id, ev.title AS ev_title, ev.starts_at AS ev_start, ev.location AS ev_location, ev.kind AS ev_kind
      FROM news n LEFT JOIN clubs cl ON cl.id = n.club_id LEFT JOIN committees cm ON cm.id = n.committee_id LEFT JOIN albums a ON a.id = n.album_id AND ${ALBUM_OK('a')} LEFT JOIN events ev ON ev.id = n.event_id AND ev.status = 'published'
-     WHERE n.slug = ? AND n.status = 'published'`, c.req.param('slug'));
+     WHERE ${pv ? 'n.id = ?' : "n.slug = ? AND n.status = 'published'"}`, pv ? pv.rowId ?? -1 : c.req.param('slug'));
+  const n = withPreview(saved, pv);
   if (!n) return notFound(c);
+  if (pv && !n.published_at) n.published_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
   const crumb = n.kind === 'frett'
     ? await modulePage(c.env.DB, 'news', { title: 'Fréttir', path: '/frettir' })
     : await modulePage(c.env.DB, 'articles', { title: 'Greinar', path: '/frettir/greinar' });
@@ -454,9 +485,11 @@ const NewsListing = ({ data, base }: { data: Awaited<ReturnType<typeof newsList>
 // ---------- Viðburðir, mót, úrslit ----------
 
 app.get('/vidburdur/:id{[0-9]+}', async (c) => {
-  const e = await one<EventRow & { description: string; url: string; age_groups: string; organizer: string; reg_deadline: string | null; attachment: string; club_name: string | null; fee: number }>(c.env.DB,
-    "SELECT e.*, coalesce(cm.name, cl.name) AS club_name FROM events e LEFT JOIN clubs cl ON cl.id = e.club_id LEFT JOIN committees cm ON cm.id = e.committee_id WHERE e.id = ? AND e.status = 'published'", c.req.param('id'));
-  if (!e) return notFound(c);
+  const pv = previewOf(c, 'events');
+  const saved = await one<EventRow & { description: string; url: string; age_groups: string; organizer: string; reg_deadline: string | null; attachment: string; club_name: string | null; fee: number }>(c.env.DB,
+    "SELECT e.*, coalesce(cm.name, cl.name) AS club_name FROM events e LEFT JOIN clubs cl ON cl.id = e.club_id LEFT JOIN committees cm ON cm.id = e.committee_id WHERE e.id = ?" + (pv ? '' : " AND e.status = 'published'"), pv ? pv.rowId ?? -1 : c.req.param('id'));
+  const e = withPreview(saved, pv);
+  if (!e || !e.starts_at) return notFound(c);
   const results = await all<{ id: number; title: string; date: string; sport: string }>(c.env.DB, `SELECT id, title, date, sport FROM results WHERE event_id = ? AND status = 'published' AND ${RESULT_OK('results')}`, e.id);
   // Mót í mótakerfinu tengt þessu móti: lifandi úrslit og stigakeppni
   const liveMeet = (await motPublic(c.env)) ? await one<{ slug: string; name: string }>(c.env.DB, 'SELECT slug, name FROM meets WHERE event_id = ? AND published = 1', e.id) : null;
@@ -598,8 +631,9 @@ const EventListing = ({ data, base }: { data: Awaited<ReturnType<typeof eventLis
 };
 
 app.get('/urslit/:id{[0-9]+}', async (c) => {
-  const r = await one<{ id: number; title: string; date: string; sport: string; body: string; attachment: string; event_id: number | null }>(c.env.DB,
-    `SELECT * FROM results WHERE id = ? AND status = 'published' AND ${RESULT_OK('results')}`, c.req.param('id'));
+  const pv = previewOf(c, 'results');
+  const r = withPreview(await one<{ id: number; title: string; date: string; sport: string; body: string; attachment: string; event_id: number | null }>(c.env.DB,
+    pv ? 'SELECT * FROM results WHERE id = ?' : `SELECT * FROM results WHERE id = ? AND status = 'published' AND ${RESULT_OK('results')}`, pv ? pv.rowId ?? -1 : c.req.param('id')), pv);
   if (!r) return notFound(c);
   const names = await all<{ name: string; name_key: string }>(c.env.DB, `SELECT DISTINCT name, name_key FROM result_entries WHERE result_id = ? AND kind = 'person' AND name_key NOT IN ${HIDDEN_KEYS}`, r.id);
   const keyOf = new Map(names.map((n) => [n.name, n.name_key]));
@@ -951,7 +985,8 @@ const BoardList = ({ members }: { members: BoardMember[] }) => {
 
 app.get('/felag/:slug', async (c) => {
   const f = await one<{ id: number; name: string; logo: string; sports: string; area: string; email: string; phone: string; website: string; facebook: string; instagram: string; tiktok: string; youtube: string; kennitala: string; description: string; board: string }>(c.env.DB,
-    'SELECT * FROM clubs WHERE slug = ?', c.req.param('slug'));
+    previewOf(c, 'clubs') ? 'SELECT * FROM clubs WHERE id = ?' : 'SELECT * FROM clubs WHERE slug = ?', previewOf(c, 'clubs') ? previewOf(c, 'clubs')!.rowId ?? -1 : c.req.param('slug'));
+  if (f && previewOf(c, 'clubs')) Object.assign(f, previewOf(c, 'clubs')!.data);
   if (!f) return notFound(c);
   const news = await all<NewsRow>(c.env.DB, "SELECT slug, title, excerpt, body, image, published_at, kind, author FROM news WHERE club_id = ? AND status = 'published' ORDER BY published_at DESC LIMIT 6", f.id);
   const events = await all<EventRow>(c.env.DB, "SELECT id, kind, title, starts_at, ends_at, location, sport, image FROM events WHERE club_id = ? AND status = 'published' AND starts_at >= date('now') ORDER BY starts_at LIMIT 6", f.id);
@@ -1027,7 +1062,9 @@ app.get('/felag/:slug', async (c) => {
 });
 
 app.get('/album/:slug', async (c) => {
-  const a = await one<{ id: number; title: string; date: string; description: string }>(c.env.DB, `SELECT * FROM albums WHERE slug = ? AND ${ALBUM_OK('albums')}`, c.req.param('slug'));
+  const pv = previewOf(c, 'albums');
+  const a = withPreview(await one<{ id: number; title: string; date: string; description: string }>(c.env.DB,
+    pv ? 'SELECT * FROM albums WHERE id = ?' : `SELECT * FROM albums WHERE slug = ? AND ${ALBUM_OK('albums')}`, pv ? pv.rowId ?? -1 : c.req.param('slug')), pv);
   if (!a) return notFound(c);
   const photos = await all<{ src: string; caption: string }>(c.env.DB, 'SELECT src, caption FROM photos WHERE album_id = ? ORDER BY sort, id', a.id);
   return render(c, a.title, (
@@ -1463,16 +1500,17 @@ app.get(`${RECORDS_PATH}/skra/:id`, async (c) => {
 app.get('/*', async (c) => {
   const path = decodeURIComponent(new URL(c.req.url).pathname).replace(/^\/+|\/+$/g, '');
   if (!path || path.includes('.')) return notFound(c);
-  const p = await one<PageRow>(c.env.DB, "SELECT * FROM pages WHERE path = ? AND status = 'published'", path);
+  const pv = previewOf(c, 'pages');
+  const p = withPreview(await one<PageRow>(c.env.DB, pv ? 'SELECT * FROM pages WHERE id = ?' : "SELECT * FROM pages WHERE path = ? AND status = 'published'", pv ? pv.rowId ?? -1 : path), pv);
   if (!p) return notFound(c);
-  if (p.parent_id) {
+  if (p.parent_id && !pv) {
     // Undirsíður sem birtast á yfirsíðunni sjálfri vísa á sinn kafla þar
     const par = await one<{ path: string; module: string }>(c.env.DB, 'SELECT path, module FROM pages WHERE id = ?', p.parent_id);
     if (par && ['sections', 'archive', 'laws'].includes(par.module)) return c.redirect(`/${par.path}#${p.slug}`, 301);
     // Undirsíða skjalasafns er inngangur að samnefndum flokki (t.d. Verkefnasjóður)
     if (par && par.module === 'documents') return c.redirect(`/${par.path}?flokkur=${p.slug}`, 301);
   }
-  if (p.module === 'first') {
+  if (p.module === 'first' && !pv) {
     const first = await one<{ path: string }>(c.env.DB, "SELECT path FROM pages WHERE parent_id = ? AND in_menu = 1 AND status = 'published' ORDER BY sort, title COLLATE NOCASE LIMIT 1", p.id);
     if (first) return c.redirect('/' + first.path, 302);
   }

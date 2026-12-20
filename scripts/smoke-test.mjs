@@ -54,6 +54,18 @@ try {
   admin.on('dialog', (d) => d.accept());
   ok(await login(admin, 'stjornandi@hsk.is'), 'Stjórnandi skráir sig inn með „Gleymt lykilorð?“ tengli');
   {
+    // Forskoðun: óvistuð frétt opnast á vefnum með borða, vistast ekki og sést ekki öðrum
+    await admin.goto(`${BASE}/stjorn/frettir/nytt`);
+    const ptitle = `Forskoðun ${Date.now()}`;
+    await admin.fill('#f_title', ptitle);
+    const [pv] = await Promise.all([admin.context().waitForEvent('page'), admin.click('button[data-preview]')]);
+    await pv.waitForLoadState();
+    ok(await pv.locator('.preview-bar').count() === 1 && (await pv.textContent('h1')).includes(ptitle), 'Forskoðun: óvistuð frétt birtist með forskoðunarborða');
+    const pvUrl = pv.url(); await pv.close();
+    ok((await fetch(pvUrl)).status === 404, 'Forskoðun sést ekki án innskráningar');
+    ok(!(await (await fetch(`${BASE}/frettir`)).text()).includes(ptitle), 'Forskoðun vistar ekki fréttina');
+  }
+  {
     const lp = await newPage();
     await lp.goto(`${BASE}/stjorn/innskraning`);
     ok(await lp.locator('a:has-text("Gleymt lykilorð?")').count() === 1 && await lp.locator('button:has-text("Senda innskráningartengil")').count() === 0, 'Innskráning: „Gleymt lykilorð?“ í stað innskráningartengils');

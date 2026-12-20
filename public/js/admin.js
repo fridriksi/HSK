@@ -1172,8 +1172,11 @@
     window.tinymce?.on?.('AddEditor', ({ editor }) => editor.on('change', () => { dirty = true; }));
     // Vistun: ritillinn getur merkt breytingu um leið og hann skrifar textann í formið, svo vistun er merkt sérstaklega
     // (þegar formið er í raun sent) og þá er aldrei varað við.
-    form.addEventListener('formdata', () => { saving = true; });
-    window.addEventListener('submit', (e) => { if (e.target === form) setTimeout(() => { if (!e.defaultPrevented) saving = true; }); }, true);
+    // „Forskoða“ opnar nýjan flipa og vistar ekkert, svo breytingarnar teljast enn óvistaðar
+    let previewing = false;
+    window.addEventListener('submit', (e) => { if (e.target === form) previewing = !!e.submitter?.hasAttribute('data-preview'); }, true);
+    form.addEventListener('formdata', () => { if (!previewing) saving = true; });
+    window.addEventListener('submit', (e) => { if (e.target === form && !previewing) setTimeout(() => { if (!e.defaultPrevented) saving = true; }); }, true);
     window.addEventListener('beforeunload', (e) => { if (dirty && !saving) { e.preventDefault(); e.returnValue = ''; } });
     window.addEventListener('pageshow', () => { saving = false; });
   }

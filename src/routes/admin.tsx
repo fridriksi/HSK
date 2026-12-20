@@ -941,6 +941,7 @@ async function pageForm(c: Context<AppEnv>, p: Partial<PageRow>, error?: string)
         <div class="form-actions">
           <button class="btn" name="status" value="published">{isNew ? 'Birta síðu' : 'Vista og birta'}</button>
           <button class="btn ghost" name="status" value="draft">Vista sem drög</button>
+          <button class="btn ghost" data-preview formaction={`/stjorn/sidur/forskodun${isNew ? '' : `?id=${p.id}`}`} formtarget="_blank" formnovalidate><Icon name="eye" />Forskoða</button>
           {!isNew && <a class="btn ghost" href={`/stjorn/saga/pages/${p.id}`}>Breytingasaga</a>}
           <a class="btn ghost cancel" href="/stjorn/sidur" data-back>Hætta við</a>
         </div>
@@ -3783,6 +3784,42 @@ function canEdit(t: ContentType, user: User, row: Row | null): boolean {
   return row.club_id === user.club_id && row.status !== 'published';
 }
 
+// ---------- Forskoðun ----------
+// „Forskoða“ í ritli sendir formið hingað (nýr flipi). Ekkert er vistað í efnið sjálft: gildin eru geymd í previews
+// í sólarhring og opinbera síðan sýnir þau með borða, aðeins þeim sem bjó forskoðunina til.
+const PREVIEW_TABLES = ['news', 'events', 'results', 'clubs', 'albums'];
+async function startPreview(c: Context<AppEnv>, tbl: string, rowId: number | null, data: Record<string, unknown>, url: string, editUrl: string) {
+  const token = crypto.randomUUID().replace(/-/g, '');
+  await run(c.env.DB, "DELETE FROM previews WHERE created_at < datetime('now', '-1 day')");
+  await run(c.env.DB, 'INSERT INTO previews (token, user_id, tbl, row_id, data, edit_url) VALUES (?, ?, ?, ?, ?, ?)', token, c.get('user')!.id, tbl, rowId, JSON.stringify(data), editUrl);
+  return c.redirect(`${url}${url.includes('?') ? '&' : '?'}forskodun=${token}`);
+}
+app.post('/sidur/forskodun', async (c) => {
+  const deny = staffOnly(c); if (deny) return deny;
+  const f = await c.req.formData();
+  const id = Number(c.req.query('id')) || null;
+  const title = String(f.get('title') || '').trim() || 'Síða án titils';
+  const parentId = f.get('parent_id') ? parseInt(String(f.get('parent_id')), 10) : null;
+  const parent = parentId ? await one<{ id: number; path: string }>(c.env.DB, 'SELECT id, path FROM pages WHERE id = ?', parentId) : null;
+  const slug = slugify(String(f.get('slug') || '') || title) || 'forskodun';
+  const path = parent ? `${parent.path}/${slug}` : slug;
+  const data = { title, slug, path, parent_id: parent?.id ?? null, module: String(f.get('module') || ''), body: sanitizeHtml(String(f.get('body') || '')) };
+  return startPreview(c, 'pages', id, data, '/' + path.split('/').map(encodeURIComponent).join('/'), id ? `/stjorn/sidur/${id}` : '');
+});
+app.post('/:type/forskodun', async (c) => {
+  const t = getType(c.req.param('type'));
+  if (!t || !t.publicUrl || !PREVIEW_TABLES.includes(t.table)) return c.notFound();
+  const user = c.get('user')!;
+  const id = Number(c.req.query('id')) || null;
+  const existing = id ? await one<Row>(c.env.DB, `SELECT * FROM ${t.table} WHERE id = ?`, id) : null;
+  if ((id && !existing) || !canEdit(t, user, existing)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
+  const data = readFields(t, user, await c.req.formData());
+  if (!data[t.titleField]) data[t.titleField] = `${t.singular[0].toUpperCase()}${t.singular.slice(1)} án heitis`;
+  if (t.table === 'results' && typeof data.body === 'string') data.body = preToTables(stripKennitolur(data.body));
+  const url = t.publicUrl({ ...existing, ...data, id: id ?? 0, slug: existing?.slug || 'forskodun' } as Row);
+  return startPreview(c, t.table, id, data, url, id ? `/stjorn/${t.key}/${id}` : '');
+});
+
 app.get('/:type', async (c) => {
   const t = getType(c.req.param('type'));
   if (!t) return c.notFound();
@@ -4005,6 +4042,9 @@ async function editForm(c: Context<AppEnv>, t: ContentType, row: Partial<Row> | 
               <button class="btn" name="status" value="pending">Senda til samþykktar</button>
               <button class="btn ghost" name="status" value="draft">Vista sem drög</button>
             </>
+          )}
+          {t.publicUrl && PREVIEW_TABLES.includes(t.table) && (t.table !== 'clubs' || !isNew) && (
+            <button class="btn ghost" data-preview formaction={`/stjorn/${t.key}/forskodun${isNew ? '' : `?id=${row!.id}`}`} formtarget="_blank" formnovalidate><Icon name="eye" />Forskoða</button>
           )}
           {!isNew && isStaff(user) && <a class="btn ghost" href={`/stjorn/saga/${t.table}/${row!.id}`}>Breytingasaga</a>}
           <a class="btn ghost cancel" href={isStaff(user) || !t.clubOwnRecord ? `/stjorn/${t.key}` : '/stjorn'} data-back>Hætta við</a>

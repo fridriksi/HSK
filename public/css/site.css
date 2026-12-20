@@ -886,3 +886,12 @@ dd.contact-lines { margin-top: 2px; }
   .doc-dialog-body { padding: 16px; }
   .doc-dialog-head .btn { min-height: 40px; min-width: 40px; }
 }
+
+/* Forskoðun úr vefumsjón: borði efst á síðunni, aðeins sá sem forskoðar sér hann */
+.preview-bar { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--warn-bg); border-bottom: 2px solid var(--warn-line); color: var(--ink); font-size: var(--fs-small); }
+.preview-bar p { margin: 0; flex: 1; }
+.preview-bar .icon { flex: none; color: var(--warn); }
+@media (max-width: 720px) {
+  .preview-bar { flex-wrap: wrap; }
+  .preview-bar .btn { min-height: 40px; }
+}
