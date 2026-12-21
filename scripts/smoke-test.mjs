@@ -120,6 +120,9 @@ try {
   const img = imgSrc ? await fetch(BASE + imgSrc) : null;
   ok(img?.ok && Number(img.headers.get('content-length') || (await img.arrayBuffer()).byteLength) < 1_500_000, 'Mynd var minnkuð og er sótt úr R2');
   ok((await (await fetch(BASE + '/')).text()).includes(`Prófunarfrétt ${stamp}`), 'Frétt birtist á forsíðu');
+  await admin.click('form.danger-zone button');
+  await admin.waitForURL(/m=eytt/);
+  ok((await fetch(BASE + newsUrl)).status === 404 && !(await (await fetch(BASE + '/')).text()).includes(`Prófunarfrétt ${stamp}`), 'Eydd frétt hverfur af vefnum og forsíðu');
 
   // 3. Ný undirsíða
   await admin.goto(`${BASE}/stjorn/sidur/nytt?gerd=sida`);
@@ -131,6 +134,9 @@ try {
   const sub = await fetch(`${BASE}/um-hsk/prufusida-${stamp}`);
   ok(sub.ok, 'Undirsíða birtist á /um-hsk/prufusida-…');
   ok((await (await fetch(BASE + '/')).text()).includes(`Prufusíða ${stamp}`), 'Undirsíða birtist í valmynd');
+  await admin.click('button:has-text("Eyða síðu")');
+  await admin.waitForURL(/m=eytt/);
+  ok(!(await (await fetch(BASE + '/')).text()).includes(`Prufusíða ${stamp}`), 'Eydd undirsíða hverfur úr valmynd');
 
   // 3b. Ný reglugerð birtist sjálfkrafa í flokkaða listanum á Lög og reglugerðir og hverfur þegar henni er eytt
   await admin.goto(`${BASE}/stjorn/sidur/nytt?gerd=sida`);
@@ -596,7 +602,13 @@ try {
   await admin.click('[data-step-btn=senda]');
   await admin.waitForSelector('[data-step-btn=senda].on');
   await admin.waitForFunction(() => document.querySelector('[data-saved]')?.textContent.startsWith('Vistað'));
-  const preview = await (await admin.request.get(`${campUrl}/forskodun`)).text();
+  // „Vistað“ getur átt við eldri sjálfvirka vistun: reyna aftur í nokkrar sekúndur
+  let preview = '';
+  for (let i = 0; i < 10; i++) {
+    preview = await (await admin.request.get(`${campUrl}/forskodun`)).text();
+    if (preview.includes(`Halló félagar ${stamp}`)) break;
+    await admin.waitForTimeout(500);
+  }
   ok(preview.includes(`Halló félagar ${stamp}`) && preview.includes('Tilkynning') && preview.includes('Afskrá af póstlista'), 'Samskipti: forskoðun sýnir efni úr kubbaritli og fastan fót');
   await Promise.all([admin.waitForURL(/\?m=/), admin.click('button:has-text("Senda prufupóst")')]);
   const [, inGroup, canSend] = countText.replace(/\./g, '').match(/(\d+) í hópi · (\d+) hægt/) || [];
