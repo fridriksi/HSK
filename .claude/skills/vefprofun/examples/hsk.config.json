@@ -5,6 +5,7 @@
     { "fill": ["#email", "stjornandi@hsk.is"] },
     { "click": "button:has-text(\"Senda tengil\")" },
     { "click": ".dev-box a" },
+    { "click": "form[action=\"/stjorn/innskra\"] button" },
     { "waitForURL": "adgangur" }
   ],
   "form": "form.edit-form",

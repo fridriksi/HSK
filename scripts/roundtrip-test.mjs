@@ -570,6 +570,37 @@ try {
   ok((await admin.locator('main a').allInnerTexts()).filter((t) => t.includes(stamp)).length >= 3, 'Leit í vefumsjón finnur prófunarefnið');
 
   // ================= Eyðing =================
+  section('Forskoðun');
+  {
+    // Óvistuð breyting á birtri frétt: sést í forskoðun en hvergi á vefnum fyrr en vistað er
+    await reopen(admin, 'frettir', nwId);
+    const pvTitle = `Forskoðuð fyrirsögn ${stamp}`;
+    await admin.fill('#f_title', pvTitle);
+    const [pv] = await Promise.all([admin.context().waitForEvent('page'), admin.click('button[data-preview]')]);
+    await pv.waitForLoadState();
+    ok(await pv.locator('.preview-bar').count() === 1 && (await pv.textContent('h1')).includes(pvTitle), 'Forskoðun: óvistuð fyrirsögn sést með forskoðunarborða');
+    const pvUrl = pv.url(); await pv.close();
+    const live = (await fetchHtml(`/frett/${nwSlug}`)).html;
+    ok(live.includes(nwTitle2) && !live.includes(pvTitle), 'Forskoðun: birta fréttin er óbreytt á vefnum');
+    ok(!(await fetchHtml('/')).html.includes(pvTitle) && !(await fetchHtml('/rss.xml')).html.includes(pvTitle), 'Forskoðun: ekki á forsíðu eða í RSS');
+    const anon = await fetchHtml(pvUrl.replace(/^https?:\/\/[^/]+/, ''));
+    ok(!anon.html.includes(pvTitle) && !anon.html.includes('preview-bar'), 'Forskoðun: án innskráningar sést aðeins birta útgáfan, ekki óvistaða breytingin');
+    const head = await fetch(pvUrl, { headers: { cookie: (await admin.context().cookies()).map((x) => `${x.name}=${x.value}`).join('; ') } });
+    ok(/no-store/.test(head.headers.get('cache-control') ?? '') && /noindex/.test(head.headers.get('x-robots-tag') ?? ''), 'Forskoðun: ekki geymd í skyndiminni og ekki skráð af leitarvélum');
+    // Nýr viðburður í drögum, aldrei vistaður (óvistuð breyting á fréttinni: samþykkja að fara af síðunni)
+    admin.once('dialog', (d) => d.accept());
+    await admin.goto(`${BASE}/stjorn/vidburdir/nytt`);
+    await admin.fill('#f_title', `Óvistaður viðburður ${stamp}`);
+    await admin.fill('#f_starts_at', `${new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10)}T10:00`);
+    const [pv2] = await Promise.all([admin.context().waitForEvent('page'), admin.click('button[data-preview]')]);
+    await pv2.waitForLoadState();
+    ok((await pv2.locator('.preview-bar').count()) === 1 && (await pv2.textContent('h1')).includes(`Óvistaður viðburður ${stamp}`), 'Forskoðun: nýr, óvistaður viðburður opnast með borða');
+    await pv2.close();
+    ok(!(await fetchHtml('/mot/dagskra')).html.includes(`Óvistaður viðburður ${stamp}`), 'Forskoðun: óvistaður viðburður er ekki í dagskrá');
+    admin.once('dialog', (d) => d.accept());
+    await admin.goto(`${BASE}/stjorn`);
+  }
+
   section('Eyðing');
   const pub = { frettir: `/frett/${nwSlug}`, vidburdir: `/vidburdur/${evId}`, urslit: `/urslit/${rsId}`, myndasofn: `/album/${alSlug}`, felog: `/felag/${clSlug}` };
   for (const [key, id] of created.reverse()) {
