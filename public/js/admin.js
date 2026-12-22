@@ -1320,3 +1320,23 @@ document.querySelectorAll('input[data-thousands]').forEach((el) => {
     if (box) swap(box, location.pathname + location.search, false);
   });
 })();
+
+// Tímabilsval (t.d. Umferð): forstillt tímabil fyllir dagsetningareitina og breyttar dagsetningar velja „Velja dagsetningar“
+(() => {
+  document.querySelectorAll('select[data-range]').forEach((sel) => {
+    const [fra, til] = sel.dataset.range.split(' ').map((id) => document.getElementById(id));
+    if (!fra || !til) return;
+    const iso = (d) => d.toISOString().slice(0, 10);
+    sel.addEventListener('change', () => {
+      const n = Number(sel.value);
+      if (!n) return;
+      // Dagurinn í dag eins og þjónninn reiknar hann (hámark reitsins)
+      const today = new Date((til.max || iso(new Date())) + 'T00:00:00Z');
+      til.value = iso(today);
+      fra.value = iso(new Date(today.getTime() - (n - 1) * 864e5));
+    });
+    const custom = () => { if (sel.querySelector('option[value="sjalf"]')) sel.value = 'sjalf'; };
+    fra.addEventListener('input', custom);
+    til.addEventListener('input', custom);
+  });
+})();

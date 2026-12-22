@@ -229,7 +229,7 @@ export function registerUmferd(app: Hono<AppEnv>, page: PageFn) {
         {tab && <input type="hidden" name="flipi" value={tab} />}
         {sida && <input type="hidden" name="sida" value={sida} />}
         <div class="fb-field"><label for="u-t">Tímabil</label>
-          <select id="u-t" name="timabil">{PERIODS.map(([k, l]) => <option value={k} selected={k === r.key}>{l}</option>)}</select>
+          <select id="u-t" name="timabil" data-range="u-fra u-til">{PERIODS.map(([k, l]) => <option value={k} selected={k === r.key}>{l}</option>)}</select>
         </div>
         <div class="fb-field"><label for="u-fra">Frá</label><input id="u-fra" name="fra" type="date" value={r.from} max={today} /></div>
         <div class="fb-field"><label for="u-til">Til</label><input id="u-til" name="til" type="date" value={r.to} max={today} /></div>
