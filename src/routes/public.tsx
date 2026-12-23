@@ -319,7 +319,7 @@ app.get('/', async (c) => {
           </div>
           <div>
             <div class="h2-head"><h2>Nýjustu úrslit</h2><a href={resultsPage.path}>Öll úrslit</a></div>
-            <ul class="event-list h2-results">{results.map((r) => <ResultItem r={r} />)}</ul>
+            <ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul>
           </div>
         </div>
       </section>

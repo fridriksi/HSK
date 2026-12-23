@@ -913,9 +913,9 @@ dd.contact-lines { margin-top: 2px; }
   .preview-bar { flex-wrap: wrap; }
   .preview-bar .btn { min-height: 40px; }
 }
-/* Forsíða: mót í Framundan og úrslit (sem eru af mótum) fá bláan dagsetningarreit; viðburðir hvítan */
-.h2-band .is-mot .datebox, .h2-results .datebox { background: var(--blue); color: var(--white); }
-.h2-band .is-mot .datebox b, .h2-results .datebox b { color: var(--white); }
+/* Forsíða: mót og úrslit (sem eru af mótum) halda bláa dagsetningarreitnum í bandinu; viðburðir hvítan */
+.h2-band .is-mot .datebox { background: var(--blue); color: var(--white); }
+.h2-band .is-mot .datebox b { color: var(--white); }
 /* Forsíða: póstlisti */
 .h2-signup .h2-find > .filter-field { flex: 1 1 14rem; max-width: 24rem; }
 .h2-signup .form-error { flex-basis: 100%; margin: 0; }

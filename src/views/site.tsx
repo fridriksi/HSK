@@ -224,24 +224,26 @@ export const DateBox: FC<{ d: string }> = ({ d }) => (
   <time class="datebox" datetime={d.slice(0, 10)}><b>{dayNum(d)}</b>{monthShort(d)}</time>
 );
 
+/** Klasi merkimiða fyrir íþróttagrein: hver grein hefur sinn lit (sp-<slóð> í site.css) */
+export const sportTagClass = (sport: string) => 'kind-tag' + (sport ? ' sp-' + slugify(sport) : '');
+
+// Úrslit eru af mótum og fá því bláan dagsetningarreit eins og mót
 export const EventItem: FC<{ e: EventRow }> = ({ e }) => (
   <li class={'event-item' + (e.kind === 'mot' ? ' is-mot' : '')}>
     <a href={'/vidburdur/' + e.id}>
       <DateBox d={e.starts_at} />
       <span class="ev-txt">
-        <span class={'kind-tag' + (e.kind === 'mot' ? ' mot' : '')}>{e.kind === 'mot' ? 'Mót' : 'Viðburður'}</span>
+        {/* Íþróttagrein í lit eins og á forsíðu; mót þekkjast á bláa dagsetningarreitnum */}
+        <span class={sportTagClass(e.sport)}>{e.sport || (e.kind === 'mot' ? 'Mót' : 'Viðburður')}</span>
         <strong>{e.title}</strong>
-        <small>{[e.sport, e.location, timeOf(e.starts_at)].filter(Boolean).join(' · ')}</small>
+        <small>{[e.location, timeOf(e.starts_at)].filter(Boolean).join(' · ')}</small>
       </span>
     </a>
   </li>
 );
 
-/** Klasi merkimiða fyrir íþróttagrein: hver grein hefur sinn lit (sp-<slóð> í site.css) */
-export const sportTagClass = (sport: string) => 'kind-tag' + (sport ? ' sp-' + slugify(sport) : '');
-
 export const ResultItem: FC<{ r: { id: number; title: string; date: string; sport: string } }> = ({ r }) => (
-  <li class="event-item">
+  <li class="event-item is-mot">
     <a href={'/urslit/' + r.id}>
       <DateBox d={r.date} />
       <span class="ev-txt">
