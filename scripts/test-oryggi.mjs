@@ -13,6 +13,7 @@ const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext();
+await ctx.addCookies([{ name: 'hsk_syn', value: 'master', url: BASE }]); // eigandinn prófar í Master-sýn (allar viðbætur)
 const page = await ctx.newPage();
 page.on('dialog', (d) => d.accept());
 await page.goto(`${BASE}/stjorn/innskraning/gleymt`);

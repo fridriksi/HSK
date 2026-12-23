@@ -304,7 +304,18 @@ app.get('/', async (c) => {
         <div class="wrap h2-two">
           <div>
             <div class="h2-head"><h2>Framundan</h2><a href={eventsPage.path}>Viðburðadagatal</a></div>
-            {events.length ? <ul class="event-list">{events.map((e) => <EventItem e={e} />)}</ul> : <p class="muted">Engir viðburðir skráðir á næstunni.</p>}
+            {events.length ? (
+              // Sama útlit og Nýjustu úrslit: dagsetning, íþróttagrein og heiti
+              <ul class="event-list">{events.map((e) => (
+                <li class="event-item"><a href={'/vidburdur/' + e.id}>
+                  <DateBox d={e.starts_at} />
+                  <span class="ev-txt">
+                    <span class="kind-tag">{e.sport || (e.kind === 'mot' ? 'Mót' : 'Viðburður')}</span>
+                    <strong>{e.title}</strong>
+                  </span>
+                </a></li>
+              ))}</ul>
+            ) : <p class="muted">Engir viðburðir skráðir á næstunni.</p>}
           </div>
           <div>
             <div class="h2-head"><h2>Nýjustu úrslit</h2><a href={resultsPage.path}>Öll úrslit</a></div>

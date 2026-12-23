@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import { type AppEnv, type Env, type User, type Role, one, run, nowIso } from './lib';
+import { type AppEnv, type Env, type User, type Role, one, run, nowIso, samskiptiOwner } from './lib';
 import { parseAreas } from './access';
 
 const SESSION_COOKIE = 'hsk_sess';
@@ -123,12 +123,13 @@ export const loadUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   // „Sýn“: stjórnandi getur skoðað vefumsjónina sem ritstjóri eða félagsaðgangur. Réttindi minnka aðeins;
   // notandinn er sá sami svo allar aðgerðir eru áfram skráðar á stjórnandann.
   const view = getCookie(c, VIEW_COOKIE);
-  if (user?.role === 'admin' && view) {
-    const m = view.match(/^(editor|club:(\d+))$/);
-    if (m) {
-      c.set('realUser', user);
-      user = m[2] ? { ...user, role: 'club', club_id: Number(m[2]) } : { ...user, role: 'editor', club_id: null };
-    }
+  const m = user?.role === 'admin' && view ? view.match(/^(editor|club:(\d+))$/) : null;
+  if (user && m) {
+    c.set('realUser', user);
+    user = m[2] ? { ...user, role: 'club', club_id: Number(m[2]) } : { ...user, role: 'editor', club_id: null };
+  } else if (user?.role === 'admin' && view !== 'master' && samskiptiOwner(c.env, user)) {
+    // Eigandinn sér vefumsjónina eins og hver annar stjórnandi nema hann velji Master í „Sýn“
+    c.set('realUser', user);
   }
   c.set('user', user);
   // Halda vísbendingunni í takt við setuna (t.d. setur sem urðu til áður en borðinn kom)

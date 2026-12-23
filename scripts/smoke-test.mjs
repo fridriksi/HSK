@@ -32,6 +32,7 @@ const browser = await chromium.launch();
 // Ytri leturgerðir eru óþarfar í prófun
 async function newPage() {
   const ctx = await browser.newContext();
+  await ctx.addCookies([{ name: 'hsk_syn', value: 'master', url: BASE }]); // eigandinn prófar í Master-sýn (allar viðbætur)
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   // Staðfestingargluggi vefumsjónar (dialog.confirm-dlg) samþykktur sjálfkrafa, eins og confirm() vafrans
   await ctx.addInitScript(() => {
@@ -548,6 +549,13 @@ try {
   ok(asClub && await admin.locator('.view-banner').count() === 0 && await admin.locator('a:has-text("Notendur")').count() > 0,
     'Sýn: stjórnandi skoðar sem félagsaðgangur og fer aftur í eigin aðgang');
 
+  // Eftir „Hætta“ er eigandinn í Stjórnanda-sýn: sér vefumsjónina eins og aðrir stjórnendur, án Master
+  await admin.goto(`${BASE}/stjorn`);
+  ok(await admin.locator('.side a[href="/stjorn/master"]').count() === 0 && (await admin.request.get(`${BASE}/stjorn/master`)).status() === 403
+    && await admin.locator('#syn option[value="master"]').count() === 1, 'Sýn: eigandinn í Stjórnanda-sýn sér ekki Master en getur valið það');
+  const masterAgain = () => admin.context().addCookies([{ name: 'hsk_syn', value: 'master', url: BASE }]);
+  await masterAgain();
+
   // 3m2. Master: eigandinn slekkur á hluta fyrir alla; sjálfur sér hann hann áfram nema með „Sýn“
   await admin.goto(`${BASE}/stjorn/master`);
   ok(await admin.locator('.side a[href="/stjorn/master"]').count() === 1 && await admin.locator('#feat_umsoknir').isChecked(), 'Master: síðan opnast og Umsóknir eru virkar');
@@ -558,6 +566,7 @@ try {
   const editorHidden = await admin.locator('.side a[href="/stjorn/umsoknir"]').count() === 0 && (await admin.request.get(`${BASE}/stjorn/umsoknir`)).status() === 404;
   await Promise.all([admin.waitForURL(`${BASE}/stjorn`), admin.click('.view-banner button')]);
   await admin.locator('.view-banner').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+  await masterAgain();
   await admin.goto(`${BASE}/stjorn/master`);
   await admin.check('#feat_umsoknir');
   await Promise.all([admin.waitForURL(/master\?m=vistad/), admin.click('form[action="/stjorn/master"] button')]);

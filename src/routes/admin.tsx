@@ -87,8 +87,9 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   let viewAs: { current: string; label: string; clubs: { id: number; name: string }[] } | undefined;
   if (realUser || user?.role === 'admin') {
     const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
-    const current = !realUser ? (getCookie(c, VIEW_COOKIE) === 'master' && samskiptiOwner(c.env, user ?? null) ? 'master' : '') : user!.role === 'club' ? `club:${user!.club_id}` : 'editor';
-    const label = !realUser ? '' : user!.role === 'club' ? `félagsaðgangur – ${clubs.find((cl) => cl.id === user!.club_id)?.name ?? 'óþekkt félag'}` : 'ritstjóri';
+    // Eigandinn í Stjórnanda-sýn er með realUser en sama hlutverk; það er sjálfgefna sýnin, ekki takmörkuð
+    const current = !realUser ? (masterView(c) ? 'master' : '') : user!.role === 'admin' ? '' : user!.role === 'club' ? `club:${user!.club_id}` : 'editor';
+    const label = !realUser || user!.role === 'admin' ? '' : user!.role === 'club' ? `félagsaðgangur – ${clubs.find((cl) => cl.id === user!.club_id)?.name ?? 'óþekkt félag'}` : 'ritstjóri';
     viewAs = { current, label, clubs };
   }
   const flash = MESSAGES[c.req.query('m') || ''];
@@ -101,7 +102,7 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   const yfirferd = features.yfirferd && user && !user.areas && (user.role === 'admin' || user.role === 'editor') ? await yfirferdBadge(c.env.DB) : null;
   c.header('Cache-Control', 'no-store');
   return c.html('<!doctype html>' + (
-    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} features={features} master={isOwner} yfirferd={yfirferd} viewAs={viewAs}>{body}</AdminLayout>
+    <AdminLayout title={title} user={user} active={active} flash={flash} error={opts.error} pending={pending} applications={applications} samskipti={samskipti} motakerfi={motakerfi} features={features} master={isOwner} masterMenu={masterView(c)} yfirferd={yfirferd} viewAs={viewAs}>{body}</AdminLayout>
   ).toString(), (opts.status ?? 200) as 200);
 }
 
@@ -335,7 +336,7 @@ app.use('*', async (c, next) => {
 // ---------- Master: hvað allir sjá í vefumsjón ----------
 
 function masterOnly(c: Context<AppEnv>) {
-  return isMaster(c.env, c.get('realUser') ?? c.get('user')) ? null : c.text('Þú hefur ekki aðgang að þessu.', 403);
+  return masterView(c) ? null : c.text('Þú hefur ekki aðgang að þessu.', 403);
 }
 
 app.get('/master', async (c) => {
@@ -2120,7 +2121,7 @@ app.get('/einstaklingar', async (c) => {
     if (!(await one(db, 'SELECT 1 FROM person_roles LIMIT 1'))) await syncPeople(db, c.get('user')!.name || c.get('user')!.email);
     const view = await personListQuery(c);
     const { rows, total, q, hopur, nefnd, felag, stada } = view;
-    const samskipti = await samskiptiAccess(c.env, c.get('user') ?? null);
+    const samskipti = await samskiptiAccess(c.env, c.get('user') ?? null, !!c.get('realUser'));
     const committees = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM committees ORDER BY sort, name');
     const clubs = await all<{ id: number; name: string }>(db, 'SELECT id, name FROM clubs ORDER BY name');
     const totals = await one<{ n: number; kt: number; roles: number; email: number }>(db,

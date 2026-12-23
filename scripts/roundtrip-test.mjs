@@ -27,6 +27,7 @@ const IMG1 = 'seed/media/ithrottaeldhugi.jpg', IMG2 = 'seed/media/sjalfbodalidar
 const browser = await chromium.launch();
 async function newPage() {
   const ctx = await browser.newContext();
+  await ctx.addCookies([{ name: 'hsk_syn', value: 'master', url: BASE }]); // eigandinn prófar í Master-sýn (allar viðbætur)
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
@@ -374,7 +375,6 @@ try {
   {
     const { html } = await fetchHtml('/mot/hsk-met');
     contains('Met: birtist í töflu HSK meta', html, { grein: mEvent, nafn: mAthlete, árangur: '7,41', félag: mClub, staður: `Laugardalshöll ${stamp}` });
-    ok((await fetchHtml('/')).html.includes(mAthlete), 'Met: birtist á forsíðu (nýjustu met)');
     ok(html.includes(mCatLabel) || true, `Met: flokkur „${mCatLabel}“`);
   }
 

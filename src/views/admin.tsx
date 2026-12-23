@@ -10,7 +10,7 @@ import { AREAS } from '../access';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Stjórnandi', editor: 'Ritstjóri', club: 'Félagsaðgangur' };
 
-export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; features?: Record<string, boolean>; master?: boolean; yfirferd?: number | null; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, features = {}, master, yfirferd, viewAs, children }) => {
+export const AdminLayout: FC<{ title: string; user: User | null; active?: string; flash?: string; error?: string; pending?: number; applications?: number; samskipti?: boolean; motakerfi?: boolean; features?: Record<string, boolean>; master?: boolean; masterMenu?: boolean; yfirferd?: number | null; viewAs?: { current: string; label: string; clubs: { id: number; name: string }[] }; children?: Child }> = ({ title, user, active, flash, error, pending, applications, samskipti, motakerfi, features = {}, master, masterMenu, yfirferd, viewAs, children }) => {
   const staff = user && (user.role === 'admin' || user.role === 'editor');
   const ICON: Record<string, IconName> = {
     home: 'dashboard', frettir: 'news', myndasofn: 'image', vidburdir: 'calendar', urslit: 'trophy', 'ny-met': 'medal', keppendur: 'user', felog: 'users',
@@ -107,7 +107,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                       {link('/stjorn/umferd', 'Umferð', 'umferd')}
                       {user.role === 'admin' && link('/stjorn/notendur', 'Notendur', 'notendur')}
                     </ul>
-                    {master && <ul class="side-master">{link('/stjorn/master', 'Master', 'master')}</ul>}
+                    {masterMenu && <ul class="side-master">{link('/stjorn/master', 'Master', 'master')}</ul>}
                   </>
                 ) : (
                   <ul>
@@ -166,7 +166,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
             <main class="main">
               {viewAs?.current === 'master' && (
                 <div class="view-banner" role="status">
-                  <span><strong>Master-sýn.</strong> Á vefnum sérð þú viðbætur sem slökkt er á, t.d. póstlistann á forsíðunni. Aðrir sjá þær ekki.</span>
+                  <span><strong>Master-sýn.</strong> Þú sérð allar viðbætur, líka þær sem slökkt er á, bæði hér og á vefnum (t.d. póstlistann á forsíðunni). Stjórnendur sjá þær ekki.</span>
                   <form method="post" action="/stjorn/syn" class="inline"><input type="hidden" name="syn" value="" /><button class="btn small">Hætta</button></form>
                 </div>
               )}
