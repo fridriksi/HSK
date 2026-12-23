@@ -4137,6 +4137,8 @@ app.get('/:type/nytt', async (c) => {
   const defaults: Partial<Row> = {};
   for (const f of t.fields) if (f.type === 'select' && f.options) defaults[f.name] = Object.keys(f.options)[0];
   if (t.dateField === 'date') defaults.date = new Date().toISOString().slice(0, 10);
+  // Höfundur: sá sem er innskráður, en má breyta (t.d. ef annar skrifaði fréttina)
+  if (t.fields.some((f) => f.name === 'author')) defaults.author = (c.get('realUser') ?? user).name || user.email.split('@')[0];
   return editForm(c, t, defaults);
 });
 

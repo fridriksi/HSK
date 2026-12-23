@@ -117,7 +117,7 @@ export const contentTypes: ContentType[] = [
       { name: 'image', label: 'Forsíðumynd', type: 'image' },
       { name: 'excerpt', label: 'Inngangur', type: 'textarea', help: 'Stutt samantekt sem birtist í fréttalistum. Ef tómt er byrjun textans notuð.', wide: true },
       { name: 'body', label: 'Texti', type: 'richtext', wide: true },
-      { name: 'author', label: 'Höfundur', type: 'text' },
+      { name: 'author', label: 'Höfundur', type: 'text', help: 'Sjálfgefið sá sem er innskráður. Breyttu ef annar skrifaði.' },
       { name: 'club_id', label: 'Aðildarfélag eða nefnd', type: 'club', staffOnly: true, help: 'Félag, nefnd eða ráð HSK sem fréttin tengist.' },
       { name: 'event_id', label: 'Tengt mót / viðburður', type: 'event', help: 'Fréttin birtist á síðu mótsins og tengill á mótið birtist með fréttinni.' },
       { name: 'album_id', label: 'Tengt myndaalbúm', type: 'album' },
