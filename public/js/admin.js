@@ -1080,6 +1080,23 @@
   });
 
   // Síur í listum uppfærast strax þegar valið er
+  // Umferð: tímabil uppfærir Frá og Til og sækir síðuna; breytt dagsetning þýðir „Velja dagsetningar“
+  document.querySelectorAll('form[data-period-form]').forEach((form) => {
+    const sel = form.querySelector('select[name="timabil"]');
+    const fra = form.querySelector('input[name="fra"]');
+    const til = form.querySelector('input[name="til"]');
+    if (!sel || !fra || !til) return;
+    sel.addEventListener('change', () => {
+      if (sel.value === 'sjalf') { fra.focus(); return; }
+      const end = til.max || new Date().toISOString().slice(0, 10);
+      const d = new Date(end + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() - (Number(sel.value) - 1));
+      fra.value = d.toISOString().slice(0, 10);
+      til.value = end;
+      form.submit();
+    });
+    [fra, til].forEach((inp) => inp.addEventListener('change', () => { sel.value = 'sjalf'; }));
+  });
   document.querySelectorAll('select[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form.submit()));
 
   // Skrá nýtt met: sýna gilt met í völdum flokki svo rangt heiti greinar eða aldursflokks sjáist strax

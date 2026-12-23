@@ -225,7 +225,7 @@ export function registerUmferd(app: Hono<AppEnv>, page: PageFn) {
     };
 
     const filter = (
-      <form method="get" class="toolbar filter-bar">
+      <form method="get" class="toolbar filter-bar" data-period-form>
         {tab && <input type="hidden" name="flipi" value={tab} />}
         {sida && <input type="hidden" name="sida" value={sida} />}
         <div class="fb-field"><label for="u-t">Tímabil</label>
