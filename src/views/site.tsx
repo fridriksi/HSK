@@ -6,7 +6,7 @@ import { Icon, type IconName } from './icons';
 /** Tákn fyrir efstu liði valmyndar í fellivalmynd í síma */
 const RAIL_ICON: Record<string, IconName> = { frettir: 'news', mot: 'trophy', adildarfelog: 'users', 'um-hsk': 'info' };
 const railIcon = (path: string): IconName => RAIL_ICON[path.split('/')[0]] ?? 'file';
-import { dateLong, dayNum, monthShort, timeOf, plainText } from '../lib';
+import { dateLong, dayNum, monthShort, timeOf, plainText, slugify } from '../lib';
 
 export type MenuItem = { id: number; title: string; path: string; children: MenuItem[] };
 export type Sponsor = { name: string; logo: string; url: string; tier: string };
@@ -237,12 +237,15 @@ export const EventItem: FC<{ e: EventRow }> = ({ e }) => (
   </li>
 );
 
+/** Klasi merkimiða fyrir íþróttagrein: hver grein hefur sinn lit (sp-<slóð> í site.css) */
+export const sportTagClass = (sport: string) => 'kind-tag' + (sport ? ' sp-' + slugify(sport) : '');
+
 export const ResultItem: FC<{ r: { id: number; title: string; date: string; sport: string } }> = ({ r }) => (
   <li class="event-item">
     <a href={'/urslit/' + r.id}>
       <DateBox d={r.date} />
       <span class="ev-txt">
-        {r.sport && <span class="kind-tag">{r.sport}</span>}
+        {r.sport && <span class={sportTagClass(r.sport)}>{r.sport}</span>}
         <strong>{r.title}</strong>
       </span>
     </a>

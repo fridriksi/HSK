@@ -16,6 +16,24 @@
   --tint: #f2f5fb;
   --bg: #f6f8fc; --ok: #0a7a3e; --warn: #a15c00; --danger: #c00000;
   --white: #ffffff;
+  /* Íþróttagreinar: litur merkimiða (ljós bakgrunnur, dökkt letur, birtuskil minnst 5,6:1). Fylgir greininni, ekki röð */
+  --sp-frjalsithrottir: #fde4e1; --sp-frjalsithrottir-ink: #9b1c12;
+  --sp-blak: #fff0c7; --sp-blak-ink: #7a5200;
+  --sp-sund: #dcf1fb; --sp-sund-ink: #0b5a7a;
+  --sp-glima: #ece6fb; --sp-glima-ink: #4b2a9a;
+  --sp-korfuknattleikur: #ffe6d4; --sp-korfuknattleikur-ink: #9a3d00;
+  --sp-badminton: #e8f4d6; --sp-badminton-ink: #3f6212;
+  --sp-skak: #e6e9ef; --sp-skak-ink: #333d52;
+  --sp-bridds: #fbe3ef; --sp-bridds-ink: #9b1d5c;
+  --sp-bordtennis: #d9f3ee; --sp-bordtennis-ink: #0d6457;
+  --sp-knattspyrna: #dff3e4; --sp-knattspyrna-ink: #1b6b35;
+  --sp-taekwondo: #f1e6dc; --sp-taekwondo-ink: #6b4226;
+  --sp-handknattleikur: #e3ebfd; --sp-handknattleikur-ink: #1d3f9a;
+  --sp-judo: #e0eef0; --sp-judo-ink: #255a63;
+  --sp-golf: #eef0d5; --sp-golf-ink: #55590f;
+  --sp-fimleikar: #f8e1f7; --sp-fimleikar-ink: #85207f;
+  --sp-starfsithrottir: #f3ecdc; --sp-starfsithrottir-ink: #6b5a2b;
+  --sp-ithrottir-fatladra: #dfeefe; --sp-ithrottir-fatladra-ink: #1f5aa8;
   --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
   --wrap: 1180px;
@@ -903,3 +921,21 @@ dd.contact-lines { margin-top: 2px; }
 .h2-signup .form-error { flex-basis: 100%; margin: 0; }
 .h2-signup .form-ok { display: flex; align-items: center; gap: 8px; margin: 0; }
 @media (max-width: 720px) { .h2-signup .h2-find > .filter-field { max-width: none; } }
+/* Íþróttagreinar: hver grein með sinn lit á merkimiða (á eftir .h2-band .kind-tag svo liturinn haldist í bandinu) */
+.kind-tag.sp-frjalsithrottir { background: var(--sp-frjalsithrottir); color: var(--sp-frjalsithrottir-ink); }
+.kind-tag.sp-blak { background: var(--sp-blak); color: var(--sp-blak-ink); }
+.kind-tag.sp-sund { background: var(--sp-sund); color: var(--sp-sund-ink); }
+.kind-tag.sp-glima { background: var(--sp-glima); color: var(--sp-glima-ink); }
+.kind-tag.sp-korfuknattleikur { background: var(--sp-korfuknattleikur); color: var(--sp-korfuknattleikur-ink); }
+.kind-tag.sp-badminton { background: var(--sp-badminton); color: var(--sp-badminton-ink); }
+.kind-tag.sp-skak { background: var(--sp-skak); color: var(--sp-skak-ink); }
+.kind-tag.sp-bridds { background: var(--sp-bridds); color: var(--sp-bridds-ink); }
+.kind-tag.sp-bordtennis { background: var(--sp-bordtennis); color: var(--sp-bordtennis-ink); }
+.kind-tag.sp-knattspyrna { background: var(--sp-knattspyrna); color: var(--sp-knattspyrna-ink); }
+.kind-tag.sp-taekwondo { background: var(--sp-taekwondo); color: var(--sp-taekwondo-ink); }
+.kind-tag.sp-handknattleikur { background: var(--sp-handknattleikur); color: var(--sp-handknattleikur-ink); }
+.kind-tag.sp-judo { background: var(--sp-judo); color: var(--sp-judo-ink); }
+.kind-tag.sp-golf { background: var(--sp-golf); color: var(--sp-golf-ink); }
+.kind-tag.sp-fimleikar { background: var(--sp-fimleikar); color: var(--sp-fimleikar-ink); }
+.kind-tag.sp-starfsithrottir { background: var(--sp-starfsithrottir); color: var(--sp-starfsithrottir-ink); }
+.kind-tag.sp-ithrottir-fatladra { background: var(--sp-ithrottir-fatladra); color: var(--sp-ithrottir-fatladra-ink); }

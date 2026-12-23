@@ -33,6 +33,7 @@ Vörumerkjalitirnir koma úr merkjahandbók HSK (`hsk_leidbein.pdf` í HSK-möpp
 | `--field` | `#cdd5e4` | rammi um reiti og gátreiti |
 | `--blue-line` | `#aebde8` | rammi við hover í ritlum |
 | `--chart-gray`, `--chart-amber` | `#9aa3bb`, `#c98a1a` | aukalitir í gröfum (t.d. hafnað og óafgreitt við hlið `--blue`); aðeins í gröfum, alltaf með skýringu og „Sýna tölur“ |
+| `--sp-<grein>`, `--sp-<grein>-ink` | t.d. `#fde4e1` / `#9b1c12` (Frjálsíþróttir) | litur merkimiða íþróttagreinar (`sportTagClass()` í `src/views/site.tsx`, klasi `sp-<slóð>`). Liturinn fylgir greininni alls staðar; ný grein fær hlutlausan merkimiða þar til lit er bætt við. Birtuskil minnst 4,5:1 |
 
 **Stöður**: hver staða hefur texta-, flatar- og rammalit:
 

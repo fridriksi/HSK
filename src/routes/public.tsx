@@ -7,7 +7,7 @@ import {
   safeHref, run,
 } from '../lib';
 import {
-  Layout, PageHead, SectionTabs, NewsCard, EventItem, ResultItem, DateBox, Pager, Prose, Phone, Email,
+  Layout, PageHead, SectionTabs, NewsCard, EventItem, ResultItem, sportTagClass, DateBox, Pager, Prose, Phone, Email,
   type MenuItem, type SiteChrome, type NewsRow, type EventRow,
 } from '../views/site';
 import { Icon } from '../views/icons';
@@ -310,7 +310,7 @@ app.get('/', async (c) => {
                 <li class={'event-item' + (e.kind === 'mot' ? ' is-mot' : '')}><a href={'/vidburdur/' + e.id}>
                   <DateBox d={e.starts_at} />
                   <span class="ev-txt">
-                    <span class="kind-tag">{e.sport || (e.kind === 'mot' ? 'Mót' : 'Viðburður')}</span>
+                    <span class={sportTagClass(e.sport)}>{e.sport || (e.kind === 'mot' ? 'Mót' : 'Viðburður')}</span>
                     <strong>{e.title}</strong>
                   </span>
                 </a></li>
