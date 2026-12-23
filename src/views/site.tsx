@@ -168,6 +168,7 @@ export const Layout: FC<{
                 <span>© {new Date().getUTCFullYear()} Héraðssambandið Skarphéðinn</span>
                 <span class="footer-meta"><a href="/en">English</a><a href="/rss.xml">RSS</a><a href="/stjorn">Innskráning</a></span>
               </div>
+              <p class="footer-credit">Vefur hannaður af <a href="https://hotsprings.is" rel="noopener">HotSprings</a></p>
             </div>
           </div>
         </footer>
