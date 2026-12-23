@@ -14,7 +14,7 @@
     // Lén sem fá ritstjóraaðgang sjálfkrafa
     "STAFF_DOMAIN": "hsk.is",
     // Sendandi alls pósts (kerfispóstur og fjöldapóstur), um Resend. myticket.is er staðfest í Resend
-    "EMAIL_FROM": "hsk@myticket.is",
+    "EMAIL_FROM": "hsk@hotsprings.is",
     // Postmark: heiti strauma fyrir kerfispóst og fjöldapóst
     "POSTMARK_STREAM": "outbound",
     "POSTMARK_BROADCAST_STREAM": "broadcast",
