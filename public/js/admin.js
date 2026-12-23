@@ -1321,7 +1321,7 @@ document.querySelectorAll('input[data-thousands]').forEach((el) => {
   });
 })();
 
-// Tímabilsval (t.d. Umferð): forstillt tímabil fyllir dagsetningareitina og breyttar dagsetningar velja „Velja dagsetningar“
+// Tímabilsval (t.d. Umferð): forstillt tímabil fyllir dagsetningareitina og sendir síuna, breyttar dagsetningar velja „Velja dagsetningar“
 (() => {
   document.querySelectorAll('select[data-range]').forEach((sel) => {
     const [fra, til] = sel.dataset.range.split(' ').map((id) => document.getElementById(id));
@@ -1334,6 +1334,8 @@ document.querySelectorAll('input[data-thousands]').forEach((el) => {
       const today = new Date((til.max || iso(new Date())) + 'T00:00:00Z');
       til.value = iso(today);
       fra.value = iso(new Date(today.getTime() - (n - 1) * 864e5));
+      // Forstillt tímabil sendir síuna strax; sjálfvaldar dagsetningar bíða eftir „Sía“
+      if (sel.form) sel.form.requestSubmit ? sel.form.requestSubmit() : sel.form.submit();
     });
     const custom = () => { if (sel.querySelector('option[value="sjalf"]')) sel.value = 'sjalf'; };
     fra.addEventListener('input', custom);
