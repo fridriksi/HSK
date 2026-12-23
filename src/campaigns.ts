@@ -26,7 +26,7 @@ export type Campaign = {
 };
 
 export const KINDS: Record<string, string> = {
-  formadur: 'Formaður', stjorn: 'Stjórnarmaður', nefnd: 'Stjórn, nefnd eða ráð HSK', netfang_felags: 'Netfang félags', thjalfari: 'Þjálfari', forradamadur: 'Forráðamaður', felagi: 'Félagi', annad: 'Annað',
+  formadur: 'Formaður', stjorn: 'Stjórnarmaður', nefnd: 'Stjórn, nefnd eða ráð HSK', netfang_felags: 'Netfang félags', thjalfari: 'Þjálfari', forradamadur: 'Forráðamaður', felagi: 'Félagi', postlisti: 'Póstlisti', annad: 'Annað',
 };
 
 export const STATUS: Record<string, string> = {

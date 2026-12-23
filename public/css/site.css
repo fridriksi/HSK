@@ -209,7 +209,7 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .filter-row .ics-link { margin-left: auto; }
 .filter-field { display: grid; gap: 4px; min-width: 0; }
 .filter-field > label { font-weight: 600; }
-.filter-input, .filter-field > :is(input[type="search"], select) {
+.filter-input, .filter-field > :is(input[type="search"], input[type="text"], input:not([type]), input[type="email"], select) {
   width: 100%;
   min-width: 0;
   height: 44px;
@@ -895,3 +895,10 @@ dd.contact-lines { margin-top: 2px; }
   .preview-bar { flex-wrap: wrap; }
   .preview-bar .btn { min-height: 40px; }
 }
+/* Forsíða: Framundan í bandinu (mót halda bláum dagsetningarreit og gulum merkimiða) og póstlisti */
+.h2-band .is-mot .datebox { background: var(--blue); }
+.h2-band .kind-tag.mot { background: var(--brand-yellow); }
+.h2-signup .h2-find > .filter-field { flex: 1 1 14rem; max-width: 24rem; }
+.h2-signup .form-error { flex-basis: 100%; margin: 0; }
+.h2-signup .form-ok { display: flex; align-items: center; gap: 8px; margin: 0; }
+@media (max-width: 720px) { .h2-signup .h2-find > .filter-field { max-width: none; } }

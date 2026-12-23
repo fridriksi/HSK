@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono';
+import { featureFlags } from '../features';
 import type { Child } from 'hono/jsx';
 import {
   type AppEnv, type Preview, all, one, slugify, DEFAULT_TILES, getSetting, dateLong, today, plainText, weekday, timeOf, monthYear, escapeHtml,
   fmtNum, motPublic,
-  safeHref,
+  safeHref, run,
 } from '../lib';
 import {
   Layout, PageHead, SectionTabs, NewsCard, EventItem, ResultItem, DateBox, Pager, Prose, Phone, Email,
@@ -146,6 +147,27 @@ const HONORS_SLUG = 'heidursvidurkenningar-hsk';
 
 app.get('/forsida-ny', (c) => c.redirect('/', 301));
 
+// Skráning á póstlista af forsíðunni. Fer í tengiliði Samskipta undir hlutverkinu Póstlisti.
+// Vélmenni (falinn reitur útfylltur eða sent innan 3 sekúndna) fá sama svar en ekkert er vistað.
+// Netfang sem er þegar skráð (eða hefur afþakkað póst) breytist ekki, og svarið segir ekkert um hvort það var til.
+app.post('/postlisti', async (c) => {
+  const f = await c.req.formData().catch(() => null);
+  const val = (k: string) => String(f?.get(k) ?? '').trim();
+  const name = val('nafn').replace(/\s+/g, ' '), email = val('netfang').toLowerCase();
+  const t = Number(val('t')), age = Date.now() - t;
+  const done = c.redirect('/?postlisti=takk#postlisti', 303);
+  if (val('vefsida') || !t || age < 3000 || age > 24 * 3600 * 1000) return done;
+  if (!name || name.length > 120 || email.length > 200 || !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) return c.redirect('/?postlisti=villa#postlisti', 303);
+  const db = c.env.DB;
+  // Póstskráning er aðeins opin þegar kveikt er á Samskiptum í stillingum
+  if (!(await featureFlags(db)).samskipti) return c.redirect('/', 303);
+  // Hámark 30 skráningar á 10 mínútum, svo enginn geti fyllt tengiliðaskrána
+  const recent = (await one<{ n: number }>(db, "SELECT count(*) AS n FROM contacts WHERE source = 'vefskraning' AND created_at > datetime('now', '-10 minutes')"))?.n ?? 0;
+  if (recent >= 30) return done;
+  await run(db, "INSERT INTO contacts (name, email, kind, source, note) SELECT ?, ?, 'postlisti', 'vefskraning', 'Skráði sig á póstlista á forsíðu' WHERE NOT EXISTS (SELECT 1 FROM contacts WHERE email = ? AND club_id IS NULL)", name, email, email);
+  return done;
+});
+
 app.get('/', async (c) => {
   const db = c.env.DB;
   const s = (k: string) => getSetting(db, k, '');
@@ -155,7 +177,6 @@ app.get('/', async (c) => {
   const albumsPage = await modulePage(db, 'albums', { title: 'Myndir', path: '/frettir/myndir' });
   const eventsPage = await modulePage(db, 'events', { title: 'Viðburðir', path: '/vidburdir' });
   const resultsPage = await modulePage(db, 'results', { title: 'Úrslit', path: '/urslit' });
-  const recordsPage = await modulePage(db, 'records', { title: 'HSK met', path: '/mot/hsk-met' });
   // Stóra myndin: stillt í vefumsjón, annars nýjasta fréttin með mynd
   let hero = { title: await s('hero_title'), text: await s('hero_text'), image: await s('hero_image'), link: await s('hero_link'), button: await s('hero_button') };
   if (!hero.title) {
@@ -167,10 +188,11 @@ app.get('/', async (c) => {
   const [lead, ...others] = rest;
   const side = others.slice(0, 2);
   const older = others.slice(2, 5);
-  const events = await all<EventRow>(db, "SELECT id, kind, title, starts_at, ends_at, location, sport, image FROM events WHERE status = 'published' AND substr(coalesce(ends_at, starts_at), 1, 10) >= ? ORDER BY starts_at LIMIT 6", today());
+  const events = await all<EventRow>(db, "SELECT id, kind, title, starts_at, ends_at, location, sport, image FROM events WHERE status = 'published' AND substr(coalesce(ends_at, starts_at), 1, 10) >= ? ORDER BY starts_at LIMIT 5", today());
   const results = await all<{ id: number; title: string; date: string; sport: string }>(db, `SELECT id, title, date, sport FROM results WHERE status = 'published' AND ${RESULT_OK('results')} ORDER BY date DESC LIMIT 5`);
-  // Nýjustu metin úr töflunni á síðunni HSK met
-  const records = await recentRecords(c.env);
+  const postlisti = c.req.query('postlisti');
+  // Póstskráningin birtist aðeins þegar kveikt er á Samskiptum (Stillingar › Vefumsjón)
+  const signupOn = (await featureFlags(db)).samskipti;
   const sports = [...new Set((await all<{ sports: string }>(db, "SELECT sports FROM clubs WHERE sports <> ''")).flatMap((r) => r.sports.split(/\s*,\s*/)).filter((x) => x && x !== 'Annað'))].sort((a, b) => a.localeCompare(b, 'is'));
   const clubCount = (await one<{ n: number }>(db, 'SELECT count(*) AS n FROM clubs'))?.n ?? 0;
   // Ein mynd úr hverju af nýjustu myndasöfnunum
@@ -234,42 +256,36 @@ app.get('/', async (c) => {
 
       {ad('forsida-midja') && <div class="wrap ad-row"><AdBanner ad={ad('forsida-midja')!} /></div>}
 
-      <section class="wrap h2-block">
-        <div class="h2-head"><h2>Framundan</h2><a href={eventsPage.path}>Viðburðadagatal</a></div>
-        {events.length ? (
-          <ol class="h2-dates">
-            {events.map((e) => (
-              <li><a href={'/vidburdur/' + e.id} class={e.kind === 'mot' ? 'is-mot' : ''}>
-                <DateBox d={e.starts_at} />
-                <span class={'kind-tag' + (e.kind === 'mot' ? ' mot' : '')}>{e.kind === 'mot' ? 'Mót' : 'Viðburður'}</span>
-                <strong>{e.title}</strong>
-                <small>{[e.sport, e.location].filter(Boolean).join(' · ') || weekday(e.starts_at)}</small>
-              </a></li>
-            ))}
-          </ol>
-        ) : <p class="muted">Engir viðburðir skráðir á næstunni.</p>}
-      </section>
+      {signupOn && <section class="wrap h2-block" id="postlisti">
+        <div class="h2-finder h2-signup">
+          <div>
+            <h2>Póstlisti HSK</h2>
+            <p>Fáðu fréttir af mótum, viðburðum og starfi HSK í tölvupósti. Þú getur afskráð þig hvenær sem er með tengli neðst í hverjum pósti.</p>
+          </div>
+          {postlisti === 'takk' ? (
+            <p class="form-ok" role="status"><Icon name="check" />Takk fyrir. Þú ert komin(n) á póstlista HSK.</p>
+          ) : (
+            <form action="/postlisti" method="post" class="filter-row h2-find" aria-label="Skráning á póstlista">
+              {postlisti === 'villa' && <p class="form-error" role="alert">Athugaðu nafn og netfang og reyndu aftur.</p>}
+              <FilterField id="pl-nafn" label="Nafn"><input id="pl-nafn" name="nafn" autocomplete="name" required maxlength={120} /></FilterField>
+              <FilterField id="pl-netfang" label="Netfang"><input id="pl-netfang" name="netfang" type="email" autocomplete="email" required maxlength={200} /></FilterField>
+              <div class="gf hp" aria-hidden="true"><label for="pl-vefsida">Vefsíða</label><input id="pl-vefsida" name="vefsida" tabindex={-1} autocomplete="off" /></div>
+              <input type="hidden" name="t" value={String(Date.now())} />
+              <button class="btn">Skrá mig</button>
+            </form>
+          )}
+        </div>
+      </section>}
 
       <section class="h2-band">
         <div class="wrap h2-two">
           <div>
-            <div class="h2-head"><h2>Nýjustu úrslit</h2><a href={resultsPage.path}>Öll úrslit</a></div>
-            <ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul>
+            <div class="h2-head"><h2>Framundan</h2><a href={eventsPage.path}>Viðburðadagatal</a></div>
+            {events.length ? <ul class="event-list">{events.map((e) => <EventItem e={e} />)}</ul> : <p class="muted">Engir viðburðir skráðir á næstunni.</p>}
           </div>
           <div>
-            <div class="h2-head"><h2>Nýjustu HSK met</h2><a href={recordsPage.path}>Öll met</a></div>
-            <ul class="event-list rec-list">
-              {records.map((r) => (
-                <li class="event-item"><a href={recordFilterLink(recordsPage.path, r)}>
-                  <DateBox d={recordIso(r.dateKey)} />
-                  <span class="ev-txt">
-                    {r.groups.length > 0 && <span class="kind-tag">{r.groups.join(' · ')}</span>}
-                    <strong>{r.event}</strong>
-                    <small class="rec-line"><b>{recordResult(r.event, r.result)}</b>{r.athlete && ` · ${r.athlete}`}{r.categories.length > 0 && ` · ${r.categories.join(', ')}`}</small>
-                  </span>
-                </a></li>
-              ))}
-            </ul>
+            <div class="h2-head"><h2>Nýjustu úrslit</h2><a href={resultsPage.path}>Öll úrslit</a></div>
+            <ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul>
           </div>
         </div>
       </section>
@@ -319,42 +335,6 @@ app.get('/', async (c) => {
     </div>
   ), { description: 'Héraðssambandið Skarphéðinn (HSK) er héraðssamband íþrótta- og ungmennafélaga á Suðurlandi, stofnað 1910.' });
 });
-
-// Tengill á metaskrána síaða að tilteknu meti (grein, ár og keppandi)
-const recordFilterLink = (path: string, r: { event: string; athlete?: string; dateKey?: number }) => {
-  const q = new URLSearchParams();
-  if (r.event) q.set('grein', r.event);
-  if (r.dateKey) q.set('ar', String(Math.floor(r.dateKey / 10000)));
-  if (r.athlete) q.set('leit', r.athlete);
-  const s = q.toString();
-  return s ? `${path}?${s}` : path;
-};
-const recordIso = (k: number) => `${Math.floor(k / 10000)}-${String(Math.floor(k / 100) % 100).padStart(2, '0')}-${String(k % 100).padStart(2, '0')}`;
-
-/** Árangur með einingu: tími í hlaupum og sundi, metrar í köstum og stökkum, stig í þrautum */
-function recordResult(event: string, result: string): string {
-  const r = result.trim();
-  if (!r || /[a-záðéíóúýþæö]/i.test(r)) return r;          // eining þegar í árangri
-  if (/þraut/i.test(event)) return `${r} stig`;
-  if (/kast|varp|stökk/i.test(event)) return `${r} m`;
-  if (/:\d\d:/.test(r)) return r;                                 // klst:mín:sek
-  if (/hlaup|grind|ganga|sund|skrið|bak|bringa|flug|fjór|boð/i.test(event)) return r.includes(':') ? `${r} mín.` : `${r} sek.`;
-  return r;
-}
-
-/** Fimm nýjustu metin (eftir dagsetningu) úr töflunni HSK met; geymd í minni í 5 mínútur svo forsíðan sé hröð */
-// Minnið gildir aðeins meðan metin eru óbreytt: nýtt, breytt eða eytt met sést strax
-let recentCache: { at: number; ver: string; rows: RecordResult[] } | null = null;
-async function recentRecords(env: AppEnv['Bindings']): Promise<RecordResult[]> {
-  const ver = (await one<{ v: string }>(env.DB, `SELECT (SELECT count(*) || ':' || coalesce(max(updated_at), '') || ':' || coalesce(max(id), 0) FROM record_entries)
-    || '|' || (SELECT count(*) || ':' || coalesce(max(updated_at), '') || ':' || coalesce(max(id), 0) FROM records) AS v`))?.v ?? '';
-  if (recentCache && recentCache.ver === ver && Date.now() - recentCache.at < 5 * 60 * 1000) return recentCache.rows;
-  const today = Number(new Date().toISOString().slice(0, 10).replace(/-/g, ''));
-  const rows = (await catalogueRows(env)).filter((r) => r.dateKey > 0 && r.dateKey <= today)
-    .sort((a, b) => b.dateKey - a.dateKey).slice(0, 5);
-  recentCache = { at: Date.now(), ver, rows };
-  return rows;
-}
 
 type Ad = { title: string; image: string; url: string };
 
