@@ -138,6 +138,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                   <form method="post" action="/stjorn/syn" class="view-as">
                     <label for="syn">Sýn</label>
                     <select id="syn" name="syn" data-autosubmit>
+                      {master && <option value="master" selected={viewAs.current === 'master'}>Master</option>}
                       <option value="" selected={!viewAs.current}>Stjórnandi</option>
                       <option value="editor" selected={viewAs.current === 'editor'}>Ritstjóri</option>
                       <optgroup label="Félagsaðgangur">
@@ -163,7 +164,13 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
               </div>
             </header>
             <main class="main">
-              {viewAs?.current && (
+              {viewAs?.current === 'master' && (
+                <div class="view-banner" role="status">
+                  <span><strong>Master-sýn.</strong> Á vefnum sérð þú viðbætur sem slökkt er á, t.d. póstlistann á forsíðunni. Aðrir sjá þær ekki.</span>
+                  <form method="post" action="/stjorn/syn" class="inline"><input type="hidden" name="syn" value="" /><button class="btn small">Hætta</button></form>
+                </div>
+              )}
+              {viewAs?.current && viewAs.current !== 'master' && (
                 <div class="view-banner" role="status">
                   <span>Þú skoðar vefumsjónina sem <strong>{viewAs.label}</strong>. Réttindi eru takmörkuð og allar aðgerðir eru skráðar á þig.</span>
                   <form method="post" action="/stjorn/syn" class="inline"><input type="hidden" name="syn" value="" /><button class="btn small">Hætta</button></form>

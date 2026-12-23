@@ -34,7 +34,7 @@ export type User = { id: number; email: string; name: string; role: Role; club_i
 
 // realUser: stjórnandi sem skoðar vefumsjónina sem annað hlutverk („Sýn“); user er þá takmarkaða hlutverkið
 export type Preview = { tbl: string; rowId: number | null; data: Record<string, unknown>; editUrl: string };
-export type AppEnv = { Bindings: Env; Variables: { user: User | null; realUser?: User | null; preview?: Preview } };
+export type AppEnv = { Bindings: Env; Variables: { user: User | null; realUser?: User | null; preview?: Preview; masterSyn?: boolean } };
 
 // ---------- Texti og slóðir ----------
 

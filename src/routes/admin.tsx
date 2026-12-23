@@ -87,7 +87,7 @@ async function page(c: Context<AppEnv>, title: string, active: string, body: Chi
   let viewAs: { current: string; label: string; clubs: { id: number; name: string }[] } | undefined;
   if (realUser || user?.role === 'admin') {
     const clubs = await all<{ id: number; name: string }>(c.env.DB, 'SELECT id, name FROM clubs ORDER BY name');
-    const current = !realUser ? '' : user!.role === 'club' ? `club:${user!.club_id}` : 'editor';
+    const current = !realUser ? (getCookie(c, VIEW_COOKIE) === 'master' && samskiptiOwner(c.env, user ?? null) ? 'master' : '') : user!.role === 'club' ? `club:${user!.club_id}` : 'editor';
     const label = !realUser ? '' : user!.role === 'club' ? `félagsaðgangur – ${clubs.find((cl) => cl.id === user!.club_id)?.name ?? 'óþekkt félag'}` : 'ritstjóri';
     viewAs = { current, label, clubs };
   }
@@ -413,9 +413,13 @@ app.post('/syn', async (c) => {
   if (real.role !== 'admin') return c.text('Þú hefur ekki aðgang að þessu.', 403);
   const v = String((await c.req.formData()).get('syn') ?? '');
   const club = v.match(/^club:(\d+)$/);
-  if (v === 'editor' || (club && await one(c.env.DB, 'SELECT id FROM clubs WHERE id = ?', Number(club[1])))) {
+  // Master: aðeins eigandinn. Opni vefurinn sýnir þá viðbætur sem slökkt er á (t.d. póstlista á forsíðu), bara honum
+  if (v === 'master' && !samskiptiOwner(c.env, real)) return c.text('Þú hefur ekki aðgang að þessu.', 403);
+  if (v === 'master' || v === 'editor' || (club && await one(c.env.DB, 'SELECT id FROM clubs WHERE id = ?', Number(club[1])))) {
     setCookie(c, VIEW_COOKIE, v, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 8, secure: c.env.SITE_URL.startsWith('https') });
   } else deleteCookie(c, VIEW_COOKIE, { path: '/' });
+  // Vafrinn má ekki sýna síður úr skyndiminni sem voru sóttar í annarri sýn
+  c.header('Clear-Site-Data', '"cache"');
   return c.redirect('/stjorn');
 });
 

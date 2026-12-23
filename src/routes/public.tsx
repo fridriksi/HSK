@@ -35,7 +35,9 @@ import { registerMotPublic } from './mot-public';
 import { type FormField, type PageForm, formState, getPageForm, saveEntry } from '../page-forms';
 import { parseBoard, RECORD_CATEGORIES, AREAS, type BoardMember } from '../content-types';
 import { trackSearch, trackDownload } from '../stats';
-import { loadUser } from '../auth';
+import { loadUser, VIEW_COOKIE } from '../auth';
+import { getCookie } from 'hono/cookie';
+import { isMaster } from '../features';
 
 const app = new Hono<AppEnv>();
 
@@ -51,6 +53,20 @@ app.use('*', async (c, next) => {
   }
   await next();
 });
+// Master-sýn („Sýn“ › Master í vefumsjón): eigandinn sér viðbætur sem slökkt er á, aðrir aldrei
+app.use('*', async (c, next) => {
+  if (getCookie(c, VIEW_COOKIE) === 'master') {
+    if (c.get('user') === undefined) await loadUser(c, async () => {});
+    if (isMaster(c.env, c.get('user'))) c.set('masterSyn', true);
+  }
+  await next();
+});
+/** Virkir hlutar á opna vefnum; í Master-sýn er kveikt á öllu */
+async function siteFlags(c: Context<AppEnv>) {
+  const flags = await featureFlags(c.env.DB);
+  return c.get('masterSyn') ? Object.fromEntries(Object.keys(flags).map((k) => [k, true])) as typeof flags : flags;
+}
+
 /** Forskoðun fyrir þessa töflu (eða null) */
 const previewOf = (c: Context<AppEnv>, tbl: string): Preview | null => (c.get('preview')?.tbl === tbl ? c.get('preview')! : null);
 /** Vistaða línan (ef einhver) með óvistuðu gildunum úr ritlinum ofan á */
@@ -108,6 +124,7 @@ async function render(c: Context<AppEnv>, title: string, body: Child, opts: { de
   const image = new URL(opts.image || '/img/deila.jpg', reqUrl.origin).href;
   const description = opts.description || DEFAULT_DESCRIPTION;
   const pv = c.get('preview');
+  const ms = c.get('masterSyn');
   const html = (
     <Layout title={title} chrome={ch} path={reqUrl.pathname} description={description} image={image} url={reqUrl.origin + reqUrl.pathname} lang={opts.lang}>
       {pv && (
@@ -116,10 +133,16 @@ async function render(c: Context<AppEnv>, title: string, body: Child, opts: { de
           {pv.editUrl && <a class="btn small ghost" href={pv.editUrl}>Til baka í ritilinn</a>}
         </div>
       )}
+      {ms && !pv && (
+        <div class="preview-bar" role="status">
+          <Icon name="eye" /><p><strong>Master-sýn.</strong> Þú sérð viðbætur sem slökkt er á, t.d. póstlistann. Aðrir gestir sjá þær ekki.</p>
+          <a class="btn small ghost" href="/stjorn">Vefumsjón</a>
+        </div>
+      )}
       {body}
     </Layout>
   );
-  c.header('Cache-Control', pv ? 'private, no-store' : opts.fresh ? 'public, max-age=0, must-revalidate' : 'public, max-age=60');
+  c.header('Cache-Control', pv || ms ? 'private, no-store' : opts.fresh ? 'public, max-age=0, must-revalidate' : 'public, max-age=60');
   if (pv) c.header('X-Robots-Tag', 'noindex');
   return c.html('<!doctype html>' + html.toString(), (opts.status ?? 200) as 200);
 }
@@ -160,7 +183,7 @@ app.post('/postlisti', async (c) => {
   if (!name || name.length > 120 || email.length > 200 || !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) return c.redirect('/?postlisti=villa#postlisti', 303);
   const db = c.env.DB;
   // Póstskráning er aðeins opin þegar kveikt er á Samskiptum í stillingum
-  if (!(await featureFlags(db)).samskipti) return c.redirect('/', 303);
+  if (!(await siteFlags(c)).samskipti) return c.redirect('/', 303);
   // Hámark 30 skráningar á 10 mínútum, svo enginn geti fyllt tengiliðaskrána
   const recent = (await one<{ n: number }>(db, "SELECT count(*) AS n FROM contacts WHERE source = 'vefskraning' AND created_at > datetime('now', '-10 minutes')"))?.n ?? 0;
   if (recent >= 30) return done;
@@ -192,7 +215,7 @@ app.get('/', async (c) => {
   const results = await all<{ id: number; title: string; date: string; sport: string }>(db, `SELECT id, title, date, sport FROM results WHERE status = 'published' AND ${RESULT_OK('results')} ORDER BY date DESC LIMIT 5`);
   const postlisti = c.req.query('postlisti');
   // Póstskráningin birtist aðeins þegar kveikt er á Samskiptum (Stillingar › Vefumsjón)
-  const signupOn = (await featureFlags(db)).samskipti;
+  const signupOn = (await siteFlags(c)).samskipti;
   const sports = [...new Set((await all<{ sports: string }>(db, "SELECT sports FROM clubs WHERE sports <> ''")).flatMap((r) => r.sports.split(/\s*,\s*/)).filter((x) => x && x !== 'Annað'))].sort((a, b) => a.localeCompare(b, 'is'));
   const clubCount = (await one<{ n: number }>(db, 'SELECT count(*) AS n FROM clubs'))?.n ?? 0;
   // Ein mynd úr hverju af nýjustu myndasöfnunum
