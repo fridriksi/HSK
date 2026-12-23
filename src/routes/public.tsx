@@ -305,9 +305,9 @@ app.get('/', async (c) => {
           <div>
             <div class="h2-head"><h2>Framundan</h2><a href={eventsPage.path}>Viðburðadagatal</a></div>
             {events.length ? (
-              // Sama útlit og Nýjustu úrslit: dagsetning, íþróttagrein og heiti
+              // Sama útlit og Nýjustu úrslit: dagsetning, íþróttagrein og heiti. Mót fá bláan dagsetningarreit, viðburðir hvítan
               <ul class="event-list">{events.map((e) => (
-                <li class="event-item"><a href={'/vidburdur/' + e.id}>
+                <li class={'event-item' + (e.kind === 'mot' ? ' is-mot' : '')}><a href={'/vidburdur/' + e.id}>
                   <DateBox d={e.starts_at} />
                   <span class="ev-txt">
                     <span class="kind-tag">{e.sport || (e.kind === 'mot' ? 'Mót' : 'Viðburður')}</span>
@@ -319,7 +319,7 @@ app.get('/', async (c) => {
           </div>
           <div>
             <div class="h2-head"><h2>Nýjustu úrslit</h2><a href={resultsPage.path}>Öll úrslit</a></div>
-            <ul class="event-list">{results.map((r) => <ResultItem r={r} />)}</ul>
+            <ul class="event-list h2-results">{results.map((r) => <ResultItem r={r} />)}</ul>
           </div>
         </div>
       </section>
