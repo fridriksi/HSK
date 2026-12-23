@@ -732,7 +732,7 @@ dd.contact-lines { margin-top: 2px; }
 .athlete-chips li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: var(--fs-small); }
 .athlete-chips a { color: var(--ink); font-weight: 600; text-decoration: none; }
 .athlete-chips a:hover, .athlete-chips a:focus-visible { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
-.athlete-chips small { color: var(--muted); margin-left: 4px; }
+.athlete-chips small { font-size: inherit; color: var(--muted); margin-left: 4px; }
 .grant + .grant-awards { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
 
 /* Töflur í efni úr gamla vefnum fá eigið skrunsvæði í síma. Gagnatöflur (.tbl) eru í tables.css. */
