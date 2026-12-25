@@ -3,6 +3,8 @@ import { FilterXSS } from 'xss';
 export type Env = {
   DB: D1Database;
   MEDIA: R2Bucket;
+  /** Cloudflare Images: minni útgáfur mynda (src/media.ts) */
+  IMAGES?: ImagesBinding;
   SITE_URL: string;
   ADMIN_EMAILS: string;
   /** Netföng sem sjá Samskipti (fjöldapóst) þótt ekki hafi verið opnað fyrir starfsfólk HSK */

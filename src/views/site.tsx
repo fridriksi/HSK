@@ -1,3 +1,4 @@
+import { srcset, sized, responsiveImgs } from '../media';
 import { asset } from '../static';
 import type { Child, FC } from 'hono/jsx';
 import { raw } from 'hono/html';
@@ -172,6 +173,7 @@ export const Layout: FC<{
             </div>
           </div>
         </footer>
+        <script src={asset('/js/lightbox.js')} defer></script>
         <script src={asset('/js/site.js')} defer></script>
         <script src={asset('/js/tables.js')} defer></script>
       </body>
@@ -208,7 +210,7 @@ export type NewsRow = { slug: string; title: string; excerpt: string; body: stri
 export const NewsCard: FC<{ n: NewsRow; big?: boolean }> = ({ n, big }) => (
   <article class={big ? 'news-card big' : 'news-card'}>
     <a href={'/frett/' + n.slug}>
-      <div class="thumb">{n.image ? <img src={n.image} alt="" loading="lazy" /> : <img class="ph" src="/img/hsk-merki.svg" alt="" />}</div>
+      <div class="thumb">{n.image ? <img src={sized(n.image, big ? 960 : 640)} srcset={srcset(n.image, [320, 480, 640, 960, 1280])} sizes={big ? '(max-width: 720px) 100vw, 60vw' : '(max-width: 720px) 100vw, 400px'} alt="" loading="lazy" /> : <img class="ph" src="/img/hsk-merki.svg" alt="" />}</div>
       <div class="txt">
         <time datetime={n.published_at}>{dateLong(n.published_at)}{n.kind === 'adsend' && <span class="card-kind"> · Aðsend grein</span>}{n.kind === 'adsend' && n.author && <span class="card-kind"> · {n.author}</span>}</time>
         <h3>{n.title}</h3>
@@ -288,4 +290,5 @@ export const Email: FC<{ value: string | null | undefined; plain?: boolean; clas
 
 // Myndir í efni af gamla vefnum vantar stundum alt; tómt alt segir skjálesurum að myndin sé skraut og sleppa henni
 const withAlt = (html: string) => html.replace(/<img\b(?![^>]*\balt=)/gi, '<img alt=""');
-export const Prose: FC<{ html: string }> = ({ html }) => <div class="prose">{raw(withAlt(html))}</div>;
+// Myndir í texta fá srcset og merki fyrir myndatexta (src/media.ts)
+export const Prose: FC<{ html: string }> = ({ html }) => <div class="prose">{raw(responsiveImgs(withAlt(html)))}</div>;

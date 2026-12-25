@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { serveMedia, srcset, sized, responsiveImgs, withCaptions } from '../media';
 import { featureFlags } from '../features';
 import type { Child } from 'hono/jsx';
 import {
@@ -144,7 +145,10 @@ async function render(c: Context<AppEnv>, title: string, body: Child, opts: { de
   );
   c.header('Cache-Control', pv || ms ? 'private, no-store' : opts.fresh ? 'public, max-age=0, must-revalidate' : 'public, max-age=60');
   if (pv) c.header('X-Robots-Tag', 'noindex');
-  return c.html('<!doctype html>' + html.toString(), (opts.status ?? 200) as 200);
+  // Myndatextar úr skráasafni birtast undir myndum merktum data-cap (myndir í texta og aðalmyndir)
+  const out = await withCaptions(html.toString(), async (keys) => new Map(
+    (await all<{ key: string; caption: string }>(c.env.DB, `SELECT key, caption FROM media WHERE caption <> '' AND key IN (${keys.map(() => '?').join(',')})`, ...keys)).map((r) => [r.key, r.caption])));
+  return c.html('<!doctype html>' + out, (opts.status ?? 200) as 200);
 }
 
 /** Síðan sem sýnir tiltekinn efnislista (t.d. fréttir eða myndasöfn): heiti og slóð eins og þau eru í Síður og valmynd */
@@ -233,7 +237,7 @@ app.get('/', async (c) => {
     <div class="home2">
       {hero.title && (
         <section class="h2-hero">
-          {hero.image && <img src={hero.image} alt="" />}
+          {hero.image && <img src={sized(hero.image, 1280)} srcset={srcset(hero.image)} sizes="100vw" alt="" />}
           <div class="wrap h2-hero-txt">
             <div>
               <h1>{hero.title}</h1>
@@ -355,7 +359,7 @@ app.get('/', async (c) => {
         <section class="wrap h2-block">
           <div class="h2-head"><h2>{albumsPage.title}</h2><a href={albumsPage.path}>Öll myndasöfn</a></div>
           <div class="h2-photos">
-            {photos.map((p) => <a href={'/album/' + p.slug} title={p.title}><img src={p.src} alt="" loading="lazy" /></a>)}
+            {photos.map((p) => <a href={'/album/' + p.slug} title={p.title}><img src={sized(p.src, 480)} srcset={srcset(p.src, [320, 480, 640])} sizes="(max-width: 720px) 50vw, 240px" alt="" loading="lazy" /></a>)}
           </div>
         </section>
       )}
@@ -377,8 +381,8 @@ const AdBanner = ({ ad }: { ad: Ad }) => (
   <div class="ad">
     <span class="ad-label">Auglýsing</span>
     {ad.url
-      ? <a href={ad.url} target="_blank" rel="noopener sponsored"><img src={ad.image} alt={ad.title} loading="lazy" /></a>
-      : <img src={ad.image} alt={ad.title} loading="lazy" />}
+      ? <a href={ad.url} target="_blank" rel="noopener sponsored"><img src={sized(ad.image, 640)} srcset={srcset(ad.image, [320, 480, 640, 960])} sizes="(max-width: 720px) 100vw, 320px" alt={ad.title} loading="lazy" /></a>
+      : <img src={sized(ad.image, 640)} srcset={srcset(ad.image, [320, 480, 640, 960])} sizes="(max-width: 720px) 100vw, 320px" alt={ad.title} loading="lazy" />}
   </div>
 );
 
@@ -415,7 +419,7 @@ app.get('/frett/:slug', async (c) => {
           {n.author && <> · {n.author}</>}
           {n.club_name && <> · {n.club_name}</>}
         </p>
-        {n.image && <figure class="lead-img"><img src={n.image} alt="" /></figure>}
+        {n.image && <figure class="lead-img"><img data-cap="" src={sized(n.image, 1280)} srcset={srcset(n.image)} sizes="(max-width: 900px) 100vw, 900px" alt="" /></figure>}
         <Prose html={n.body} />
         {n.ev_id && <a class="news-event" href={'/vidburdur/' + n.ev_id}>
           <span class="news-event-label">{n.ev_kind === 'mot' ? 'Tengt mót' : 'Tengdur viðburður'}</span>
@@ -534,7 +538,7 @@ app.get('/vidburdur/:id{[0-9]+}', async (c) => {
           {e.reg_deadline && <div><dt>Skráningarfrestur</dt><dd>{dateLong(e.reg_deadline)}</dd></div>}
           {e.fee > 0 && <div><dt>Þátttökugjald</dt><dd>{fmtNum(e.fee)} kr.</dd></div>}
         </dl>
-        {e.image && <figure class="lead-img"><img src={e.image} alt="" /></figure>}
+        {e.image && <figure class="lead-img"><img data-cap="" src={sized(e.image, 1280)} srcset={srcset(e.image)} sizes="(max-width: 900px) 100vw, 900px" alt="" /></figure>}
         <Prose html={e.description} />
         <p class="btn-row">
           {e.url && <a class="btn" href={e.url} rel="noopener">Skráning og nánari upplýsingar</a>}
@@ -1080,7 +1084,8 @@ app.get('/album/:slug', async (c) => {
   const a = withPreview(await one<{ id: number; title: string; date: string; description: string }>(c.env.DB,
     pv ? 'SELECT * FROM albums WHERE id = ?' : `SELECT * FROM albums WHERE slug = ? AND ${ALBUM_OK('albums')}`, pv ? pv.rowId ?? -1 : c.req.param('slug')), pv);
   if (!a) return notFound(c);
-  const photos = await all<{ src: string; caption: string }>(c.env.DB, 'SELECT src, caption FROM photos WHERE album_id = ? ORDER BY sort, id', a.id);
+  // Mynd án eigin texta í albúminu fær myndatexta skráarinnar úr skráasafni
+  const photos = await all<{ src: string; caption: string }>(c.env.DB, `SELECT p.src, coalesce(nullif(p.caption, ''), m.caption, '') AS caption FROM photos p LEFT JOIN media m ON '/media/' || m.key = p.src WHERE p.album_id = ? ORDER BY p.sort, p.id`, a.id);
   return render(c, a.title, (
     <>
       <PageHead title={a.title} crumbs={[await modulePage(c.env.DB, 'albums', { title: 'Myndir', path: '/frettir/myndir' })]} lead={a.date.slice(0, 4)} kicker="Myndaalbúm" />
@@ -1089,7 +1094,7 @@ app.get('/album/:slug', async (c) => {
         <div class="gallery" data-gallery>
           {photos.map((p, i) => (
             <a href={p.src} data-index={i} data-caption={p.caption}>
-              <img src={p.src} alt={p.caption} loading="lazy" />
+              <img src={sized(p.src, 480)} srcset={srcset(p.src, [320, 480, 640])} sizes="(max-width: 720px) 50vw, 240px" alt={p.caption} loading="lazy" />
             </a>
           ))}
         </div>
@@ -1259,23 +1264,9 @@ app.get('/rss.xml', async (c) => {
 app.get('/media/*', async (c) => {
   const key = decodeURIComponent(new URL(c.req.url).pathname.slice('/media/'.length));
   if (key.startsWith('private/')) return c.text('Skrá fannst ekki', 404);
-  const obj = await c.env.MEDIA.get(key);
-  if (!obj) return c.text('Skrá fannst ekki', 404);
-  trackDownload(c, key);
-  const headers = new Headers();
-  obj.writeHttpMetadata(headers);
-  headers.set('etag', obj.httpEtag);
-  headers.set('cache-control', 'public, max-age=31536000, immutable');
-  // Skrár notenda keyra aldrei kóða á léni vefsins: engin skriftur (líka í SVG eða HTML sem kynni að vera í geymslunni)
-  headers.set('x-content-type-options', 'nosniff');
-  // Myndir (nema SVG), PDF og Office-skjöl geta ekki keyrt kóða og birtast óbreytt (Chrome sýnir ekki PDF með sandbox).
-  // Allt annað (SVG, HTML, XML …) fær CSP sem bannar skriftur og HTML/XML er sótt sem skrá í stað þess að opnast.
-  const type = (headers.get('content-type') ?? '').toLowerCase();
-  if (!/^(image\/(jpeg|png|gif|webp|avif)|application\/(pdf|msword|vnd\.))/.test(type)) {
-    headers.set('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
-    if (!type.startsWith('image/')) headers.set('content-disposition', 'attachment');
-  }
-  return new Response(obj.body, { headers });
+  // Minni útgáfur (?w=…) teljast ekki sem niðurhal
+  if (!c.req.query('w')) trackDownload(c, key);
+  return serveMedia(c.req.raw, c.env.MEDIA, c.env.IMAGES);
 });
 
 // ---------- Umsókn í Verkefnasjóð ----------

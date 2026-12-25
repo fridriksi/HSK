@@ -681,7 +681,7 @@ try {
   await admin.goto(`${BASE}/stjorn/frettir/nytt`);
   await admin.click('.upload-field [data-pick]');
   await admin.waitForSelector('.media-picker .mp-item');
-  const pickedUrl = await admin.locator('.media-picker .mp-item').first().evaluate((b) => b.querySelector('img')?.getAttribute('src'));
+  const pickedUrl = await admin.locator('.media-picker .mp-item').first().evaluate((b) => (b.querySelector('img')?.getAttribute('src') || '').replace(/\?w=\d+$/, ''));
   await admin.locator('.media-picker .mp-item').first().click();
   ok(!!pickedUrl && await admin.inputValue('.upload-field input[type=text]') === pickedUrl && !(await admin.locator('.media-picker').evaluate((d) => d.open)),
     'Hægt er að velja mynd úr myndasafninu í myndareit');

@@ -154,43 +154,9 @@
     else if (location.hash === '#' + d.id) history.replaceState(null, '', location.pathname + location.search);
   }));
 
-  const gallery = document.querySelector('[data-gallery]');
-  if (gallery) {
-    const links = [...gallery.querySelectorAll('a')];
-    let idx = 0;
-    let box = null;
-    const show = (i) => {
-      idx = (i + links.length) % links.length;
-      box.querySelector('img').src = links[idx].href;
-      box.querySelector('img').alt = links[idx].dataset.caption || '';
-      box.querySelector('p').textContent = links[idx].dataset.caption || '';
-    };
-    const close = () => { box?.remove(); box = null; links[idx]?.focus(); };
-    gallery.addEventListener('click', (e) => {
-      const a = e.target.closest('a');
-      if (!a) return;
-      e.preventDefault();
-      box = document.createElement('div');
-      box.className = 'lightbox';
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-label', 'Myndaskoðari');
-      const svg = (d) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-      box.innerHTML = `<img alt=""><p></p><button class="lb-close" aria-label="Loka">${svg('M6 6l12 12M18 6L6 18')}</button><button class="lb-prev" aria-label="Fyrri mynd">${svg('M15 6l-6 6 6 6')}</button><button class="lb-next" aria-label="Næsta mynd">${svg('M9 6l6 6-6 6')}</button>`;
-      box.querySelector('.lb-close').onclick = close;
-      box.querySelector('.lb-prev').onclick = () => show(idx - 1);
-      box.querySelector('.lb-next').onclick = () => show(idx + 1);
-      box.addEventListener('click', (ev) => { if (ev.target === box) close(); });
-      document.body.appendChild(box);
-      show(links.indexOf(a));
-      box.querySelector('.lb-close').focus();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (!box) return;
-      if (e.key === 'Escape') close();
-      if (e.key === 'ArrowLeft') show(idx - 1);
-      if (e.key === 'ArrowRight') show(idx + 1);
-    });
-  }
+  // Myndagluggi (public/js/lightbox.js): albúm, aðalmyndir og myndir í texta; stóra útgáfan (1920 px) er sótt, ekki frumskráin
+  const bigUrl = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && /^\/media\/(?!_v\/).+\.(jpe?g|png|webp|avif)$/i.test(x.pathname) && !x.search ? x.pathname + '?w=1920' : u; } catch { return u; } };
+  window.initLightbox?.({ gallery: '[data-gallery]', images: '.prose img, .lead-img img', bigUrl });
 })();
 
 // Upphæðir: þúsundapunktar settir inn um leið og skrifað er (200000 → 200.000)

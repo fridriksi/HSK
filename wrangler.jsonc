@@ -9,6 +9,8 @@
     { "binding": "DB", "database_name": "hsk", "database_id": "50f99151-05aa-48c2-ac35-03966f103845", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "hsk-media" }],
+  // Minni útgáfur mynda (?w=640) búnar til einu sinni og geymdar í R2 undir _v/ (src/media.ts)
+  "images": { "binding": "IMAGES" },
   "vars": {
     "SITE_URL": "https://hsk-vefur.fridriksi.workers.dev",
     // Lén sem fá ritstjóraaðgang sjálfkrafa

@@ -316,7 +316,7 @@
         for (const it of data.items) {
           const b = document.createElement('button');
           b.type = 'button'; b.className = 'mp-item'; b.title = it.name;
-          if (it.image) { const img = document.createElement('img'); img.src = it.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img); }
+          if (it.image) { const img = document.createElement('img'); img.src = it.thumb || it.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img); }
           else { const ext = document.createElement('span'); ext.className = 'mp-ext'; ext.textContent = (it.name.split('.').pop() || '').toUpperCase(); b.appendChild(ext); }
           const cap = document.createElement('span'); cap.className = 'mp-name'; cap.textContent = it.name; b.appendChild(cap);
           b.addEventListener('click', () => choose(it.url, it.name));

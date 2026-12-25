@@ -31,6 +31,7 @@ import { type DupeKey, type DupeReason, DUPE_REASONS, findDupes, groupDupes, isS
 import { type AthleteOverride, HIDDEN_KEYS, getOverride, mergeAthlete, mergedFrom, setDetails, setHidden, unmergeAthlete } from '../athletes';
 import { skilRoutes, registerClubSkil, dropPrivateReports } from './skil';
 import { mediaUses } from '../media-uses';
+import { deleteVariants, sized } from '../media';
 import { registerThing } from './thing';
 import { registerHreinsun } from './hreinsun';
 import { registerYfirferd, yfirferdBadge } from './yfirferd';
@@ -731,6 +732,7 @@ app.post('/skrar/eyda', async (c) => {
     if (!m || !ownsMedia(user, m)) continue;
     if ((await mediaUses(c.env.DB, key)).length) { kept.push(key); continue; }
     await c.env.MEDIA.delete(key);
+    await deleteVariants(c.env.MEDIA, key);
     await run(c.env.DB, 'DELETE FROM media WHERE id = ?', m.id);
     deleted++;
   }
@@ -748,16 +750,85 @@ app.get('/skrar/json', async (c) => {
   const q = (c.req.query('q') || '').trim();
   const pageNo = Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1);
   const PER = 48;
-  const where = ['filename LIKE ?'];
-  const params: unknown[] = [`%${q}%`];
+  // Leit nær yfir heiti og myndatexta
+  const where = ['(filename LIKE ? OR caption LIKE ?)'];
+  const params: unknown[] = [`%${q}%`, `%${q}%`];
   if (!isStaff(user)) { const [w, v] = ownMediaWhere(user); where.push(w); params.push(v); }
   if (c.req.query('tegund') === 'myndir') where.push("content_type LIKE 'image/%'");
   const rows = await all<{ key: string; filename: string; content_type: string }>(c.env.DB,
     `SELECT key, filename, content_type FROM media WHERE ${where.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, ...params, PER + 1, (pageNo - 1) * PER);
   return c.json({
-    items: rows.slice(0, PER).map((r) => ({ url: '/media/' + r.key, name: r.filename, image: r.content_type.startsWith('image/') })),
+    items: rows.slice(0, PER).map((r) => ({ url: '/media/' + r.key, thumb: sized('/media/' + r.key, 320), name: r.filename, image: r.content_type.startsWith('image/') })),
     more: rows.length > PER,
   });
+});
+
+// Breyta heiti og myndatexta skráar. Slóð skrárinnar (lykill) breytist aldrei, svo myndir í efni brotna ekki.
+const editMediaUrl = (key: string, back = '') => '/stjorn/skrar/breyta?' + new URLSearchParams({ key, ...(back ? { back } : {}) });
+
+app.get('/skrar/breyta', async (c) => {
+  const user = c.get('user')!;
+  const key = c.req.query('key') || '';
+  const back = c.req.query('back') || '';
+  const m = await one<{ id: number; key: string; filename: string; caption: string; content_type: string; size: number; created_at: string; uploaded_by: number | null; club_id: number | null }>(c.env.DB, 'SELECT * FROM media WHERE key = ?', key);
+  if (!m || !ownsMedia(user, m)) return c.text('Skrá fannst ekki', 404);
+  const isImage = m.content_type.startsWith('image/');
+  const uses = await mediaUses(c.env.DB, m.key);
+  const url = '/media/' + m.key;
+  return page(c, 'Breyta skrá', 'skrar', (
+    <>
+      <h1>Breyta skrá</h1>
+      {c.req.query('vistad') && <div class="flash ok" role="status">Breytingarnar voru vistaðar. Síður á vefnum sýna nýjan myndatexta innan nokkurra mínútna.</div>}
+      <div class="media-edit">
+        <div class="media-edit-preview">
+          {isImage ? <a href={url} target="_blank"><img src={sized(url, 960)} alt="" /></a> : <a class="file-icon" href={url} target="_blank">{m.filename.split('.').pop()?.toUpperCase()}</a>}
+          <p class="muted small">{fmtNum(Math.round(m.size / 1024))} KB · {m.content_type}</p>
+          <p class="small"><a href={url} target="_blank">Opna skrána</a></p>
+        </div>
+        <form method="post" action="/stjorn/skrar/breyta" class="form-card">
+          <input type="hidden" name="key" value={m.key} />
+          <input type="hidden" name="back" value={back} />
+          <div class="form-grid">
+            <div class="field wide">
+              <label for="m-heiti">Heiti</label>
+              <input id="m-heiti" name="filename" value={m.filename} required maxlength={200} />
+              <small class="help">Sést aðeins í vefumsjón. Slóð skrárinnar breytist ekki.</small>
+            </div>
+            {isImage && (
+              <div class="field wide">
+                <label for="m-texti">Myndatexti</label>
+                <textarea id="m-texti" name="caption" rows={3} maxlength={500}>{m.caption}</textarea>
+                <small class="help">Birtist fyrir neðan myndina á vefnum alls staðar þar sem hún er notuð, t.d. hverjir eru á myndinni eða hvaðan hún er.</small>
+              </div>
+            )}
+            <div class="field wide">
+              <span class="field-label">Slóð</span>
+              <p class="media-url"><code>{url}</code> <button type="button" class="btn small ghost" data-copy={url}>Afrita slóð</button></p>
+            </div>
+            <div class="field wide">
+              <span class="field-label">Notuð á vefnum</span>
+              {uses.length ? <ul class="kept-list">{uses.map((u) => <li>{u}</li>)}</ul> : <p class="muted">Hvergi, svo vitað sé.</p>}
+            </div>
+          </div>
+          <div class="form-actions"><button class="btn">Vista</button><a class="btn ghost cancel" href={'/stjorn/skrar' + (back ? '?' + back : '')}>Til baka í skráasafn</a></div>
+        </form>
+      </div>
+    </>
+  ));
+});
+
+app.post('/skrar/breyta', async (c) => {
+  const user = c.get('user')!;
+  const f = await c.req.formData();
+  const key = String(f.get('key') || '');
+  const back = String(f.get('back') || '');
+  const m = await one<{ id: number; filename: string; caption: string; content_type: string; uploaded_by: number | null; club_id: number | null }>(c.env.DB, 'SELECT id, filename, caption, content_type, uploaded_by, club_id FROM media WHERE key = ?', key);
+  if (!m || !ownsMedia(user, m)) return c.text('Skrá fannst ekki', 404);
+  const filename = String(f.get('filename') || '').trim().slice(0, 200) || m.filename;
+  const caption = m.content_type.startsWith('image/') ? String(f.get('caption') ?? m.caption).replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+  await run(c.env.DB, 'UPDATE media SET filename = ?, caption = ? WHERE id = ?', filename, caption, m.id);
+  await logRevision(c.env.DB, 'media', m.id, user.id, 'update', { key, filename, caption, before: { filename: m.filename, caption: m.caption } });
+  return c.redirect(editMediaUrl(key, back) + '&vistad=1');
 });
 
 app.get('/skrar', async (c) => {
@@ -767,8 +838,9 @@ app.get('/skrar', async (c) => {
   const source = c.req.query('uppruni') || '';
   const pageNo = Math.max(1, parseInt(c.req.query('s') || '1', 10) || 1);
   const PER = 120;
-  const where = ['filename LIKE ?'];
-  const params: unknown[] = [`%${q}%`];
+  // Leit nær yfir heiti og myndatexta
+  const where = ['(filename LIKE ? OR caption LIKE ?)'];
+  const params: unknown[] = [`%${q}%`, `%${q}%`];
   if (!isStaff(user)) { const [w, v] = ownMediaWhere(user); where.push(w); params.push(v); }
   if (kind === 'myndir') where.push("content_type LIKE 'image/%'");
   if (kind === 'skjol') where.push("content_type NOT LIKE 'image/%'");
@@ -777,8 +849,8 @@ app.get('/skrar', async (c) => {
   if (source === 'nyjar') where.push("key NOT LIKE 'old/%'");
   const w = where.join(' AND ');
   const total = (await one<{ n: number }>(c.env.DB, `SELECT count(*) AS n FROM media WHERE ${w}`, ...params))?.n ?? 0;
-  const rows = await all<{ key: string; filename: string; content_type: string; size: number; created_at: string }>(c.env.DB,
-    `SELECT key, filename, content_type, size, created_at FROM media WHERE ${w} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, ...params, PER, (pageNo - 1) * PER);
+  const rows = await all<{ key: string; filename: string; caption: string; content_type: string; size: number; created_at: string }>(c.env.DB,
+    `SELECT key, filename, caption, content_type, size, created_at FROM media WHERE ${w} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, ...params, PER, (pageNo - 1) * PER);
   const qs = (extra: Record<string, string>) => '?' + new URLSearchParams(Object.entries({ q, tegund: kind, uppruni: source, ...extra }).filter(([, v]) => v));
   const pages = Math.max(1, Math.ceil(total / PER));
   // Niðurstaða eyðingar: fjöldi eyddra og skrár sem voru ekki eyddar af því þær eru í notkun
@@ -809,7 +881,7 @@ app.get('/skrar', async (c) => {
         <progress hidden max="100" value="0"></progress>
       </div>
       <form method="get" class="toolbar filter-bar">
-        <div class="fb-field"><label for="sk-q">Leit</label><input id="sk-q" name="q" type="search" value={q} placeholder="Leita að skráarheiti" /></div>
+        <div class="fb-field"><label for="sk-q">Leit</label><input id="sk-q" name="q" type="search" value={q} placeholder="Leita að heiti eða myndatexta" /></div>
         <div class="fb-field"><label for="sk-t">Tegund</label><select id="sk-t" name="tegund" data-autosubmit>
           <option value="">Allar tegundir</option><option value="myndir" selected={kind === 'myndir'}>Myndir</option><option value="skjol" selected={kind === 'skjol'}>Skjöl</option>
         </select></div>
@@ -830,9 +902,10 @@ app.get('/skrar', async (c) => {
           {rows.map((m) => (
             <figure>
               <label class="media-check" title="Velja"><input type="checkbox" name="keys" value={m.key} aria-label={`Velja ${m.filename}`} /></label>
-              {m.content_type.startsWith('image/') ? <a href={'/media/' + m.key} target="_blank"><img src={'/media/' + m.key} alt="" loading="lazy" /></a> : <a class="file-icon" href={'/media/' + m.key} target="_blank">{m.filename.split('.').pop()?.toUpperCase()}</a>}
+              {m.content_type.startsWith('image/') ? <a href={editMediaUrl(m.key, backQs)}><img src={sized('/media/' + m.key, 320)} alt="" loading="lazy" /></a> : <a class="file-icon" href={editMediaUrl(m.key, backQs)}>{m.filename.split('.').pop()?.toUpperCase()}</a>}
               <figcaption>
-                <span title={m.filename}>{m.filename}</span>
+                <a class="media-name" href={editMediaUrl(m.key, backQs)} title={m.filename}>{m.filename}</a>
+                {m.caption && <small class="media-caption">{m.caption}</small>}
                 <div class="media-actions">
                   <button type="button" class="btn small ghost" data-copy={'/media/' + m.key}>Afrita slóð</button>
                   <button class="btn small ghost danger" name="key" value={m.key} data-name={m.filename}>Eyða</button>

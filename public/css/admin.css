@@ -194,6 +194,17 @@ html.side-compact .side-mini .i-open { display: block; }
 .file-icon { aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--tint); color: var(--blue); font: 800 1.2rem var(--display); }
 .media-grid figcaption { padding: 8px; display: grid; gap: 8px; font-size: var(--fs-xs); }
 .media-grid figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-grid figcaption .media-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); text-decoration: none; font-weight: 600; }
+.media-grid figcaption .media-name:hover { color: var(--blue); text-decoration: underline; }
+.media-grid figcaption .media-caption { color: var(--muted); font-size: var(--fs-xs); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Breyta skrá: forskoðun til vinstri, reitir til hægri */
+.media-edit { display: grid; grid-template-columns: minmax(200px, 360px) 1fr; gap: 24px; align-items: start; }
+.media-edit-preview img { width: 100%; border-radius: 6px; border: 1px solid var(--line); background: var(--tint); }
+.media-edit-preview .file-icon { border-radius: 6px; }
+.media-edit-preview p { margin: 8px 0 0; }
+.media-url { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+.media-url code { word-break: break-all; font-size: var(--fs-small); }
+@media (max-width: 720px) { .media-edit { grid-template-columns: 1fr; } }
 
 .rev-preview { max-width: 520px; font-size: var(--fs-small); color: var(--muted); padding-top: 8px; }
 

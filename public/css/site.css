@@ -1,6 +1,8 @@
 /* Vefur HSK: hvítur grunnur, litir úr merki HSK */
 :root {
   --fs-body: 1rem; --fs-label: .92rem; --fs-small: .85rem; --fs-xs: .78rem;
+  /* Myndagluggi og myndatexti (public/js/lightbox.js, src/media.ts) */
+  --lb-backdrop: rgba(5, 12, 40, .94);
   --field: #cdd5e4; --line-strong: #c9d2e6; --row: #fafbfe; --row-hover: #f4f7fd;
   --blue-tint: #e8eefc; --blue-line: #aebde8;
   --ok-bg: #e6f5ec; --ok-line: #b7e1c7;
@@ -319,14 +321,31 @@ a .icon:last-child:not(:first-child) { margin-inline: .3em 0; }
 .gallery a { aspect-ratio: 1; overflow: hidden; background: var(--tint); border-radius: 2px; }
 .gallery img { width: 100%; height: 100%; object-fit: cover; transition: opacity .2s; }
 .gallery a:hover img { opacity: .85; }
-.lightbox { position: fixed; inset: 0; background: rgba(5, 12, 40, .94); z-index: 100; display: grid; grid-template-rows: 1fr auto; place-items: center; padding: 20px; }
-.lightbox img { max-width: 100%; max-height: 84vh; object-fit: contain; }
-.lightbox p { color: #fff; margin: 12px 0 0; text-align: center; }
-.lightbox button { position: absolute; background: #fff; color: var(--blue); border: 0; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+/* Myndagluggi (public/js/lightbox.js): snerting, klípa, tvísmellur og skrunlás sem virkar á iPhone */
+.lightbox { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: 1fr auto; place-items: center; padding: 20px;
+  background: var(--lb-backdrop); overscroll-behavior: contain; touch-action: none; overflow: hidden; }
+.lightbox img { max-width: 100%; max-height: 84vh; object-fit: contain; background: var(--white);
+  transform: var(--lb-t, none); transform-origin: center; will-change: transform; user-select: none; -webkit-user-drag: none; }
+.lightbox img.lb-anim { transition: transform .16s ease-out; }
+.lightbox p { color: var(--white); margin: 12px 0 0; text-align: center; font-size: var(--fs-body); }
+.lightbox button { position: absolute; width: 48px; height: 48px; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+  background: var(--white); color: var(--blue); }
 .lightbox button .icon { margin: 0; width: 24px; height: 24px; }
+.lightbox button:focus-visible { outline: 3px solid var(--brand-yellow); outline-offset: 2px; }
 .lightbox .lb-close { top: 16px; right: 16px; }
 .lightbox .lb-prev { left: 16px; top: 50%; }
 .lightbox .lb-next { right: 16px; top: 50%; }
+.lightbox .lb-count { position: absolute; top: 28px; left: 24px; color: var(--on-dark); font-size: var(--fs-small); }
+.zoomable, img.zoomable { cursor: zoom-in; }
+img.zoomable:focus-visible, a.zoomable:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+/* Skrunlás: síðan er fest á sínum stað meðan glugginn er opinn */
+html.lb-open, body.lb-open { overflow: hidden; }
+body.lb-open { position: fixed; inset-inline: 0; top: var(--lb-top, 0); }
+/* Myndatexti undir mynd (withCaptions í src/media.ts) */
+.img-cap { display: inline-block; max-width: 100%; vertical-align: top; }
+.img-cap > img, .img-cap > a > img { display: block; }
+.img-cap-text { display: block; margin-top: 8px; font-size: var(--fs-small); line-height: 1.45; color: var(--muted); }
+.lead-img .img-cap { display: block; }
 
 .search-hits { list-style: none; padding: 0; margin: 0; max-width: 45rem; }
 .search-hits li { padding: 16px 0; border-bottom: 1px solid var(--line); }

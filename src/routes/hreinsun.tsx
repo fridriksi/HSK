@@ -5,6 +5,7 @@ import type { Child } from 'hono/jsx';
 import { raw } from 'hono/html';
 import { type AppEnv, all, one, run, fmtNum } from '../lib';
 import { contentTypes } from '../content-types';
+import { deleteVariants } from '../media';
 import { dropPrivateReports } from './skil';
 
 type PageFn = (c: Context<AppEnv>, title: string, active: string, body: Child, opts?: { error?: string; status?: number }) => Promise<Response>;
@@ -243,6 +244,7 @@ export function registerHreinsun(app: Hono<AppEnv>, _page: PageFn, mediaUses: (d
       const inReport = await one<{ n: number }>(db, 'SELECT count(*) AS n FROM club_reports WHERE accounts_file = ?', '/media/' + m.key);
       if ((await mediaUses(db, m.key)).length || (inReport?.n ?? 0) > 0) { kept++; continue; }
       await c.env.MEDIA.delete(m.key);
+      await deleteVariants(c.env.MEDIA, m.key);
       await run(db, 'DELETE FROM media WHERE id = ?', id); add('skrám');
     }
     const parts = Object.entries(count).filter(([, n]) => n > 0).map(([k, n]) => `${fmtNum(n)} ${k}`);
