@@ -1,5 +1,5 @@
 // Master: viðbætur og hlutar vefumsjónar sem eigandinn (netföng í SAMSKIPTI_EMAILS) kveikir og slekkur á fyrir alla
-// (sbr. master-síðuna í Hamar Sport). Hluti sem er slökkt á sést ekki í valmyndinni og slóðir hans svara „ekki virkt“.
+// Hluti sem er slökkt á sést ekki í valmyndinni og slóðir hans svara „ekki virkt“.
 // Eigandinn sér allt nema hann skoði vefumsjónina með „Sýn“; þá sér hann það sama og aðrir.
 import type { Context } from 'hono';
 import type { AppEnv, Env, User } from './lib';
