@@ -1,0 +1,76 @@
+/* Sameiginlegar töflur fyrir aðalvef og vefumsjón.
+   Allar gagnatöflur nota .tbl. public/js/tables.js bætir við:
+   - .tbl-scroll utan um töflu svo breið tafla flettist til hliðar á meðalstórum skjá,
+   - data-label á hvern reit (úr fyrirsögn dálksins) og .t-cards svo raðirnar verði spjöld í síma,
+   - röðun með smelli á fyrirsögn (.t-sort) þar sem taflan raðar ekki sjálf. */
+
+.tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: .4em 0 1.4em; }
+.tbl-scroll > .tbl { margin: 0; }
+.tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.tbl th, .tbl td { padding: 12px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.tbl thead th { border-top: 0; background: var(--tint); font: 600 .85rem var(--body); color: var(--muted); white-space: nowrap; }
+.tbl thead th:first-child { border-top-left-radius: 5px; }
+.tbl thead th:last-child { border-top-right-radius: 5px; }
+.tbl tbody th { font-weight: 600; }
+.tbl tbody tr:nth-child(even) > * { background: var(--row); }
+.tbl tbody tr:hover > * { background: var(--row-hover); }
+.tbl .num, .tbl th.num { text-align: right; white-space: nowrap; }
+.tbl td small { display: block; color: var(--muted); font-size: .85rem; }
+.tbl a { color: var(--blue); text-decoration: none; }
+.tbl a:hover, .tbl a:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+.tbl tbody tr > :first-child > a:first-child, .tbl .t-title > .t-val > a:first-child { font-weight: 600; }
+.tbl tr.inactive td { opacity: .5; }
+
+/* Röðun: sami takki og sömu örvar alls staðar */
+.tbl .t-sort {
+  display: inline-flex; align-items: baseline; gap: .3em;
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: inherit; text-align: left; white-space: nowrap; text-decoration: none;
+}
+.tbl .t-sort:hover { color: var(--ink); text-decoration: none; }
+.tbl .t-sort::after { content: '\2195\FE0E'; color: var(--muted); opacity: .7; font-family: var(--body); }
+.tbl th[aria-sort] .t-sort { color: var(--ink); }
+.tbl th[aria-sort='ascending'] .t-sort::after { content: '\2191\FE0E'; color: var(--blue); opacity: 1; }
+.tbl th[aria-sort='descending'] .t-sort::after { content: '\2193\FE0E'; color: var(--blue); opacity: 1; }
+.tbl .t-sort:disabled { cursor: default; }
+.tbl .t-sort:disabled::after { visibility: hidden; }
+
+/* Sími: hver röð verður spjald, fyrsti reitur er fyrirsögn spjaldsins */
+@media (max-width: 720px) {
+  .tbl-scroll:has(> .t-cards), .table-scroll:has(> .t-cards), .record-table-scroll:has(> .t-cards) { overflow: visible; border: 0; border-radius: 0; }
+  .tbl.t-cards, .t-cards tbody { display: block; border: 0; border-radius: 0; background: none; }
+  .t-cards thead { display: none; }
+  .t-cards.t-sortable thead { display: block; }
+  .t-cards thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px; }
+  .t-cards thead tr::before { content: 'Raða eftir'; flex-basis: 100%; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+  .tbl.t-cards thead tr th { display: none; width: auto; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+  .tbl.t-cards thead tr th:has(.t-sort) { display: block; }
+  .t-cards thead .t-sort { padding: 4px 12px; min-height: 32px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 600 var(--fs-small) var(--body); color: var(--ink); }
+  .t-cards thead th[aria-sort] .t-sort { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .t-cards thead th[aria-sort] .t-sort::after { color: #fff; }
+  .t-cards tbody tr { display: block; padding: 12px 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .t-cards tbody tr[hidden] { display: none; }
+  .t-cards tbody tr > *, .t-cards tbody tr:nth-child(even) > *, .t-cards tbody tr:hover > * {
+    display: flex; gap: 12px; min-width: 0; width: auto; padding: 4px 0; border: 0; background: none;
+    text-align: left; white-space: normal; overflow-wrap: anywhere;
+  }
+  .t-cards tbody tr > [data-label]::before { content: attr(data-label); flex: 0 0 38%; color: var(--muted); font-size: .85rem; font-weight: 600; padding-top: .1em; }
+  .t-cards tbody tr > [data-label='']::before { display: none; }
+  .t-cards tbody tr > * > .t-val { flex: 1; min-width: 0; }
+  .t-cards tbody tr > .t-title { display: block; padding: 0 0 8px; font-size: var(--fs-body); font-weight: 600; }
+  .t-cards tbody tr > .t-title::before { display: none; }
+  .t-cards tbody tr > :only-child { padding: 0; font-weight: 400; }
+  .t-cards tbody tr > :empty, .t-cards tbody tr > .empty { display: none; }
+  .t-cards .row-actions { justify-content: flex-start; padding-top: 8px; }
+  .t-cards .row-actions > * { margin: 0 8px 0 0; }
+}

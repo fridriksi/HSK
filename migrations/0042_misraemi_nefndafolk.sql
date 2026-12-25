@@ -1,0 +1,5 @@
+-- Misræmi sem kom í ljós þegar stjórnir og nefndir voru lesnar í einstaklingaskrána. Gögnum ekki breytt fyrr en HSK staðfestir.
+INSERT INTO misraemi (section, title, body, status, sort, updated_by) VALUES
+ ('Aðildarfélög', 'Íþróttafélagið Suðri vantar í aðildarfélög', 'Í nefndaskipan HSK (t.d. Íþróttanefnd fatlaðra) er fólk skráð frá „Íþr.f. Suðra“, en Íþróttafélagið Suðri er ekki á lista aðildarfélaga á vefnum. Er Suðri aðildarfélag sem á að bæta við, eða á að tengja fólkið við annað félag?', 'opid', 210, 'Einstaklingaskrá'),
+ ('Stjórn, nefndir og ráð', 'Blaknefnd: föðurnafn skráð tvisvar', 'Formaður Blaknefndar er skráður „Haraldur Örn Björnsson Björnsson“. Í nefndaskipan 2025 heitir hann Haraldur Örn Björnsson. Á að laga nafnið?', 'opid', 211, 'Einstaklingaskrá'),
+ ('Stjórn, nefndir og ráð', 'Knattspyrnunefnd: heiti nefndar stafsett „Knatttspyrnunefnd“', 'Heiti nefndarinnar er skráð „Knatttspyrnunefnd“ (þrjú t) á vefnum. Á að laga það í „Knattspyrnunefnd“?', 'opid', 212, 'Einstaklingaskrá');

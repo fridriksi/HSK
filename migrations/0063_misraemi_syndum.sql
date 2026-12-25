@@ -1,0 +1,3 @@
+-- Frétt af gamla vefnum: talan á myndinni og í textanum stangast á. Engu breytt fyrr en HSK staðfestir.
+INSERT INTO misraemi (section, title, body, status, sort, updated_by) VALUES
+ ('Fréttir', 'Syndum: 8.035 km á mynd en 8.068 km í texta', 'Í fréttinni „Minni þátttaka í verkefninu Syndum þetta árið“ (/frett/minni-thatttaka-i-verkefninu-syndum-thetta-arid), sem kom af gamla vefnum, stendur á mynd ÍSÍ „8.035 KM SYNTIR“ en í textanum segir að syntir hafi verið 8.068 km. Líklega er textinn nýrri tala og myndin tekin fyrr. Hvor talan er rétt? Á að laga textann, setja inn nýja mynd eða láta fréttina standa óbreytta?', 'opid', 600, 'Fréttir');

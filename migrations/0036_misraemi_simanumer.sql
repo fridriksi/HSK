@@ -1,0 +1,4 @@
+-- Símanúmer með of mörgum tölustöfum (8 í stað 7). Gögnum ekki breytt fyrr en HSK staðfestir rétt númer.
+INSERT INTO misraemi (section, title, body, status, sort, updated_by) VALUES
+ ('Aðildarfélög', 'Golfklúbbur Ásatúns: símanúmer með 8 tölustöfum', 'Símanúmer félagsins og formanns (Sigurjón Harðarson) er skráð „567 2590 / 893 09890“. Seinna númerið hefur 8 tölustafi en íslensk símanúmer eru 7. Það kom svona af gamla vefnum. Hvert er rétta númerið?', 'opid', 200, 'Yfirferð símanúmera'),
+ ('Stjórn, nefndir og ráð', 'Varastjórn HSK: símanúmer með 8 tölustöfum', 'Símanúmer Lárusar Inga Friðfinns Bjarnasonar (varastjórn HSK 2026, Íþr.f. Hamri) er skráð „483 4940 / 660 16168“. Seinna númerið hefur 8 tölustafi en íslensk símanúmer eru 7. Hvert er rétta númerið?', 'opid', 201, 'Yfirferð símanúmera');
