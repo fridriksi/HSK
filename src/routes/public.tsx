@@ -1191,12 +1191,15 @@ app.get('/leit', async (c) => {
 
 // ---------- robots.txt ----------
 // Prufuvefurinn (*.workers.dev) er lokaður leitarvélum svo hann skráist ekki sem afrit af hsk.is.
+// Forskoðunarvélmenni samfélagsmiðla (Facebook, Messenger, X, LinkedIn, Slack …) mega sækja síður svo deilimynd
+// og lýsing birtist; Facebook virðir robots.txt og svarar annars „Bad Response Code“ í Sharing Debugger.
+const PREVIEW_BOTS = ['facebookexternalhit', 'Facebot', 'Twitterbot', 'LinkedInBot', 'Slackbot', 'Discordbot', 'WhatsApp', 'TelegramBot'];
 
 app.get('/robots.txt', (c) => {
   const host = new URL(c.req.url).hostname;
   const test = host.endsWith('.workers.dev') || host === 'localhost' || host === '127.0.0.1';
   const body = test
-    ? 'User-agent: *\nDisallow: /\n'
+    ? PREVIEW_BOTS.map((b) => `User-agent: ${b}\nAllow: /\nDisallow: /stjorn/\n`).join('\n') + '\nUser-agent: *\nDisallow: /\n'
     : `User-agent: *\nDisallow: /stjorn/\n\nSitemap: ${c.env.SITE_URL}/sitemap.xml\n`;
   return c.body(body, 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' });
 });
