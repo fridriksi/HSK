@@ -482,7 +482,9 @@ body.lb-open { position: fixed; inset-inline: 0; top: var(--lb-top, 0); }
 .h2-photos a { aspect-ratio: 1; overflow: hidden; border-radius: var(--radius); background: var(--tint); }
 .h2-photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .15s; }
 .h2-photos a:hover img { opacity: .85; }
-.h2-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+/* Flýtileiðir: þrjár í röð; færri en þrjár (eða afgangur í neðri röð) eru miðjusettar */
+.h2-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }
+.h2-tiles > a { flex: 0 1 calc((100% - 40px) / 3); min-width: 0; }
 .h2-tiles a { display: flex; flex-direction: column; gap: 4px; padding: 20px 20px; border: 1px solid var(--line); border-top: 3px solid var(--blue); border-radius: var(--radius); text-decoration: none; color: var(--ink); background: #fff; transition: background .15s, border-color .15s; }
 .h2-tiles strong { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 700 1.15rem var(--display); color: var(--blue); }
 .h2-tiles strong .icon { width: 20px; height: 20px; flex: none; transition: transform .15s; }
@@ -495,7 +497,8 @@ body.lb-open { position: fixed; inset-inline: 0; top: var(--lb-top, 0); }
 @media (max-width: 720px) {
   .h2-dates { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
   .h2-dates li { flex: 0 0 62%; scroll-snap-align: start; }
-  .h2-two, .h2-tiles { grid-template-columns: 1fr; }
+  .h2-two { grid-template-columns: 1fr; }
+  .h2-tiles > a { flex-basis: 100%; }
   .h2-two { gap: 32px; }
   .h2-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .h2-block { padding-top: 32px; }
