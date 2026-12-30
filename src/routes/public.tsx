@@ -247,12 +247,6 @@ app.get('/', async (c) => {
           </div>
         </section>
       )}
-      {/* Flýtileiðir undir stóru myndinni, aðeins sýndar í síma */}
-      <nav class="wrap h2-quick" aria-label="Flýtileiðir">
-        <a href={eventsPage.path}><Icon name="calendar" />{eventsPage.title}</a>
-        <a href={resultsPage.path}><Icon name="trophy" />{resultsPage.title}</a>
-        <a href="#finndu-felag"><Icon name="users" />Finndu félag</a>
-      </nav>
 
       <div class="home2-body">
       {ad('forsida-hlid') && <aside class="ad-side" aria-label="Auglýsing"><div class="ad-side-in"><AdBanner ad={ad('forsida-hlid')!} /></div></aside>}
