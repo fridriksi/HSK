@@ -6,3 +6,5 @@ ADMIN_EMAILS=stjornandi@hsk.is
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=
 # IMPORT_TOKEN=  (aðeins meðan efni er flutt inn)
+# Eigandi: sér Master-síðuna (kveikir og slekkur á hlutum) og Samskipti
+SAMSKIPTI_EMAILS=stjornandi@hsk.is

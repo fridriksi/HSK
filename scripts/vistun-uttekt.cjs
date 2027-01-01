@@ -43,7 +43,7 @@ const env = (s) => String(s).replace(/\{(\w+)\}/g, (_, k) => process.env[k] ?? '
       const SAVE = new RegExp(saveSrc, 'i');
       const t = (el) => (el.tagName === 'INPUT' ? el.value : el.textContent).trim().replace(/\s+/g, ' ');
       const forms = [...document.querySelectorAll('form')].map((f, i) => ({ i, post: (f.getAttribute('method') || '').toLowerCase() === 'post',
-        save: [...f.querySelectorAll('button, input[type=submit]')].filter((x) => (x.type || 'submit') === 'submit').map(t).find((x) => SAVE.test(x)) || null,
+        save: [...f.querySelectorAll('button, input[type=submit]')].filter((x) => (x.type || 'submit') === 'submit' && x.getClientRects().length).map(t).find((x) => SAVE.test(x)) || null, // faldir hnappar (lokaðar línur) ekki prófaðir
         autosubmit: !!f.querySelector('[data-autosubmit]'), autosave: f.matches('[data-autosave]') }));
       return { forms, dirtyOnLoad: document.querySelectorAll('.save-status[data-state=dirty]').length, links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')) };
     }, SAVE.source);
@@ -63,7 +63,7 @@ const env = (s) => String(s).replace(/\{(\w+)\}/g, (_, k) => process.env[k] ?? '
       const r = await p.evaluate(([ok, err]) => ({ ok: [...document.querySelectorAll(ok)].map((e) => e.textContent.trim()).filter(Boolean)[0] || null,
         err: [...document.querySelectorAll(err)].map((e) => e.textContent.trim()).filter(Boolean)[0] || null,
         status: document.querySelector('.save-status')?.dataset.state || null }), [cfg.ok || '.flash.ok, .form-ok, [role=status]', cfg.err || '.flash.err, .form-error, [role=alert]']);
-      const invalid = !r.ok && !r.err && p.url() === before ? await p.evaluate(() => !!document.querySelector(':invalid')) : false;
+      const invalid = !r.ok && !r.err && p.url() === before ? await p.evaluate((i) => !!document.querySelectorAll('form')[i]?.querySelector(':invalid'), f.i) : false;
       saves.push({ url: pg.url, button: f.save, clicked, moved: p.url() !== before, invalid, ...r });
     }
   }
