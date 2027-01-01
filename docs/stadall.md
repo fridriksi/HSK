@@ -316,6 +316,19 @@ Undantekningar: prentsíður (mætingarlisti, rásaskrár), töflur í tölvupó
 | Tákn | `<Icon name="…" />` (`src/views/icons.tsx`) | aldrei emoji í viðmóti |
 | Leiðbeining í vefumsjón | `details.help-item` í `src/routes/hjalp.tsx` (`/stjorn/hjalp`) | ný aðgerð í vefumsjón fær grein í Hjálp og leiðbeiningar: heiti hnappa nákvæmlega eins og í viðmótinu (`<B>`), skref í `ol`, `who`/`area` svo réttir notendur sjái hana og leitarorð í `keywords` |
 
+## Vistun
+
+Notandinn veit alltaf hvort það sem hann gerði er vistað. Útfært í `public/js/vistun.js` (hlaðið á öllum síðum, `data-vistun="admin"` í vefumsjón og `"public"` á vef) og stílum neðst í `admin.css` og `site.css`. Engin síða smíðar eigin „óvistað“-viðvörun eða stöðutexta.
+
+- **Vista-hnappur** er sjálfgefinn (allt efni og allar stillingar). **Sjálfvirk vistun** aðeins í löngum skjölum (póstritill í Samskiptum), við röðun (draga línur) og þegar eitt val í lista er aðgerð (`data-autosubmit`, sent með `requestSubmit()`). Aldrei bæði á sama formi.
+- **Staða vistunar** er alltaf `.save-status` með `data-state`: `dirty` „Óvistaðar breytingar“ (appelsínugulur punktur), `saving` „Vistar…“ (blikkandi punktur), `saved` „Vistað kl. 14:32“ (grænt, `<Icon name="check" />`), `error` „Ekki tókst að vista“ og hvað gerist næst (rautt). Tíminn er klukka vafrans.
+- **Form með Vista-hnappi:** staðan bætist sjálfkrafa aftast í `.form-actions`. Við breytingu fær hnappurinn hring (`.is-dirty`); meðan vistað er stendur „Vistar…“ á honum og ekki er hægt að senda tvisvar. Eftir vistun blikkar borðinn efst (`.flash.ok.pop`) og „Vistað.“ verður „Vistað kl. 14:32.“ Löng form (`.edit-form` eða 6+ reitir). Hnappar sem byrja á „Vista“, „Uppfæra“ eða „Birta“ teljast Vista-hnappar fá vistunarröð sem fylgir neðst á skjánum (`.save-bar`).
+- **Farið af síðu** með óvistaðar breytingar: vafrinn varar við, á öllum formum með Vista-hnappi. Ekki þegar smellt er á aðra hnappa formsins eða á forskoðun (`data-preview`).
+- **Þjónninn** vísar aftur á síðuna eftir vistun (`?m=…`) og skilaboðin segja hvað gerðist þegar það er ekki augljóst.
+- **Sjálfvirk vistun** kallar á `Vistun.status(el, state, texti?)`. Formið fær `data-autosave` (eða `data-no-save-status` ef það hefur eigið kerfi, t.d. skráning árangurs í mótakerfi). Aðgerð sem endurhleður síðuna skilur eftir skilaboð með `Vistun.noteAfterReload('5 myndir vistaðar í albúminu kl. 14:32.')`.
+- **Form á vef** (umsóknir, skráningar, póstlisti): hnappurinn segir hvað gerist („Senda umsókn“, „Skrá mig“). Meðan sent er stendur „Sendir…“. Vafrinn varar við ef farið er frá útfylltu formi. Staðfesting (`.form-ok` með `<Icon name="check" />`) og villa (`.form-error`) eru færðar í sjónlínu og fá fókus.
+- **Úttekt:** `node scripts/vistun-uttekt.cjs scripts/vistun-uttekt.json` á staðbundnum vef smellir á hvern Vista-hnapp án breytinga og fellur ef engin staðfesting birtist, ef „Óvistaðar breytingar“ sést án breytingar eða ef JavaScript-villa kemur upp.
+
 ## Sími
 
 Allar síður eiga að virka við 390 px breidd (iPhone) án lárétts skruns.

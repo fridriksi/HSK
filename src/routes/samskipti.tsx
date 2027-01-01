@@ -438,7 +438,7 @@ export function samskiptiRoutes(page: PageFn) {
         {!disabled && <a href={`#${step}`} data-goto={step} class="small">Breyta</a>}</li>
     );
     return page(c, k.internal_name || k.subject || 'Ný útsending', 'samskipti', (
-      <form method="post" action={`/stjorn/samskipti/${k.id}/vista`} class="camp-editor" data-campaign={String(k.id)}
+      <form method="post" action={`/stjorn/samskipti/${k.id}/vista`} class="camp-editor" data-autosave data-campaign={String(k.id)}
         data-start-step={disabled ? 'senda' : 'honnun'}>
         <p class="crumbs"><a href="/stjorn/samskipti">Samskipti</a> / {k.internal_name || k.subject || 'Ný útsending'}</p>
         {msg && <div class="flash ok" role="status">{msg}</div>}

@@ -1,5 +1,6 @@
 /* Vefur HSK: hvítur grunnur, litir úr merki HSK */
 :root {
+  --shadow-bar: 0 -8px 20px rgba(0, 27, 110, .12);
   --fs-body: 1rem; --fs-label: .92rem; --fs-small: .85rem; --fs-xs: .78rem;
   /* Myndagluggi og myndatexti (public/js/lightbox.js, src/media.ts) */
   --lb-backdrop: rgba(5, 12, 40, .94);
@@ -960,3 +961,33 @@ dd.contact-lines { margin-top: 2px; }
 .kind-tag.sp-fimleikar { background: var(--sp-fimleikar); color: var(--sp-fimleikar-ink); }
 .kind-tag.sp-starfsithrottir { background: var(--sp-starfsithrottir); color: var(--sp-starfsithrottir-ink); }
 .kind-tag.sp-ithrottir-fatladra { background: var(--sp-ithrottir-fatladra); color: var(--sp-ithrottir-fatladra-ink); }
+
+/* ---------- Vistun (docs/stadall.md › Vistun, public/js/vistun.js) ---------- */
+/* Staðfesting efst eða á formi: grænt tákn og stutt blikk, svo það sést líka þegar vistað er aftur */
+.flash .icon, .form-ok .icon { color: currentColor; margin-right: 8px; }
+.flash.pop, .form-ok.pop { animation: vistun-pop .9s ease-out; }
+.flash:focus, .form-ok:focus, .form-error:focus { outline: none; }
+@keyframes vistun-pop {
+  0% { box-shadow: 0 0 0 0 var(--ok-line); transform: scale(.985); }
+  35% { box-shadow: 0 0 0 8px var(--ok-line); transform: scale(1); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+/* Staða vistunar: eitt merki alls staðar. data-state: idle, dirty, saving, saved, error */
+.save-status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--fs-small); color: var(--muted); }
+.save-status:empty { display: none; }
+.save-status::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.save-status[data-state="idle"]::before, .save-status[data-state="saved"]::before { display: none; }
+.save-status[data-state="dirty"] { color: var(--warn); }
+.save-status[data-state="saving"]::before { animation: vistun-pulse 1s ease-in-out infinite; }
+.save-status[data-state="saved"] { color: var(--ok); }
+.save-status[data-state="error"] { color: var(--danger); }
+.save-status .icon { color: currentColor; margin: 0; }
+@keyframes vistun-pulse { 50% { opacity: .25; } }
+/* Vistunarröð: í löngum formum fylgir hún neðst á skjánum */
+.form-actions .save-status { margin-left: auto; align-self: center; }
+.form-actions.save-bar { position: sticky; bottom: 0; z-index: 4; background: var(--white); padding-bottom: 12px; padding-right: 8px; }
+.form-actions.save-bar.stuck { box-shadow: var(--shadow-bar); }
+.btn[aria-busy="true"] { opacity: .75; cursor: progress; }
+.btn.is-dirty { box-shadow: 0 0 0 3px var(--blue-tint); }
+@media (max-width: 720px) { .form-actions .save-status { margin-left: 0; flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .flash.pop, .form-ok.pop, .save-status[data-state="saving"]::before { animation: none; } }

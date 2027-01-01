@@ -569,6 +569,11 @@
         bar.value += 1;
       }
       if (errors.length) alert('Sumar skrár fóru ekki upp:\n' + errors.join('\n'));
+      const ok = files.length - errors.length;
+      const one = ok % 10 === 1 && ok % 100 !== 11;
+      if (ok) window.Vistun?.noteAfterReload(albumId
+        ? `${ok} ${one ? 'mynd vistuð' : 'myndir vistaðar'} í albúminu kl. ${window.Vistun.hhmm()}.`
+        : `${ok} ${one ? 'skrá vistuð' : 'skrár vistaðar'} í skráasafninu kl. ${window.Vistun.hhmm()}.`);
       location.reload();
     }
     input.addEventListener('change', () => handle(input.files));
@@ -627,14 +632,14 @@
       saving = fetch(`/stjorn/samskipti/${id}/vista`, { method: 'POST', body: new FormData(camp), credentials: 'same-origin' })
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
-          if (!d) return;
-          savedEl.textContent = `Vistað kl. ${d.saved}`;
+          if (!d) { window.Vistun?.status(savedEl, 'error', 'Ekki tókst að vista. Reyni aftur við næstu breytingu.'); return; }
+          window.Vistun?.status(savedEl, 'saved', `Vistað kl. ${d.saved}`);
           countEl.textContent = d.empty ? 'Enginn hópur valinn' : `${fmt(d.total)} í hópi · ${fmt(d.sendable)} hægt að senda á`;
-        }).catch(() => {});
+        }).catch(() => window.Vistun?.status(savedEl, 'error', 'Ekki tókst að vista. Reyni aftur við næstu breytingu.'));
       return saving;
     };
     window.hskCampSave = save;
-    const schedule = () => { clearTimeout(timer); savedEl.textContent = 'Óvistaðar breytingar…'; timer = setTimeout(save, 1200); };
+    const schedule = () => { clearTimeout(timer); window.Vistun?.status(savedEl, 'dirty'); timer = setTimeout(() => { window.Vistun?.status(savedEl, 'saving'); save(); }, 1200); };
     camp.addEventListener('input', (e) => { if (!e.target.closest('.aud-search')) schedule(); });
     camp.addEventListener('change', (e) => { if (!e.target.closest('.aud-search') && e.target.name !== 'source') schedule(); });
     window.tinymce?.on?.('AddEditor', ({ editor }) => editor.on('input change', schedule));
@@ -735,12 +740,12 @@
     let dragged = null;
     const save = async () => {
       const ids = [...body.querySelectorAll('tr[data-id]')].map((tr) => tr.dataset.id);
-      if (status) status.textContent = 'Vista röð…';
+      window.Vistun?.status(status, 'saving');
       try {
         const r = await fetch(body.dataset.sortable, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) });
         if (!r.ok) throw new Error();
-        if (status) status.textContent = 'Röð vistuð.';
-      } catch { if (status) status.textContent = 'Ekki tókst að vista röðina. Endurhlaðið síðuna og reynið aftur.'; }
+        window.Vistun?.status(status, 'saved', `Röð vistuð kl. ${window.Vistun?.hhmm()}`);
+      } catch { window.Vistun?.status(status, 'error', 'Ekki tókst að vista röðina. Endurhlaðið síðuna og reynið aftur.'); }
     };
     body.addEventListener('dragstart', (e) => {
       dragged = e.target.closest('tr[data-id]');
@@ -1080,7 +1085,7 @@
   });
 
   // Síur í listum uppfærast strax þegar valið er
-  document.querySelectorAll('select[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form.submit()));
+  document.querySelectorAll('select[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form.requestSubmit()));
 
   // Skrá nýtt met: sýna gilt met í völdum flokki svo rangt heiti greinar eða aldursflokks sjáist strax
   const recEvent = document.getElementById('f_event');
@@ -1163,23 +1168,7 @@
     });
   }
 
-  // Vara við ef farið er af síðu með óvistuðum breytingum
-  const form = document.querySelector('form.edit-form');
-  if (form) {
-    let dirty = false;
-    let saving = false;
-    form.addEventListener('input', () => { dirty = true; });
-    window.tinymce?.on?.('AddEditor', ({ editor }) => editor.on('change', () => { dirty = true; }));
-    // Vistun: ritillinn getur merkt breytingu um leið og hann skrifar textann í formið, svo vistun er merkt sérstaklega
-    // (þegar formið er í raun sent) og þá er aldrei varað við.
-    // „Forskoða“ opnar nýjan flipa og vistar ekkert, svo breytingarnar teljast enn óvistaðar
-    let previewing = false;
-    window.addEventListener('submit', (e) => { if (e.target === form) previewing = !!e.submitter?.hasAttribute('data-preview'); }, true);
-    form.addEventListener('formdata', () => { if (!previewing) saving = true; });
-    window.addEventListener('submit', (e) => { if (e.target === form && !previewing) setTimeout(() => { if (!e.defaultPrevented) saving = true; }); }, true);
-    window.addEventListener('beforeunload', (e) => { if (dirty && !saving) { e.preventDefault(); e.returnValue = ''; } });
-    window.addEventListener('pageshow', () => { saving = false; });
-  }
+  // Viðvörun við óvistuðum breytingum og staða vistunar: public/js/vistun.js
 })();
 
 // Form sem halda sjálf áfram (t.d. lestur allra úrslita í skömmtum)

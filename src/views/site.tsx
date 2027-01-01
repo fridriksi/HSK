@@ -176,6 +176,7 @@ export const Layout: FC<{
         <script src={asset('/js/lightbox.js')} defer></script>
         <script src={asset('/js/site.js')} defer></script>
         <script src={asset('/js/tables.js')} defer></script>
+        <script src={asset('/js/vistun.js')} data-vistun="public" defer></script>
       </body>
     </html>
   );

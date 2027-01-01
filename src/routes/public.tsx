@@ -1413,7 +1413,7 @@ const PageFormView = ({ pageId, f, values = {}, error }: { pageId: number; f: Pa
 async function pageFormSection(c: Context<AppEnv>, pageId: number): Promise<Child> {
   const f = await getPageForm(c.env.DB, pageId);
   if (c.req.query('skraning') === 'send') {
-    return <section class="grant" id="skraning"><h2>Skráning móttekin</h2><p class="form-ok" role="status">{f.thanks || 'Takk fyrir. Skráningin hefur borist.'}</p></section>;
+    return <section class="grant" id="skraning"><h2>Skráning móttekin</h2><p class="form-ok" role="status"><Icon name="check" />{f.thanks || 'Takk fyrir. Skráningin hefur borist.'}</p></section>;
   }
   const st = await formState(c.env.DB, f);
   if (!st.open) {
@@ -1615,7 +1615,7 @@ app.get('/*', async (c) => {
       // Opið eða lokað fyrir umsóknir er stillt í vefumsjón (Umsóknir í Verkefnasjóð)
       const { open, rounds } = await grantAccepting(c.env.DB);
       const application = c.req.query('umsokn') === 'send'
-        ? <section class="grant" id="umsokn"><h2>Umsókn móttekin</h2><p class="form-ok" role="status">Takk fyrir. Umsóknin hefur borist skrifstofu HSK og verður tekin fyrir við næstu úthlutun.</p></section>
+        ? <section class="grant" id="umsokn"><h2>Umsókn móttekin</h2><p class="form-ok" role="status"><Icon name="check" />Takk fyrir. Umsóknin hefur borist skrifstofu HSK og verður tekin fyrir við næstu úthlutun.</p></section>
         : open ? <GrantForm fields={await grantForm(c.env.DB)} intro={await getSetting(c.env.DB, 'grant_form_intro', '')} rounds={rounds} /> : <GrantClosed text={await getSetting(c.env.DB, 'grant_closed_text', '')} />;
       moduleView = <>{application}<GrantAwards params={c.req.query()} script={asset('/js/grant-awards.js')} extra={await grantExtras(c.env.DB)} /></>;
       break;

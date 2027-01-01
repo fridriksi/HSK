@@ -64,7 +64,7 @@
   });
 
   // Síur sem uppfærast strax þegar valið er
-  document.querySelectorAll('select[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form.submit()));
+  document.querySelectorAll('select[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form.requestSubmit()));
 
   document.querySelectorAll('select[data-link-select]').forEach((select) => {
     select.value = '';

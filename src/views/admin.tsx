@@ -176,7 +176,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
                   <form method="post" action="/stjorn/syn" class="inline"><input type="hidden" name="syn" value="" /><button class="btn small">Hætta</button></form>
                 </div>
               )}
-              {flash && <div class="flash ok" role="status">{flash}</div>}
+              {flash && <div class="flash ok" role="status"><Icon name="check" />{flash}</div>}
               {error && <div class="flash err" role="alert">{error}</div>}
               {kicker && <p class="admin-kicker">{kicker}</p>}
               {children}
@@ -189,6 +189,7 @@ export const AdminLayout: FC<{ title: string; user: User | null; active?: string
         <script src={`/vendor/tinymce/${TINYMCE_VERSION}/tinymce.min.js`}></script>
         <script src={asset('/js/admin.js')} data-tinymce-is={asset('/js/tinymce-is.js')}></script>
         <script src={asset('/js/tables.js')} defer></script>
+        <script src={asset('/js/vistun.js')} data-vistun="admin" defer></script>
       </body>
     </html>
   );

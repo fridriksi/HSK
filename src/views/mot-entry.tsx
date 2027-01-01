@@ -47,7 +47,7 @@ export const EntryForm: FC<{
   const windOn = !!ev.wind && outdoor;
 
   return (
-    <form method="post" action={action} class="mot-entry" data-mot-form>
+    <form method="post" action={action} class="mot-entry" data-mot-form data-no-save-status>
       <div class="mot-entry-head">
         <h1>{eventTitleIs(ev)}</h1>
         <p class="muted">{ev.code && <><strong>{ev.code}</strong> · </>}{ev.day && <>{ev.day.split('-').reverse().join('.')} </>}{ev.time && <>kl. {ev.time} · </>}{entries.length} keppendur</p>
