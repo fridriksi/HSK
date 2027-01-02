@@ -1,0 +1,39 @@
+{
+ "base": "http://localhost:8787",
+ "start": "/stjorn",
+ "prefix": "/stjorn",
+ "maxPages": 260,
+ "cookies": [
+  {
+   "name": "hsk_syn",
+   "value": "master"
+  }
+ ],
+ "login": [
+  {
+   "goto": "/stjorn/innskraning/gleymt"
+  },
+  {
+   "fill": [
+    "#email",
+    "{ADMIN_EMAIL}"
+   ]
+  },
+  {
+   "click": "button:has-text(\"Senda tengil\")"
+  },
+  {
+   "click": ".dev-box a"
+  },
+  {
+   "click": "form[action=\"/stjorn/innskra\"] button"
+  },
+  {
+   "waitForURL": "/stjorn"
+  }
+ ],
+ "ok": ".flash.ok, .form-ok",
+ "err": ".flash.err, .form-error",
+ "skip": "(utskra|logout|eyda|delete|syn|hreinsun|innskra|\\.csv|\\.pdf|\\.json|\\.ics|export|/mot/\\d+/beint)",
+ "saveButton": "^(vista|uppfæra|birta)"
+}
