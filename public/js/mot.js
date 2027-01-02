@@ -87,7 +87,8 @@
       await flush();
       if (read().some((x) => x.url === item.url)) throw new Error('bíður');
       report(await send(item));
-      // Sækja síðuna aftur svo sæti og bestu tilraunir uppfærist
+      // Sækja síðuna aftur svo sæti og bestu tilraunir uppfærist; staðfesting birtist eftir endurhleðslu (public/js/vistun.js)
+      if (window.Vistun) Vistun.noteAfterReload(`Árangur vistaður kl. ${Vistun.hhmm()}.`);
       location.reload();
     } catch {
       enqueue(item);
