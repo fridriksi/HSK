@@ -1058,7 +1058,7 @@ try {
   // 8c. Héraðsþing: kvóti úr skilum fyrra árs, formaður skráir kjörbréf, skrifstofa sér fulltrúa og merkir mætingu
   await admin.goto(`${BASE}/stjorn/heradsthing/nytt`);
   await admin.fill('#title', `Héraðsþing prufa ${stamp}`);
-  await admin.fill('#date', '2027-03-18');
+  await admin.fill('#date', `${new Date().getFullYear() + 1}-03-18`);  // þingið er árið eftir skilaárið (skil eru skráð fyrir líðandi ár)
   await Promise.all([admin.waitForURL(/heradsthing\/\d+\?m=/), admin.click('.form-actions button:has-text("Vista")')]);
   const thingId = admin.url().match(/heradsthing\/(\d+)/)[1];
   testThings.add(thingId);
